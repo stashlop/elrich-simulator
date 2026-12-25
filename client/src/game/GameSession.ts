@@ -6,8 +6,10 @@ import type { GameEvent, InputCmd, LocationSnapshot, MatchResult, MatchStart, Se
 import type { Net } from '../multiplayer/Net';
 import type { Input } from './Input';
 import { prefs } from './prefs';
-import type { Stage } from './Stage';
+import { faceFor, type Stage } from './Stage';
+import { resolveLook } from '../characters/looks';
 import { Actor } from './Actor';
+import { Bedroom } from './Bedroom';
 import { Hud, type Label } from '../ui/Hud';
 import type { MapItem, MapView } from '../ui/MapView';
 
@@ -24,12 +26,14 @@ export class GameSession {
   readonly role: RoleId; readonly hud: Hud; private me: Actor; private actors = new Map<string, Actor>(); private st: SelfState; private prev = new THREE.Vector3(); private err = new THREE.Vector3(); private pending: InputCmd[] = []; private acc = 0; private lastB = 0; private dead = false;
   private off = NaN; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private camD = 4.3; private kick = 0; private fov = 62; private lookAt = new THREE.Vector3(); private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
   private confusedUntil = 0; private callUntil = 0; private offerUntil = 0; private ringT = 0; private heartT = 0; private seenT = 0; private intro: number; private skipped = false; private cue = -1; result: MatchResult | null = null; private endT = 0; private finale: Actor | null = null; private snapCount = 0; private corr = 0; private gone = false; reconnected: boolean;
+  private bed: Bedroom | null = null; private bedLen: number; private sleeper = '';
   onFinale: () => void = () => {};
 
   constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
     this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = m.players.find(p => p.role === 'elrich')?.look ?? mine.look;
     const sp = E ? s.world.spawns.elrich : s.world.spawns.friends[m.players.filter(p => p.role !== 'elrich').indexOf(mine)] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: E ? 0.9 : 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: !E, hidden: -1, ride: 0, anim: 0 }; this.prev.set(sp.x, this.st.y, sp.z);
-    input.reset(); input.yaw = E ? Math.PI : Math.PI * 0.75; input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.intro = E ? 8.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
+    input.reset(); input.yaw = E ? Math.PI : Math.PI * 0.75; input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
+    if (!this.skipped && m.elapsed < this.bedLen) { const i = E ? m.players.findIndex(p => p.role !== 'elrich') : m.players.indexOf(mine), q = m.players[i]; this.sleeper = q.name; this.bed = new Bedroom(s.assets, resolveLook(q.role, q.look, i), faceFor(q.role, i), s.audio); s.engine.show(this.bed, 1.25); }
     const hud = this.hud = new Hud(ui, m.role, map); hud.onMark = (x, z) => this.net.action({ a: 'mark', x, z }); hud.onChat = i => { this.net.chat(i); hud.toggleChat(false); }; hud.onAnswer = () => this.answer(); hud.onRide = () => this.ride(); hud.onCloseMap = () => this.toggleMap(false);
     if (this.reconnected) hud.toast('WELCOME BACK', 'Your seat was kept. Carry on.', 'good');
   }
@@ -98,10 +102,10 @@ export class GameSession {
     for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - 0.13, dt);
     s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
     if (this.result) this.ending(dt); else if (this.cinematic) this.opening(dt); else this.follow(dt, x, y, z, hs);
-    s.update(this.now, dt, this.result || this.cinematic ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.mood(dt); this.drawHud(dt);
+    s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.mood(dt); this.drawHud(dt);
   }
   private follow(dt: number, x: number, y: number, z: number, hs: { ox: number; oz: number } | null) {
-    const c = this.s.engine.camera, i = this.input; this.hud.cinema(false); const yaw = i.yaw, p = i.pitch, low = this.lastB & BTN.crouch ? 1.05 : 1.55, px = hs ? hs.ox : x, pz = hs ? hs.oz : z, ty = (hs ? 1.5 : y + low), want = hs ? 5.4 : this.st.ride > 0 ? 6.4 : i.zoom, side = hs ? 0 : 0.42;
+    this.leaveBed(); const c = this.s.engine.camera, i = this.input; this.hud.cinema(false); const yaw = i.yaw, p = i.pitch, low = this.lastB & BTN.crouch ? 1.05 : 1.55, px = hs ? hs.ox : x, pz = hs ? hs.oz : z, ty = (hs ? 1.5 : y + low), want = hs ? 5.4 : this.st.ride > 0 ? 6.4 : i.zoom, side = hs ? 0 : 0.42;
     this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 12); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty; const rx = -Math.cos(yaw), rz = Math.sin(yaw), sideK = this.s.world.raycast(px, ty, pz, px + rx * (side + 0.25), ty, pz + rz * (side + 0.25)) >= 1 ? side : 0; this.lookAt.x = px + rx * sideK; this.lookAt.z = pz + rz * sideK;
     const dx = -Math.sin(yaw) * Math.cos(p), dy = Math.sin(p), dz = -Math.cos(yaw) * Math.cos(p), L = want + 0.35; const hit = this.s.world.raycast(this.lookAt.x, this.lookAt.y, this.lookAt.z, this.lookAt.x + dx * L, this.lookAt.y + dy * L, this.lookAt.z + dz * L), d = Math.max(0.55, hit * L - 0.35); this.camD += (Math.min(d, want) - this.camD) * (d < this.camD ? 1 : Math.min(1, dt * 5));
     c.position.set(this.lookAt.x + dx * this.camD, Math.max(0.25, this.lookAt.y + dy * this.camD), this.lookAt.z + dz * this.camD); if (this.kick > 0 && prefs.shake) { c.position.x += Math.sin(this.now * 61) * this.kick * 0.06; c.position.y += Math.sin(this.now * 47) * this.kick * 0.05; } V.set(this.lookAt.x - dx * 5, this.lookAt.y - dy * 5, this.lookAt.z - dz * 5); c.lookAt(V); this.me.av.root.visible = this.me.av.root.visible && this.camD > 0.9;
@@ -110,14 +114,18 @@ export class GameSession {
   private say(i: number, t: string, secs: number) { if (this.cue < i) { this.cue = i; this.hud.caption(t, secs); } }
   /** Opening scenes. Friends never see where Elrich went, only the station he left behind. */
   private opening(dt: number) {
-    const c = this.s.engine.camera, t = this.now, p = this.me.pos; this.hud.cinema(true); c.fov = 48;
-    if (this.isE) { const k = t / this.intro; c.position.set(p.x + 5.5 - k * 4.2, p.y + 2.6 - k * 1.1, p.z + 7 - k * 3.4); c.lookAt(p.x - 0.4, p.y + 1.25, p.z - 1 - k * 2); if (t > 0.3) this.say(0, 'Virar. Last stop. Elrich’s phone is at 0%.', 3.4); if (t > 3.9) this.say(1, 'His friend’s house is 7 km away. He decides to walk.', 4.2); }
-    else if (t < 8) { c.position.set(30 - t * 0.7, 2.2 + t * 0.12, 13 - t * 0.6); c.lookAt(6, 4.6, 1); this.say(0, 'Virar station. Elrich got off the train and just started walking.', 6); }
-    else if (t < 17) { const q = (t - 8) / 9; c.position.set(75 + q * 16, 3.4 + q, -2 + q * 2.4); c.lookAt(140, 2.2, 0); this.say(1, 'His phone is dead. His dad shares a location, but it is always out of date.', 7); }
-    else { const a = 0.55 + (t - 17) * 0.07; c.position.set(p.x + Math.sin(a) * 4.4, 1.7, p.z - Math.cos(a) * 4.4); c.lookAt(p.x, 1.15, p.z); this.say(2, `You are ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
-    c.updateProjectionMatrix(); void dt; this.camD = 3; if (this.isE && t > 1.5) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
+    const c = this.s.engine.camera, p = this.me.pos; let t = this.now; this.hud.cinema(true); c.fov = 48;
+    if (this.bed && t < this.bedLen) { this.bed.update(t, this.bedLen, dt); c.position.set(p.x, 260, p.z); c.lookAt(p.x, 0, p.z + 1); this.say(0, this.isE ? `12:00 AM. ${this.sleeper} is fast asleep.` : '12:00 AM. You are fast asleep.', 3); if (t > this.bedLen * 0.6) this.say(1, '18 missed calls from Elrich’s dad.', 3); if (this.isE && t > 1.2) this.hud.banner('', 'SPACE to skip', 0.3, 'hint'); return; }
+    this.leaveBed(); const T = t; t -= this.bedLen;
+    if (this.isE) { const k = Math.max(0, t) / (this.intro - this.bedLen); c.position.set(p.x + 5.5 - k * 4.2, p.y + 2.6 - k * 1.1, p.z + 7 - k * 3.4); c.lookAt(p.x - 0.4, p.y + 1.25, p.z - 1 - k * 2); this.say(2, 'Meanwhile, at Virar station. The last train is gone. Elrich’s phone is at 0%.', 2.8); if (t > 2.9) this.say(3, 'His friend’s house is 7 km away. He decides to walk.', 3); }
+    else if (t < 6) { c.position.set(30 - t * 0.7, 2.2 + t * 0.12, 13 - t * 0.6); c.lookAt(6, 4.6, 1); this.say(2, 'Virar station. Elrich got off the last train and just started walking.', 5); }
+    else if (t < 13) { const q = (t - 6) / 7; c.position.set(75 + q * 16, 3.4 + q, -2 + q * 2.4); c.lookAt(140, 2.2, 0); this.say(3, 'His phone is dead. His dad shares a location, but it is always out of date.', 6); }
+    else { const a = 0.55 + (t - 13) * 0.07; c.position.set(p.x + Math.sin(a) * 4.4, 1.7, p.z - Math.cos(a) * 4.4); c.lookAt(p.x, 1.15, p.z); this.say(4, `You are out of bed. You are the ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
+    c.updateProjectionMatrix(); void dt; this.camD = 3; if (this.isE && T > 1.2) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
   }
+  private leaveBed() { if (!this.bed) return; this.s.engine.show(null); this.bed.dispose(); this.bed = null; }
   private ending(dt: number) {
+    this.leaveBed();
     this.endT += dt; const r = this.result!, c = this.s.engine.camera, d = this.s.world.dests[this.m.dest], t = this.endT, f = this.s.world.buildings[d.building].front === 0 ? 1 : -1; c.fov = 45; const e = this.finale!;
     if (r.winner === 'elrich' && r.reason.includes('bell')) { e.place(d.doorX, 0, d.doorZ + f * 0.4, f > 0 ? 0 : Math.PI, t < 1.6 ? ANIM.interact : ANIM.celebrate, 0, dt); for (const a of this.actors.values()) if (a !== e) a.hide(); const q = Math.min(1, t / 7), z = 11 - q * 5.2; c.position.set(d.doorX - 3 + q * 3.8, 3.4 - q * 1.9, d.doorZ + f * z); c.lookAt(d.doorX, 1.5, d.doorZ); }
     else { e.place(r.at.x, 0, r.at.z, this.finale === this.me ? this.st.yaw : e.yaw, r.winner === 'friends' ? ANIM.caught : ANIM.celebrate, 0, dt); let i = 0; for (const a of this.actors.values()) if (a !== e) { const g = i++ * 2.09 + 0.6, x = r.at.x + Math.sin(g) * 1.35, z = r.at.z + Math.cos(g) * 1.35; const clear = this.s.world.raycast(r.at.x, 1, r.at.z, x, 1, z, false) >= 1; if (clear) a.place(x, 0, z, g + Math.PI, r.winner === 'friends' ? ANIM.celebrate : ANIM.idle, 0, dt); else a.hide(); } const g = 0.5 + t * 0.22, R = 5.2, k = this.s.world.raycast(r.at.x, 1.4, r.at.z, r.at.x + Math.sin(g) * R, 2, r.at.z + Math.cos(g) * R); c.position.set(r.at.x + Math.sin(g) * Math.max(1.6, R * k - 0.4), 2, r.at.z + Math.cos(g) * Math.max(1.6, R * k - 0.4)); c.lookAt(r.at.x, 1.15, r.at.z); }
@@ -146,9 +154,9 @@ export class GameSession {
     const team = []; for (const q of this.m.players) { const a = this.actors.get(q.id)!, mine = a === this.me; if (q.role === 'elrich' && mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); continue; } if (mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); if (q.role !== 'elrich') team.push({ p: q, status: this.statusOf(this.localAnim()), dist: null }); continue; }
       const elr = q.role === 'elrich', d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); const clear = a.visible && (!this.isE || W.raycast(p.x, p.y + 1.6, p.z, a.pos.x, a.pos.y + 1.5, a.pos.z) >= 1);
       if (!elr && !this.isE) team.push({ p: q, status: a.visible ? this.statusOf(a.anim) : 'disconnected', dist: d }); if (clear && (!this.isE || d < 70)) { items.push({ x: a.pos.x, z: a.pos.z, kind: elr ? 'elrich' : 'mate', yaw: a.yaw, color: MATE[q.role!], label: q.name }); add(q.id, a.pos.x, a.pos.y + 2.05, a.pos.z, elr && !a.spotted ? '?' : q.name, elr ? (a.spotted ? 'elrich' : 'unknown') : 'mate', undefined, a.bubble); } }
-    this.hud.setLabels(L); this.hud.update({ stamina: this.st.stamina, tired: this.st.tired, crouch: this.input.crouch, clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : sn?.friend?.gateBlocked ? 'The watchman stops you. Elrich is not being chased, so no entry.' : sn?.prompt, elrich: sn?.elrich, friend: sn?.friend, loc: this.loc ? { area: this.loc.area, age: this.now - this.loc.at } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items, confused }, dt);
+    this.hud.setLabels(L); this.hud.update({ stamina: this.st.stamina, tired: this.st.tired, crouch: this.input.crouch, late: this.m.settings.time === 'night' ? `12:${String(Math.min(59, Math.floor(this.now / 60))).padStart(2, '0')} AM` : undefined, clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : sn?.friend?.gateBlocked ? 'The watchman stops you. Elrich is not being chased, so no entry.' : sn?.prompt, elrich: sn?.elrich, friend: sn?.friend, loc: this.loc ? { area: this.loc.area, age: this.now - this.loc.at } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items, confused }, dt);
     const g = this.s.engine; this.hud.debug(prefs.debug ? `${(1000 / g.frameMs).toFixed(0)} fps  ${g.frameMs.toFixed(1)} ms  ${g.quality}\ncalls ${g.renderer.info.render.calls}  tris ${(g.renderer.info.render.triangles / 1000).toFixed(0)}k\nrtt ${this.net.rtt.toFixed(0)} ms  unacked ${this.pending.length}  corr ${(this.corr * 100).toFixed(1)} cm\npos ${p.x.toFixed(1)}, ${p.z.toFixed(1)}  ${W.areaName(p.x, p.z)}\nt ${this.now.toFixed(1)}  snaps ${this.snapCount}` : '');
   }
   private statusOf(a: number) { return a === ANIM.search ? 'searching' : a === ANIM.sprint ? 'running' : a === ANIM.idle || a === ANIM.folded ? 'standing' : a === ANIM.tired ? 'exhausted' : a === ANIM.grab ? 'grabbing' : 'moving'; }
-  dispose() { this.dead = true; for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
+  dispose() { this.dead = true; this.leaveBed(); for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
 }

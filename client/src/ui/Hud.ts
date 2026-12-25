@@ -4,7 +4,7 @@ import { MapView, type MapItem } from './MapView';
 import { cls, css, h, mmss, text } from './dom';
 
 export interface Label { id: string; x: number; y: number; text: string; sub?: string; kind: string; bubble?: string; edge?: boolean }
-export interface HudState { stamina: number; tired: boolean; crouch: boolean; clock: number; head: number; prompt?: string; elrich?: { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number }; friend?: { searching: number; catchCd: number; gateBlocked: boolean }; loc?: { area: string; age: number } | null; nextHint?: string; team: { p: LobbyPlayer; status: string; dist: number | null }[]; me: { x: number; z: number; yaw: number }; items: MapItem[]; confused: boolean }
+export interface HudState { stamina: number; tired: boolean; crouch: boolean; clock: number; late?: string; head: number; prompt?: string; elrich?: { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number }; friend?: { searching: number; catchCd: number; gateBlocked: boolean }; loc?: { area: string; age: number } | null; nextHint?: string; team: { p: LobbyPlayer; status: string; dist: number | null }[]; me: { x: number; z: number; yaw: number }; items: MapItem[]; confused: boolean }
 
 /** In-game overlay. The top bar borrows from the route indicator inside a Mumbai local. */
 export class Hud {
@@ -14,7 +14,7 @@ export class Hud {
     const E = role === 'elrich', $ = this.$, r = (k: string, sel: string, ...c: (Node | string)[]): HTMLElement => ($[k] = h(sel, null, ...c)); const bar = (k: string, name: string) => h('div.bar.' + k, { 'aria-label': name }, h('span', null, name), h('i', null, r(k, 'b')));
     const top = E ? h('div.route', null, h('span.stn', null, h('em', { lang: 'mr' }, 'विरार'), 'VIRAR'), h('div.rail', null, r('done', 'u'), r('pos', 's')), h('span.stn.home', null, h('em', { lang: 'mr' }, 'घर'), 'HOME'), h('div.km', null, r('km', 'strong', '7.0'), h('small', null, 'KM LEFT')))
       : h('div.route.led', null, h('div', null, h('small', null, 'LAST KNOWN LOCATION'), r('area', 'strong', 'WAITING FOR DAD')), h('div.age', null, r('age', 'strong', '--'), h('small', null, 'SECONDS OLD')));
-    this.root.append(top, h('div.clock', null, r('clock', 'strong', '15:00'), r('clockL', 'small', E ? 'BEFORE DINNER GETS COLD' : 'SEARCH TIME LEFT')),
+    this.root.append(top, h('div.clock', null, r('clock', 'strong', '15:00'), r('clockL', 'small', E ? 'BEFORE SUNRISE' : 'SEARCH TIME LEFT')),
       E ? r('alert', 'div.alert', h('div.eye', null, h('i')), h('div.meter', null, r('alertB', 'b')), r('alertT', 'small', 'UNSEEN')) : r('team', 'div.team'),
       h('div.corner', null, h('div.disc', null, this.mini, r('north', 'div.north', 'N')), h('div.vitals', null, E ? bar('health', 'HEALTH') : null, bar('stamina', 'STAMINA'), E ? h('div.cash', null, h('small', null, 'CASH'), r('cash', 'strong', '₹50')) : null, r('stance', 'small.stance'))),
       E ? h('div.phone', null, h('div.scr', null, h('div.bat', null, h('i')), h('b', null, '0%'), h('small', null, 'Connect charger'))) : '',
@@ -25,7 +25,7 @@ export class Hud {
   private objective() { const E = this.role === 'elrich'; this.$.skill.replaceChildren(...(E ? [['G', 'Throw stone', 'stone'], ['C', 'Crouch', 'crouch'], ['Q', 'Walk casually', ''], ['T', 'Talk', '']] : [['LMB', 'Grab', 'grab'], ['V', 'Mark spot', ''], ['M', 'Map', ''], ['T', 'Team chat', '']]).map(([k, n, id]) => { const el = h('div.key', null, h('kbd', null, k), n, h('i')); if (id) this.$[id] = el; return el; })); }
 
   update(s: HudState, dt: number) {
-    const $ = this.$; css($.stamina, 'width', s.stamina.toFixed(0) + '%'); cls($.stamina, 'low', s.tired); text($.clock, mmss(s.clock)); cls($.clock, 'hot', s.clock < 60 && s.head <= 0); text($.stance, s.tired ? 'OUT OF BREATH' : s.crouch ? 'CROUCHING' : '');
+    const $ = this.$; css($.stamina, 'width', s.stamina.toFixed(0) + '%'); cls($.stamina, 'low', s.tired); text($.clock, mmss(s.clock)); if (s.late) text($.clockL, `TIME LEFT · ${s.late}`); cls($.clock, 'hot', s.clock < 60 && s.head <= 0); text($.stance, s.tired ? 'OUT OF BREATH' : s.crouch ? 'CROUCHING' : '');
     text($.prompt, s.prompt ?? ''); cls($.prompt, 'on', !!s.prompt);
     if (s.elrich) { const e = s.elrich; text($.km, Math.max(0, e.dist).toFixed(1)); const p = Math.max(0, Math.min(100, (1 - e.dist / 7) * 100)).toFixed(1) + '%'; css($.done, 'width', p); css($.pos, 'left', p); css($.health, 'width', e.health + '%'); cls($.health, 'low', e.health < 35); text($.cash, '₹' + e.cash); css($.alertB, 'width', e.alert + '%'); text($.alertT, e.hideLeft > 0 ? `HIDDEN ${Math.ceil(e.hideLeft)}s` : e.alert >= 100 ? 'SPOTTED! RUN!' : e.alert > 45 ? 'THEY NOTICE YOU' : e.alert > 4 ? 'SOMEONE IS LOOKING' : 'UNSEEN'); $.alert.dataset.lv = e.hideLeft > 0 ? 'hid' : e.alert >= 100 ? '3' : e.alert > 45 ? '2' : e.alert > 4 ? '1' : '0'; this.cool($.stone, e.throwCd, 20); }
     if (s.friend) { const p = s.friend.searching; css($.ring, '--p', (p * 100).toFixed(0)); cls($.ring, 'on', p > 0); text($.ringT, p > 0 ? 'SEARCHING' : ''); this.cool($.grab, s.friend.catchCd, 1.6); text($.area, s.loc ? s.loc.area.toUpperCase() : 'WAITING FOR DAD'); text($.age, s.loc ? String(Math.round(s.loc.age)) : '--'); this.teamList(s.team); }

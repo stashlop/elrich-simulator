@@ -32,9 +32,13 @@ export class Engine {
     for (let i = 0; i < 5; i++) { const l = new THREE.SpotLight('#ffd49a', 0, 22, 1.05, 0.7, 1.4); l.visible = false; this.scene.add(l, l.target); this.lamps.push(l); }
     this.rain = makeRain(); this.rain.visible = false; this.scene.add(this.rain); this.buildComposer(); this.resize(); addEventListener('resize', () => this.resize());
   }
+  private view: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null = null; private exposure = 1;
+  /** Renders another set (such as the bedroom) through the same post-processing. Pass null to return to the town. */
+  show(v: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null, exposure = 1) { if (v && !this.view) this.exposure = this.renderer.toneMappingExposure; if (!v && !this.view) return; this.view = v; this.renderer.toneMappingExposure = v ? exposure : this.exposure; Object.assign(this.composer.passes[0], { scene: v?.scene ?? this.scene, camera: v?.camera ?? this.camera }); this.renderer.shadowMap.needsUpdate = true; }
   private buildComposer() {
+    const scene = this.view?.scene ?? this.scene, camera = this.view?.camera ?? this.camera;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4 }); this.composer?.dispose(); this.composer = new EffectComposer(this.renderer, rt); 
-    if (this.quality === 'high') { const g = new N8AOPass(this.scene, this.camera, 4, 4); g.setQualityMode('Performance'); Object.assign(g.configuration, { aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.4, halfRes: true, gammaCorrection: false }); g.beautyRenderTarget.samples = 4; this.composer.addPass(g); } else this.composer.addPass(new RenderPass(this.scene, this.camera));
+    if (this.quality === 'high') { const g = new N8AOPass(scene, camera, 4, 4); g.setQualityMode('Performance'); Object.assign(g.configuration, { aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.4, halfRes: true, gammaCorrection: false }); g.beautyRenderTarget.samples = 4; this.composer.addPass(g); } else this.composer.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.45, 2.2); if (this.quality !== 'low') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.grade);
   }
   setQuality(q: Quality) { this.quality = q; this.capped = false; this.before = 0; this.win = { n: 0, sum: 0, skip: true }; const n = { low: 1024, medium: 2048, high: 3072 }[q]; this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.buildComposer(); this.resize(); }

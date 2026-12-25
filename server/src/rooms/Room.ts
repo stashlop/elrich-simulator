@@ -12,7 +12,7 @@ const publicPlayer = (m: Member) => ({ id: m.id, name: m.name, role: m.role, rea
 
 export class Room {
   members: Member[] = []; phase: LobbyState['phase'] = 'lobby'; match: Match | null = null; touched = Date.now(); private endedAt = 0;
-  settings: RoomSettings = { difficulty: 'normal', time: 'evening', minutes: 15, destination: 0, bots: false };
+  settings: RoomSettings = { difficulty: 'normal', time: 'night', minutes: 15, destination: 0, bots: false };
   constructor(readonly code: string, readonly isPublic: boolean, private emit: Emit) {}
 
   get humans() { return this.members.filter(m => !m.bot); }

@@ -152,7 +152,7 @@ export class Match {
     if (this.call && this.call.until < this.t) { const p = this.get(this.call.to); this.call = null; if (p) this.ev(p, { k: 'callEnd' }); this.shareLocation(); }
     if (!this.call && this.t >= this.nextLoc) { if (this.stats.locationUpdates % 3 === 0) { this.nextLoc = this.t + LOCATION_INTERVAL; this.dadCalls(); } else this.shareLocation(); }
     this.director.tick();
-    if (this.clock <= 0) return this.finish('friends', 'Dinner got cold. Dad drove out and found Elrich himself.');
+    if (this.clock <= 0) return this.finish('friends', 'The sun is coming up. Dad drove out and found Elrich himself.');
     if (e.gone > RECONNECT_GRACE) return this.finish('none', 'Elrich disconnected. His phone really is dead.');
     if (this.friends.every(f => f.gone > RECONNECT_GRACE)) return this.finish('elrich', 'The entire search team went home.');
     if (this.ticks % SNAPSHOT_EVERY === 0) this.broadcast();

@@ -21,6 +21,7 @@ async function open(name: string): Promise<Client> {
   await p.addInitScript(n => { localStorage.getItem('elrich.prefs.v1') ?? localStorage.setItem('elrich.prefs.v1',JSON.stringify({ name: n, quality: 'low', autoQuality: false })); }, name);
   p.on('websocket', ws => ws.on('framereceived', f => {
     const s = String(f.payload), i = s.indexOf('['); if (i < 0) return; let m: [string, any]; try { m = JSON.parse(s.slice(i)); } catch { return; } c.frames++; if (m[0] !== 'snap' && c.raw.length < 4e5) c.raw += s;
+    if (m[0] === 'start') c.clock = m[1].elapsed; // a rejoining browser gets past locations before its first snapshot
     if (m[0] === 'snap') { c.clock = m[1].t; for (const e of m[1].ents) if (e.id === elrichId) c.ents.push({ t: m[1].t, x: e.x, z: e.z, spotted: e.spotted }); } if (m[0] === 'ev' && m[1].k === 'location') c.locs.push({ got: c.clock, loc: m[1].loc });
   })); return c;
 }
@@ -61,5 +62,5 @@ try {
   let bad = 0, n = 0; for (const c of friends) for (const e of c.ents) if (e.t < end - 0.5) { n++; const a = at(e.t); if (Math.hypot(a.x - e.x, a.z - e.z) > 12) bad++; } ok(bad === 0 && (mode === 'home' || n > 0), `Elrich's model was sent in ${n} friend snapshots, all while in sight`); if (mode === 'home') { const tot = friends.reduce((a, c) => a + c.frames, 0); ok(n < tot * 0.35, `that is ${(n / tot * 100).toFixed(1)}% of ${tot} frames`); }
   ok(friends.every(c => !/"token"|"alert"|"dist"/.test(c.raw)), 'friends received no session tokens or Elrich-only fields'); ok(cs.every(c => !c.errs.length), 'no browser errors' + cs.flatMap(c => c.errs.map(e => `\n      ${c.name}: ${e}`)).join(''));
   await E.p.click('.result .primary'); await Promise.all(cs.map(c => c.p.waitForSelector('.lobby'))); ok(await E.p.locator('.card:not(.empty)').count() === 4, 'all four are back in the same lobby for a rematch'); await cs[3].p.click('button:has-text("Leave room")'); await E.p.waitForFunction('document.querySelectorAll(".card.empty").length===1'); ok(true, 'leaving frees the seat');
-} catch (e) { failed++; console.log('FAILED', String(e).slice(0, 600)); await Promise.all(cs.map((c, i) => c.p.screenshot({ path: `${dir}/fail-${i}.png` }).catch(() => {}))); }
+} catch (e) { failed++; console.log('FAILED', String(e).slice(0, 600)); for (const c of cs) console.log('  ', c.name, JSON.stringify(await st(c).catch(() => null)), await c.p.evaluate(() => { const a = (window as any).__app; return JSON.stringify({ net: a.net?.status, keys: [...(a.input?.keys ?? a.input?.down ?? [])], yaw: a.input?.yaw, focus: document.hasFocus(), el: document.activeElement?.className }); }).catch(String), c.errs.slice(0, 3).join(' | ')); await Promise.all(cs.map((c, i) => c.p.screenshot({ path: `${dir}/fail-${i}.png` }).catch(() => {}))); }
 await Promise.all(cs.map(c => c.b.close())); console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed'); process.exit(failed ? 1 : 0);

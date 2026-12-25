@@ -80,7 +80,8 @@ export class Avatar {
   }
   /** Eyes cost a draw call each and are invisible from afar. */
   detail(on: boolean) { for (const m of this.meshes) if (m.name === 'Eyes') m.visible = on; }
-  private attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = true; b.add(m); } }
+  /** Pins a prop, modelled around a standing person, to a bone. Call before moving the avatar. */
+  attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = true; b.add(m); } }
   /** Cross-fades to the clip for a network animation id and matches the stride to the real speed. */
   play(id: number, speed: number, fade = 0.2) {
     const c = clipFor(id, speed); this.anim = id; let act = this.actions.get(c.name); if (!act) { const clip = this.a.clips.find(q => q.name === c.name); if (!clip) return; act = this.mixer.clipAction(clip); this.actions.set(c.name, act); if (!c.loop) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; } }

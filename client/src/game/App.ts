@@ -21,7 +21,7 @@ export class App {
   async run(canvas: HTMLCanvasElement) {
     this.ui.append(this.tips); if (!prefs.name) savePrefs({ name: 'Player' + (100 + Math.floor(Math.random() * 900)) }); const load = S.loadingScreen(); this.show(load.root); const assets = new Assets(); assets.onProgress = p => load.set(p * 0.8);
     try {
-      await assets.loadAll(); load.set(0.82, 'Building the town'); await new Promise(r => setTimeout(r, 30)); this.stage = new Stage(canvas, assets, this.audio); await this.stage.setTime('evening'); load.set(0.9, 'Opening the shops'); await this.stage.settle(25, 0, p => load.set(0.9 + p * 0.1));
+      await assets.loadAll(); load.set(0.82, 'Building the town'); await new Promise(r => setTimeout(r, 30)); this.stage = new Stage(canvas, assets, this.audio); await this.stage.setTime('night'); load.set(0.9, 'Opening the shops'); await this.stage.settle(25, 0, p => load.set(0.9 + p * 0.1));
     } catch (e) { console.error(e); this.show(S.errorScreen('The game could not load', e instanceof Error ? e.message : 'Something went wrong while loading. WebGL 2 is required.', () => location.reload())); return; }
     this.map = new MapView(this.stage.world); this.input = new Input(canvas); this.input.onKey = c => this.key(c); this.input.onClick = b => this.game?.click(b); this.input.onLock = l => { if (!l && this.game && !this.game.result && !this.game.hud.mapOpen && !this.game.cinematic && this.wasLocked) this.setPause(true); this.wasLocked = l; };
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.show(S.errorScreen('Graphics stopped', 'Your graphics driver reset. Reload to return, your seat is kept for a minute.', () => location.reload())); });
@@ -51,7 +51,7 @@ export class App {
   private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs)); private credits = () => this.openOver(S.creditsScreen(this.closeOver));
 
   private toMenu(code = '', err = '') {
-    this.endGame(); this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'evening') void this.stage.setTime('evening'); this.audio.music('menu');
+    this.endGame(); this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('menu');
     const u = this.menuUi = S.menuScreen({ play: () => this.toQueue(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
   }
   private toQueue() { if (this.net.status !== 'online') { this.menuUi?.error('Not connected to the game server yet. Try again in a moment.'); return; } this.mode = 'queue'; const back = () => { this.net.queue(false); this.toMenu(); }; this.queueUi = S.queueScreen(back, async () => { this.net.queue(false); const r = await this.net.createRoom(); if (!r.ok) this.toMenu('', r.error); }); this.show(this.queueUi.root); this.net.queue(true); }
@@ -66,7 +66,7 @@ export class App {
   private async begin(m: MatchStart) {
     const n = ++this.starting; this.endGame(); this.mode = 'game'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.closeOver(); this.early = []; this.audio.music('calm'); const w = h('div.screen.wait', null, h('p', null, 'Walking out of the station…')); this.show(w);
     if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map); for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game === g && g.result) this.show(S.resultScreen(g.result, g.isE, () => { this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); })); };
-    this.show(null); this.input.enabled = true; this.input.lock(); if (!prefs.debug) this.tip('Click the game to look around with the mouse.');
+    this.show(null); this.input.enabled = true; this.input.lock(); if (!prefs.debug) { const g = this.game, w = setInterval(() => { if (this.game !== g) clearInterval(w); else if (g && !g.cinematic) { clearInterval(w); if (!document.pointerLockElement) this.tip('Click the game to look around with the mouse.'); } }, 300); }
   }
   private finish(r: MatchResult) { this.setPause(false); this.game!.onResult(r); }
   private endGame() { this.setPause(false); this.input.enabled = false; this.input.unlock(); this.game?.dispose(); this.game = null; this.wasLocked = false; }

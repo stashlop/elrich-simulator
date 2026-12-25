@@ -10,7 +10,7 @@ export class Input {
   constructor(private el: HTMLElement) {
     addEventListener('keydown', e => {
       if ((e.target as HTMLElement).closest?.('input,select,textarea')) return; if (!this.enabled) return;
-      if (MAP[e.code] || ['Tab', 'KeyC', 'F3'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.down.add(e.code); this.tapped |= MAP[e.code] ?? 0; if (e.code === 'KeyC') this.crouch = !this.crouch; this.onKey(e.code);
+      if (MAP[e.code] || ['Tab', 'KeyC', 'F3'].includes(e.code)) e.preventDefault(); if (e.repeat) { if (MAP[e.code]) this.down.add(e.code); return; /* still held after a focus change */ } this.down.add(e.code); this.tapped |= MAP[e.code] ?? 0; if (e.code === 'KeyC') this.crouch = !this.crouch; this.onKey(e.code);
     });
     addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => this.down.clear());
     el.addEventListener('mousedown', e => { if (!this.enabled) return; if (!this.locked) { this.lock(); if (e.button === 0) return; } this.onClick(e.button); }); el.addEventListener('contextmenu', e => e.preventDefault());
