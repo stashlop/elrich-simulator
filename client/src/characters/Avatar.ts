@@ -1,0 +1,97 @@
+import * as THREE from 'three';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ANIM } from '../../../shared/constants';
+import type { Look } from '../../../shared/types';
+import type { Assets } from '../assets/Assets';
+import { Kit, type Part } from '../world/GeoBuilder';
+import { clipFor } from '../animations/clips';
+
+export interface AvatarOpts { female?: boolean; lod?: boolean; face?: number; saree?: boolean }
+const SKIN = ['#ffffff', '#fff1e2', '#d9b79c', '#b58c70'];
+
+/** Rest-pose sculpting: one base mesh becomes many different people. Runs once per variant, results are cached. */
+function sculpt(p: THREE.Vector3, build: number, f: number[], s: number, armY: number) {
+  const ax = Math.abs(p.x), sg = Math.sign(p.x), arm = THREE.MathUtils.smoothstep(ax, 0.2, 0.3), y = p.y / s;
+  const slim = [0.84, 0.94, 1.06][build] ?? 1; if (y > 1.2 && ax > 0.2 && y < 1.6) { p.y = armY + (p.y - armY) * THREE.MathUtils.lerp(1, slim, arm * (1 - THREE.MathUtils.smoothstep(ax, 0.62, 0.72))); p.z *= THREE.MathUtils.lerp(1, slim, arm * (1 - THREE.MathUtils.smoothstep(ax, 0.62, 0.72))); }
+  if (y > 0.8 && y < 1.5 && ax < 0.32) { const k = THREE.MathUtils.smoothstep(y, 0.8, 1.0) * (1 - THREE.MathUtils.smoothstep(y, 1.32, 1.5)) * (1 - arm); p.x *= 1 + ([-0.09, -0.02, 0.09][build] ?? 0) * k; if (build === 2) p.z += Math.exp(-(((y - 1.08) / 0.15) ** 2)) * 0.085 * THREE.MathUtils.smoothstep(p.z, -0.03, 0.1) * k; else p.z *= 1 - (build ? 0.02 : 0.07) * k; }
+  if (y < 0.8 && y > 0.12) { const c = 0.105 * sg; p.x = c + (p.x - c) * ([0.88, 0.96, 1.04][build] ?? 1); }
+  if (y > 1.5) { const jaw = 1 - THREE.MathUtils.smoothstep(y, 1.6, 1.69), top = THREE.MathUtils.smoothstep(y, 1.6, 1.7); p.x *= 1 + f[0] * 0.09 * jaw + f[1] * 0.045 * top; p.y += (y - 1.6) * f[2] * 0.05; p.z += f[3] * 0.007 * jaw * THREE.MathUtils.smoothstep(p.z, 0.04, 0.09) + Math.exp(-(((y - 1.665) / 0.022) ** 2) - (p.x / 0.02) ** 2) * f[4] * 0.008 * (p.z > 0.05 ? 1 : 0); }
+}
+const geoCache = new Map<string, THREE.BufferGeometry>();
+function variant(key: string, g: THREE.BufferGeometry, build: number, face: number, s: number, armY: number) {
+  let q = geoCache.get(key); if (q) return q; q = g.clone(); const f = [0, 1, 2, 3, 4].map(i => Math.sin(face * 12.9898 + i * 78.233) * 0.95); const P = q.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(); q.setAttribute('rest', P.clone());
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); sculpt(v, build, f, s, armY); P.setXYZ(i, v.x, v.y, v.z); } geoCache.set(key, q); return q;
+}
+
+const matCache = new Map<string, THREE.Material>();
+/** Cloth shader: stripes, checks, plackets, seams and folds are drawn from the rest position, so they never swim. */
+function cloth(a: Assets, kind: string, base: string, accent: string, pattern: number, s: number): THREE.Material {
+  const key = [kind, base, accent, pattern, s].join(); let m = matCache.get(key) as THREE.MeshStandardMaterial | undefined; if (m) return m;
+  m = new THREE.MeshStandardMaterial({ color: base, roughness: kind === 'Shoes' ? 0.55 : 0.88, side: THREE.DoubleSide, normalMap: a.texture('Fabric048_nor.webp'), normalScale: new THREE.Vector2(0.5, 0.5) }); const ac = new THREE.Color(accent);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uA = { value: ac }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rest;').replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_NORMALMAP\nvNormalMapUv*=9.;\n#endif');
+    const P: Record<number, string> = { 1: 'k=smoothstep(.47,.5,abs(fract(R.y*11.)-.5)+.12);', 2: 'k=max(step(.86,fract(R.x*13.+R.y*.0)),step(.86,fract(R.y*13.)))*.75; k=max(k,step(.94,fract(R.y*13.+.35))*.5)*.62;', 3: 'k=step(1.24,R.y)*step(R.y,1.33);', 4: 'vec2 q=fract(vec2(R.x,R.y)*15.)-.5; k=smoothstep(.2,.15,length(q))*.8;', 5: 'k=smoothstep(.0,.012,.075-abs(R.y-1.2-(R.x*1.05)*(R.z>0.?1.:-1.)))*step(abs(R.x),.24);' };
+    const D: Record<string, string> = {
+      TShirt: 'float nk=length(vec2(R.x,R.z+.02)); if(R.y>1.44&&nk<.112) c=uA*.8; seam=max(seam,step(abs(R.y-.925),.003));',
+      Shirt: 'float nk=length(vec2(R.x,R.z+.02)); if(R.z>0.&&abs(R.x)<.017&&R.y<1.5){c*=1.08; seam=step(.013,abs(R.x)); vec2 b=vec2(R.x,fract(R.y*9.)/9.-.055); if(length(b)<.006) c=vec3(.92,.9,.84);} if(nk<.125&&R.y>1.43) c*=1.12; if(R.z>.05&&R.x>.05&&R.x<.13&&R.y>1.2&&R.y<1.31){ if(R.x<.053||R.x>.127||R.y<1.204||R.y>1.302) seam=1.; }',
+      Hoodie: 'if(R.z>0.&&abs(R.x)<.13&&R.y>.98&&R.y<1.13){ if(abs(R.x)>.124||R.y>1.123) seam=1.; c*=.95;} if(R.y<.955||abs(R.x)>.63) c*=.82; if(R.z>.03&&abs(abs(R.x)-.028)<.005&&R.y>1.27&&R.y<1.45) c=vec3(.93,.91,.86);',
+      Jeans: 'c*=.86+.25*smoothstep(.05,.0,abs(abs(R.x)-.11))*step(.0,R.z)*smoothstep(.95,.5,R.y); if(abs(abs(R.x)-.2)<.004) seam=1.; if(R.y>.965) {c*=.7;} if(R.z>0.&&abs(R.x)<.004&&R.y>.86) seam=1.; if(R.z<0.&&abs(R.x)>.04&&abs(R.x)<.14&&R.y>.82&&R.y<.94&&(abs(R.x)<.044||abs(R.x)>.136||R.y<.824)) seam=1.;',
+      Shoes: 'if(R.y<.028) c=vec3(.8,.79,.76); else if(R.z>.02&&R.y>.05&&fract(R.z*38.)<.3&&abs(abs(R.x)-.1)<.03) c=vec3(.95); else if(R.y>.095) c=uA*.6;', KurtaTail: 'if(R.y<.6) k=1.; if(abs(R.x)<.02&&R.z>0.) c*=1.1;', SareeSkirt: 'if(R.y<.16) k=1.; if(R.y>.145&&R.y<.17) c=vec3(.86,.68,.25); c*=.88+.12*sin(atan(R.x,R.z)*22.);', Salwar: '', Shorts: 'if(abs(abs(R.x)-.2)<.012) k=1.;' };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; uniform vec3 uA;').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 R=vec3(vR.x,vR.y/${s.toFixed(3)},vR.z); vec3 c=diffuseColor.rgb; float k=0.,seam=0.; ${P[pattern] || ''} ${kind === 'KurtaTail' || kind === 'SareeSkirt' ? D[kind] : ''} c=mix(c,uA,k); ${kind === 'KurtaTail' || kind === 'SareeSkirt' ? '' : D[kind] || ''}
+        c*=1.-.45*seam; float fo=sin(R.y*37.+R.x*21.+sin(R.x*33.)*2.)*sin(R.z*29.+R.y*13.); c*=.965+.05*fo; diffuseColor.rgb=c; }`);
+  }; m.customProgramCacheKey = () => 'cloth' + kind + pattern + s; matCache.set(key, m); return m;
+}
+function plain(key: string, make: () => THREE.Material) { let m = matCache.get(key); if (!m) matCache.set(key, m = make()); return m; }
+function skinMat(a: Assets, female: boolean, tone: number) { const n = female ? 'female' : 'male'; return plain('skin' + n + tone, () => new THREE.MeshStandardMaterial({ map: a.texture(female ? 'skin_female.webp' : tone === 0 ? 'skin_male.webp' : 'skin_male_dark.webp', { srgb: true, repeat: false }).clone(), normalMap: a.texture(`skin_${n}_nor.webp`), normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.62, color: SKIN[tone] })); }
+
+const caps = new Map<string, Part[]>();
+/** Cotton cap with a stitched crown and curved brim. */
+function capFor(c: string) { let p = caps.get(c); if (p) return p; const g = new Kit(), dome = new THREE.SphereGeometry(0.112, 20, 10, 0, 7, 0, 1.62); g.add(dome, c, new THREE.Matrix4().makeScale(0.88, 0.98, 1.08).setPosition(0, 1.728, 0.004)); g.ball(0, 1.839, 0.004, 0.011, '#2a2622'); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 1.5; g.box(Math.sin(a) * 0.088, 1.722 - Math.abs(a) * 0.012, 0.115 + Math.cos(a) * 0.045, 0.026, 0.009, 0.085, c, 'flat', [0.16, a * 0.5, 0]); } caps.set(c, p = g.parts(AM)); return p; }
+let accessories: { glasses: Part[]; bag: Part[] } | null = null;
+const AM = /* accessory materials */ { flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3 }), glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 }) };
+function acc() {
+  if (accessories) return accessories; const g = new Kit(); for (const s of [-1, 1]) { g.torus(s * 0.034, 1.697, 0.108, 0.023, 0.0028, '#191919', [0, s * 0.2, 0], 'gloss'); g.cyl(s * 0.034, 1.697, 0.107, 0.022, 0.022, 0.002, '#3a464c', 'glass', [Math.PI / 2, 0, -s * 0.2], 16); g.tube([[s * 0.057, 1.7, 0.1], [s * 0.076, 1.703, 0.05], [s * 0.078, 1.698, -0.005]], 0.0026, '#191919', 'gloss', 8); } g.box(0, 1.7, 0.112, 0.022, 0.004, 0.004, '#191919', 'gloss');
+  const b = new Kit(), C = '#27323d', D = '#c9502b'; const body = new THREE.CapsuleGeometry(0.135, 0.2, 6, 14); b.add(body, C, new THREE.Matrix4().makeScale(1.05, 1, 0.62).setPosition(0, 1.24, -0.225)); b.add(new THREE.CapsuleGeometry(0.095, 0.08, 5, 12), D, new THREE.Matrix4().makeScale(1.05, 0.9, 0.5).setPosition(0, 1.14, -0.305)); b.tube([[-0.1, 1.33, -0.29], [0, 1.4, -0.31], [0.1, 1.33, -0.29]], 0.005, '#d8d2c2', 'flat', 10); b.torus(0, 1.46, -0.2, 0.03, 0.007, '#1c242c', [0, 0, 0]);
+  for (const s of [-1, 1]) b.tube([[s * 0.085, 1.45, -0.17], [s * 0.115, 1.515, -0.06], [s * 0.112, 1.45, 0.075], [s * 0.118, 1.3, 0.108], [s * 0.15, 1.17, 0.04], [s * 0.12, 1.12, -0.15]], 0.014, '#1d262f', 'flat', 20); return accessories = { glasses: g.parts(AM), bag: b.parts(AM) };
+}
+
+function plainGeo(g: THREE.BufferGeometry) { const o = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['rest', 3], ['skinIndex', 4], ['skinWeight', 4]] as const) { const s = g.getAttribute(k) as THREE.BufferAttribute, c = s.count, a = k === 'skinIndex' ? new Uint16Array(c * n) : new Float32Array(c * n); for (let i = 0; i < c; i++) for (let j = 0; j < n; j++) a[i * n + j] = s.getComponent(i, j); o.setAttribute(k, new THREE.BufferAttribute(a, n)); } o.setIndex(Array.from(g.index!.array)); return o; }
+export class Avatar {
+  readonly root = new THREE.Group(); readonly mixer: THREE.AnimationMixer; private actions = new Map<string, THREE.AnimationAction>(); private cur = ''; readonly bones = new Map<string, THREE.Bone>(); anim = -1; readonly height: number; meshes: THREE.SkinnedMesh[] = [];
+  constructor(private a: Assets, look: Look, readonly o: AvatarOpts = {}) {
+    const sex = o.female ? 'female' : 'male', gl = a.models.get(`char_${sex}${o.lod ? '_lod' : ''}`) ?? a.models.get('char_male')!; const s = o.female ? 1.7666 / 1.81 : 1; this.height = 1.81 * s;
+    const top = ['TShirt', 'Shirt', 'Hoodie', 'Shirt'][look.top] ?? 'TShirt', bottom = o.saree ? 'SareeSkirt' : ['Jeans', 'Shorts', 'Salwar'][look.bottom] ?? 'Jeans'; const hair = o.female ? ['Hair_Long', 'Hair_Buns', 'Hair_Long'][look.hair] ?? 'Hair_Long' : ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Buzzed'][look.hair];
+    const want = new Set(['Eyes', 'Eyebrows', 'Skin_Head', top === 'TShirt' ? 'Skin_Arms' : 'Skin_Hands', top, bottom, 'Shoes']); if (hair) want.add(hair); if (look.beard && !o.female) want.add('Hair_Beard'); if (look.top === 3 && !o.saree) want.add('KurtaTail'); if (bottom === 'Shorts') want.add('Skin_Legs');
+    const scene = skClone(gl.scene), rm: THREE.Object3D[] = []; scene.traverse(q => { if ((q as THREE.Bone).isBone) this.bones.set(q.name, q as THREE.Bone); const m = q as THREE.SkinnedMesh; if (!m.isMesh) return; const n = m.name.replace(/\.\d+$/, ''); if (!want.has(n)) { rm.push(m); return; }
+      m.geometry = variant([sex, o.lod ? 1 : 0, n, look.build, o.face ?? 0].join(), m.geometry, look.build, o.face ?? 0, s, 1.447 * s); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.meshes.push(m);
+      if (n.startsWith('Skin')) m.material = skinMat(a, !!o.female, look.skin); else if (n === 'Eyes') m.material = plain('eye', () => new THREE.MeshStandardMaterial({ map: a.texture('eye.webp', { srgb: true, repeat: false }), roughness: 0.18 })); else if (n.startsWith('Hair') || n === 'Eyebrows') { m.material = plain('hair' + look.hairColor, () => new THREE.MeshStandardMaterial({ color: look.hairColor, roughness: 0.5, normalMap: a.texture('hair_1_normal.webp'), side: THREE.DoubleSide })); }
+      else m.material = cloth(a, n, n === top || n === 'KurtaTail' ? look.topColor : n === 'Shoes' ? look.shoeColor : o.saree ? look.topAccent : look.bottomColor, n === 'SareeSkirt' ? look.topColor : look.topAccent, n === top || n === 'KurtaTail' ? look.pattern : 0, s); });
+    rm.forEach(q => q.removeFromParent()); this.join([sex, o.lod ? 1 : 0, look.build, o.face ?? 0].join()); this.root.add(scene); this.root.updateMatrixWorld(true);
+    if (look.glasses) this.attach('Head', acc().glasses); if (look.bag) this.attach('spine_03', acc().bag); if (look.hair === 2 && !o.female) this.attach('Head', capFor(look.topAccent));
+    this.mixer = new THREE.AnimationMixer(scene); this.play(ANIM.idle, 0, 0); this.mixer.update(Math.random() * 2);
+  }
+  /** One skeleton (one bone texture) per person, and one mesh per material. */
+  private join(key: string) {
+    const by = new Map<THREE.Material, THREE.SkinnedMesh[]>(); for (const m of this.meshes) { const l = by.get(m.material as THREE.Material); if (l) l.push(m); else by.set(m.material as THREE.Material, [m]); } this.meshes = [];
+    for (const l of by.values()) { const m = l[0]; if (l.length > 1) { const k = 'join' + key + l.map(q => q.name).join(); let g = geoCache.get(k); if (!g) { const same = l.map(q => plainGeo(q.geometry)); g = mergeGeometries(same) ?? undefined; if (g) geoCache.set(k, g); } if (g) { m.geometry = g; l.slice(1).forEach(q => q.removeFromParent()); this.meshes.push(m); continue; } } this.meshes.push(...l); }
+    const sk = this.meshes[0].skeleton; for (const m of this.meshes) if (m.skeleton !== sk && m.skeleton.bones.length === sk.bones.length) m.bind(sk, m.bindMatrix);
+  }
+  /** Eyes cost a draw call each and are invisible from afar. */
+  detail(on: boolean) { for (const m of this.meshes) if (m.name === 'Eyes') m.visible = on; }
+  private attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = true; b.add(m); } }
+  /** Cross-fades to the clip for a network animation id and matches the stride to the real speed. */
+  play(id: number, speed: number, fade = 0.2) {
+    const c = clipFor(id, speed); this.anim = id; let act = this.actions.get(c.name); if (!act) { const clip = this.a.clips.find(q => q.name === c.name); if (!clip) return; act = this.mixer.clipAction(clip); this.actions.set(c.name, act); if (!c.loop) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; } }
+    act.timeScale = c.scale; if (this.cur === c.name) return; const old = this.actions.get(this.cur); this.cur = c.name; act.reset().setEffectiveWeight(1).play(); if (old) act.crossFadeFrom(old, fade, false);
+  }
+  update(dt: number) { this.mixer.update(dt); }
+  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); }
+
+  /** Freezes a pose into static vertex-coloured geometry (scooter riders, drivers). */
+  bake(anim: number, time: number): THREE.BufferGeometry {
+    this.play(anim, 0, 0); this.mixer.setTime(time); this.root.updateMatrixWorld(true); const v = new THREE.Vector3(), gs: THREE.BufferGeometry[] = [];
+    for (const m of this.meshes) { m.skeleton.update(); const src = m.geometry, n = src.attributes.position.count, p = new Float32Array(n * 3), c = new Float32Array(n * 3); let k = (m.material as THREE.MeshStandardMaterial).color; if (m.name.startsWith('Skin')) k = new THREE.Color('#a8714f'); if (m.name === 'Eyes') k = new THREE.Color('#dddddd'); for (let i = 0; i < n; i++) { v.fromBufferAttribute(src.attributes.position as THREE.BufferAttribute, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); v.toArray(p, i * 3); k.toArray(c, i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(Array.from(src.index!.array)); g.computeVertexNormals(); gs.push(g.toNonIndexed()); } return mergeGeometries(gs)!;
+  }
+}

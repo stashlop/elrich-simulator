@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+// @ts-ignore n8ao ships without type declarations
+import { N8AOPass } from 'n8ao';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import type { TimeOfDay } from '../../../shared/types';
+import type { Assets } from '../assets/Assets';
+import { wetness } from '../world/materials';
+import type { Mat } from '../world/materials';
+
+export type Quality = 'low' | 'medium' | 'high';
+const SKY: Record<TimeOfDay, { hdr: string; sun: string; si: number; env: number; exp: number; fog: string; fogD: number; bg: number; lit: number; hemi: number; elev?: number }> = {
+  evening: { hdr: 'qwantani_late_afternoon_puresky', sun: '#ffc98a', si: 3.3, env: 0.62, exp: 0.86, fog: '#c9b49c', fogD: 0.0034, bg: 1, lit: 0.8, hemi: 0.75 },
+  afternoon: { hdr: 'kloofendal_48d_partly_cloudy_puresky', sun: '#fff0d8', si: 3.6, env: 0.6, exp: 0.78, fog: '#c3d0d8', fogD: 0.003, bg: 1, lit: 0.12, hemi: 0.65 },
+  night: { hdr: 'qwantani_night_puresky', sun: '#8fa9e0', si: 0.55, env: 0.2, exp: 1.05, fog: '#0e1420', fogD: 0.0075, bg: 0.16, lit: 2.2, hemi: 0.16, elev: 0.9 },
+  monsoon: { hdr: 'kloofendal_48d_partly_cloudy_puresky', sun: '#cfd8df', si: 0.9, env: 0.62, exp: 0.98, fog: '#8f9a9f', fogD: 0.0095, bg: 0.4, lit: 1.3, hemi: 0.9 },
+};
+const Grade = { uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uV: { value: 0.32 }, uDanger: { value: 0 }, uT: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform sampler2D tDiffuse;uniform float uV,uDanger,uT;uniform vec3 uTint;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 q=vUv-.5;float d=dot(q,q);float l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb=mix(vec3(l),c.rgb,1.08);c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.18);c.rgb*=mix(vec3(.985,.99,1.02),vec3(1.02,1.,.975),smoothstep(.15,.75,l))*uTint;c.rgb*=1.-uV*smoothstep(.12,.62,d);c.rgb=mix(c.rgb,vec3(.62,.06,.03),uDanger*smoothstep(.1,.5,d)*(.32+.12*sin(uT*7.)));gl_FragColor=c;}' };
+
+/** Compass bearing of the sun: low over the rooftops to the walker's right, lighting the station front, never straight in the walker's eyes. */
+const SUN_AZ = 1.12;
+export class Engine {
+  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(62, 1, 0.12, 900); readonly sun = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight(0xcfe0ee, 0x8a7354, 0.3);
+  private composer!: EffectComposer; private bloom!: UnrealBloomPass; readonly grade = new ShaderPass(Grade); private pmrem: THREE.PMREMGenerator; private envs = new Map<string, { env: THREE.Texture; dir: THREE.Vector3 }>(); private sunDir = new THREE.Vector3(0.5, 0.6, 0.3); quality: Quality = 'high'; time: TimeOfDay = 'evening'; private lamps: THREE.SpotLight[] = []; private rain: THREE.LineSegments; frameMs = 16; private frame = 0; private scale = 1; private win = { n: 0, sum: 0, skip: true }; private before = 0; private capped = false; autoScale = true; onDowngrade: ((q: Quality) => void) | null = null;
+  constructor(canvas: HTMLCanvasElement, private assets: Assets) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false; assets.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
+    this.pmrem = new THREE.PMREMGenerator(r); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 1; s.shadow.camera.far = 260; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.045; this.scene.add(s, s.target, this.hemi);
+    for (let i = 0; i < 5; i++) { const l = new THREE.SpotLight('#ffd49a', 0, 22, 1.05, 0.7, 1.4); l.visible = false; this.scene.add(l, l.target); this.lamps.push(l); }
+    this.rain = makeRain(); this.rain.visible = false; this.scene.add(this.rain); this.buildComposer(); this.resize(); addEventListener('resize', () => this.resize());
+  }
+  private buildComposer() {
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4 }); this.composer?.dispose(); this.composer = new EffectComposer(this.renderer, rt); 
+    if (this.quality === 'high') { const g = new N8AOPass(this.scene, this.camera, 4, 4); g.setQualityMode('Performance'); Object.assign(g.configuration, { aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.4, halfRes: true, gammaCorrection: false }); g.beautyRenderTarget.samples = 4; this.composer.addPass(g); } else this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.45, 2.2); if (this.quality !== 'low') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.grade);
+  }
+  setQuality(q: Quality) { this.quality = q; this.capped = false; this.before = 0; this.win = { n: 0, sum: 0, skip: true }; const n = { low: 1024, medium: 2048, high: 3072 }[q]; this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.buildComposer(); this.resize(); }
+  resize() { const w = innerWidth, h = innerHeight, cap = { low: 0.8, medium: 1, high: 1.35 }[this.quality], pr = Math.min(devicePixelRatio, cap) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+
+  async setTime(t: TimeOfDay, mats?: Record<Mat, THREE.MeshStandardMaterial>) {
+    this.time = t; const k = SKY[t], tex = await this.assets.hdri(k.hdr); let e = this.envs.get(k.hdr); if (!e) { e = { env: this.pmrem.fromEquirectangular(tex).texture, dir: brightest(tex) }; this.envs.set(k.hdr, e); } if (this.time !== t) return;
+    this.scene.background = t === 'monsoon' ? new THREE.Color('#99a3a7') : tex; this.scene.environment = e.env; this.scene.environmentIntensity = k.env; this.scene.backgroundIntensity = k.bg; this.scene.fog = new THREE.FogExp2(k.fog, k.fogD); this.renderer.toneMappingExposure = k.exp;
+    const az = -Math.atan2(e.dir.z, e.dir.x) + SUN_AZ, ry = -az; this.scene.backgroundRotation.y = this.scene.environmentRotation.y = ry; this.sunDir.copy(e.dir).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); this.sunDir.y = Math.max(this.sunDir.y, k.elev ?? 0.36); this.sunDir.normalize(); this.sun.color.set(k.sun); this.sun.intensity = k.si; this.hemi.intensity = k.hemi; wetness.value = t === 'monsoon' ? 1 : 0; this.rain.visible = t === 'monsoon'; if (mats) { mats.lit.emissiveIntensity = k.lit; mats.sign.emissiveIntensity = t === 'night' ? 0.55 : t === 'monsoon' ? 0.3 : 0.05; mats.goods.emissiveIntensity = t === 'night' ? 0.9 : 0.24; } for (const l of this.lamps) l.visible = t === 'night';
+  }
+  /** Keeps shadows, street lights and rain centred on what the player is looking at. */
+  focus(p: THREE.Vector3, lampPos: { x: number; z: number; r: number }[]) {
+    const s = this.sun, R = this.quality === 'high' ? 62 : 48, c = s.shadow.camera; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); } const fwd = new THREE.Vector3(); this.camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const step = (2 * R) / s.shadow.mapSize.x * 8, x = Math.round((p.x + fwd.x * R * 0.55) / step) * step, z = Math.round((p.z + fwd.z * R * 0.55) / step) * step; s.target.position.set(x, 0, z); s.position.set(x, 0, z).addScaledVector(this.sunDir, 120);
+    if (this.time === 'night') { const near = lampPos.map(l => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) })).sort((a, b) => a.d - b.d); this.lamps.forEach((q, i) => { const n = near[i]; if (!n || n.d > 70) { q.intensity = 0; return; } const lx = n.l.x + Math.sin(n.l.r) * 2.1, lz = n.l.z + Math.cos(n.l.r) * 2.1; q.position.set(lx, 7.2, lz); q.target.position.set(lx, 0, lz); q.intensity = 130; }); }
+    if (this.rain.visible) { this.rain.position.set(this.camera.position.x, 0, this.camera.position.z); }
+  }
+  render(dt: number) {
+    (this.rain.material as THREE.ShaderMaterial).uniforms.uT.value += dt; this.grade.uniforms.uT.value += dt; this.renderer.info.reset(); if (this.frame++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt); this.frameMs += (Math.min(dt, 0.2) * 1000 - this.frameMs) * 0.03;
+    if (this.autoScale && !this.capped && document.visibilityState === 'visible') this.adapt(dt);
+  }
+  /** Lowers resolution, then quality, but only while that really buys time. Browsers cap pages at 30 FPS on a low battery, and no setting can fix that. */
+  private adapt(dt: number) {
+    const w = this.win; if (dt > 0.12) return; w.n++; w.sum += dt * 1000; if (w.n < 75) return; const avg = w.sum / w.n; w.n = w.sum = 0; if (w.skip) { w.skip = false; return; }
+    if (avg > 20.5) { if (this.scale > 0.72) { this.before ||= avg; this.scale = Math.max(0.7, this.scale - 0.15); this.resize(); w.skip = true; return; } const helped = avg < this.before * 0.93; this.before = 0; if (!helped && avg > 32 && avg < 35) { this.scale = 1; this.resize(); this.capped = true; return; } if (this.quality !== 'low') { this.scale = 1; this.setQuality(this.quality === 'high' ? 'medium' : 'low'); this.onDowngrade?.(this.quality); } }
+    else { this.before = 0; if (avg < 11 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.resize(); w.skip = true; } }
+  }
+}
+function brightest(t: THREE.DataTexture): THREE.Vector3 { const { data, width: w, height: h } = t.image as { data: Uint16Array | Float32Array; width: number; height: number }, half = data instanceof Uint16Array; let best = -1, bx = 0, by = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4, v = half ? THREE.DataUtils.fromHalfFloat((data as Uint16Array)[i + 1]) : (data as Float32Array)[i + 1]; if (v > best) { best = v; bx = x; by = y; } } const u = bx / w, v = t.flipY ? 1 - by / h : 1 - by / h, th = (u - 0.5) * Math.PI * 2, ph = (v - 0.5) * Math.PI; return new THREE.Vector3(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)); }
+function makeRain() { const n = 2600, p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 44, y = Math.random() * 20, z = (Math.random() - 0.5) * 44; p.set([x, y, z, x, y, z], i * 6); e[i * 2 + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, vertexShader: 'attribute float e;uniform float uT;varying float a;void main(){vec3 p=position;p.y=mod(p.y-uT*17.,20.);p+=vec3(.05,.55,.02)*e;a=1.-e;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.78,.84,.88,.34*a);}' })); m.frustumCulled = false; return m; }

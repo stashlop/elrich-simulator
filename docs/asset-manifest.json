@@ -1,0 +1,513 @@
+[
+ {
+  "file": "models/plastic_monobloc_chair_01.glb",
+  "title": "plastic_monobloc_chair_01",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/plastic_monobloc_chair_01"
+ },
+ {
+  "file": "textures/concrete_pavement_*.webp",
+  "title": "concrete_pavement",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/concrete_pavement"
+ },
+ {
+  "file": "textures/plastered_wall_*.webp",
+  "title": "plastered_wall",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/plastered_wall"
+ },
+ {
+  "file": "textures/asphalt_02_*.webp",
+  "title": "asphalt_02",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/asphalt_02"
+ },
+ {
+  "file": "textures/blue_plaster_weathered_*.webp",
+  "title": "blue_plaster_weathered",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/blue_plaster_weathered"
+ },
+ {
+  "file": "textures/yellow_plaster_*.webp",
+  "title": "yellow_plaster",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/yellow_plaster"
+ },
+ {
+  "file": "models/covered_car.glb",
+  "title": "covered_car",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/covered_car"
+ },
+ {
+  "file": "models/wooden_crate_02.glb",
+  "title": "wooden_crate_02",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/wooden_crate_02"
+ },
+ {
+  "file": "textures/painted_plaster_wall_*.webp",
+  "title": "painted_plaster_wall",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/painted_plaster_wall"
+ },
+ {
+  "file": "models/street_lamp_01.glb",
+  "title": "street_lamp_01",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/street_lamp_01"
+ },
+ {
+  "file": "textures/worn_mossy_plasterwall_*.webp",
+  "title": "worn_mossy_plasterwall",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/worn_mossy_plasterwall"
+ },
+ {
+  "file": "models/metal_trash_can.glb",
+  "title": "metal_trash_can",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/metal_trash_can"
+ },
+ {
+  "file": "textures/painted_metal_shutter_*.webp",
+  "title": "painted_metal_shutter",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/painted_metal_shutter"
+ },
+ {
+  "file": "models/painted_wooden_bench.glb",
+  "title": "painted_wooden_bench",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/painted_wooden_bench"
+ },
+ {
+  "file": "textures/red_brick_03_*.webp",
+  "title": "red_brick_03",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/red_brick_03"
+ },
+ {
+  "file": "models/trashbag.glb",
+  "title": "trashbag",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/trashbag"
+ },
+ {
+  "file": "textures/PavingStones128_*.webp",
+  "title": "PavingStones128",
+  "by": "ambientCG (Lennart Demes)",
+  "licence": "CC0 1.0",
+  "url": "https://ambientcg.com/view?id=PavingStones128"
+ },
+ {
+  "file": "textures/Concrete034_*.webp",
+  "title": "Concrete034",
+  "by": "ambientCG (Lennart Demes)",
+  "licence": "CC0 1.0",
+  "url": "https://ambientcg.com/view?id=Concrete034"
+ },
+ {
+  "file": "textures/corrugated_iron_*.webp",
+  "title": "corrugated_iron",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/corrugated_iron"
+ },
+ {
+  "file": "models/potted_plant_04.glb",
+  "title": "potted_plant_04",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/potted_plant_04"
+ },
+ {
+  "file": "textures/sparse_grass_*.webp",
+  "title": "sparse_grass",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/sparse_grass"
+ },
+ {
+  "file": "textures/concrete_floor_painted_*.webp",
+  "title": "concrete_floor_painted",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/concrete_floor_painted"
+ },
+ {
+  "file": "textures/dirt_*.webp",
+  "title": "dirt",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/dirt"
+ },
+ {
+  "file": "models/exterior_aircon_unit.glb",
+  "title": "exterior_aircon_unit",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/exterior_aircon_unit"
+ },
+ {
+  "file": "models/concrete_road_barrier.glb",
+  "title": "concrete_road_barrier",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/concrete_road_barrier"
+ },
+ {
+  "file": "textures/Asphalt026C_*.webp",
+  "title": "Asphalt026C",
+  "by": "ambientCG (Lennart Demes)",
+  "licence": "CC0 1.0",
+  "url": "https://ambientcg.com/view?id=Asphalt026C"
+ },
+ {
+  "file": "models/plastic_crate_01.glb",
+  "title": "plastic_crate_01",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/plastic_crate_01"
+ },
+ {
+  "file": "textures/wood_planks_dirt_*.webp",
+  "title": "wood_planks_dirt",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/wood_planks_dirt"
+ },
+ {
+  "file": "models/shrub_02.glb",
+  "title": "shrub_02",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/shrub_02"
+ },
+ {
+  "file": "models/utility_box_01.glb",
+  "title": "utility_box_01",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/utility_box_01"
+ },
+ {
+  "file": "models/small_lpg_tank.glb",
+  "title": "small_lpg_tank",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/small_lpg_tank"
+ },
+ {
+  "file": "models/cardboard_box_01.glb",
+  "title": "cardboard_box_01",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/cardboard_box_01"
+ },
+ {
+  "file": "textures/Fabric048_*.webp",
+  "title": "Fabric048",
+  "by": "ambientCG (Lennart Demes)",
+  "licence": "CC0 1.0",
+  "url": "https://ambientcg.com/view?id=Fabric048"
+ },
+ {
+  "file": "textures/rusty_painted_metal_*.webp",
+  "title": "rusty_painted_metal",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/rusty_painted_metal"
+ },
+ {
+  "file": "textures/brick_pavement_02_*.webp",
+  "title": "brick_pavement_02",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/brick_pavement_02"
+ },
+ {
+  "file": "textures/worn_asphalt_*.webp",
+  "title": "worn_asphalt",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/worn_asphalt"
+ },
+ {
+  "file": "textures/roof_07_*.webp",
+  "title": "roof_07",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/roof_07"
+ },
+ {
+  "file": "textures/qwantani_night_puresky.hdr",
+  "title": "qwantani_night_puresky",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/qwantani_night_puresky"
+ },
+ {
+  "file": "textures/kloofendal_48d_partly_cloudy_puresky.hdr",
+  "title": "kloofendal_48d_partly_cloudy_puresky",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+ },
+ {
+  "file": "audio/dogbark",
+  "title": "dog-barking-mono",
+  "by": "HaelDB",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/dog-barking-mono"
+ },
+ {
+  "file": "textures/qwantani_late_afternoon_puresky.hdr",
+  "title": "qwantani_late_afternoon_puresky",
+  "by": "Poly Haven",
+  "licence": "CC0 1.0",
+  "url": "https://polyhaven.com/a/qwantani_late_afternoon_puresky"
+ },
+ {
+  "file": "audio/dogs",
+  "title": "dog-sounds",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/dog-sounds"
+ },
+ {
+  "file": "audio/engine0",
+  "title": "racing-car-engine-sound-loops",
+  "by": "domasx2 / qubodup",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/racing-car-engine-sound-loops"
+ },
+ {
+  "file": "models/char_*.glb",
+  "title": "Universal Base Characters [Standard]",
+  "by": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://quaternius.com/packs/universalbasecharacters.html"
+ },
+ {
+  "file": "animations/humanoid.glb",
+  "title": "Universal Animation Library 1 & 2 [Standard]",
+  "by": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://quaternius.com/packs/universalanimationlibrary.html"
+ },
+ {
+  "file": "audio/interface",
+  "title": "interface-sounds",
+  "by": "Kenney",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/interface-sounds"
+ },
+ {
+  "file": "audio/doorbell",
+  "title": "doorbell-ring",
+  "by": "Flixberry Entertainment",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/doorbell-ring"
+ },
+ {
+  "file": "audio/crowd",
+  "title": "crowd-shoutingspeaking-ambience",
+  "by": "StarNinjas",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/crowd-shoutingspeaking-ambience"
+ },
+ {
+  "file": "audio/chase",
+  "title": "chase",
+  "by": "TheGrovesy",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/chase"
+ },
+ {
+  "file": "audio/ring",
+  "title": "modern-ringtone-chirptone",
+  "by": "Zane Little Music",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/modern-ringtone-chirptone"
+ },
+ {
+  "file": "audio/tabla",
+  "title": "electronic-indian-tabla-tune",
+  "by": "GoatBoy",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/electronic-indian-tabla-tune"
+ },
+ {
+  "file": "audio/sneak",
+  "title": "unsolved-investigation",
+  "by": "isaiah658",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/unsolved-investigation"
+ },
+ {
+  "file": "audio/victory",
+  "title": "level-complete",
+  "by": "dgrannum22",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/level-complete"
+ },
+ {
+  "file": "audio/oldphone",
+  "title": "crank-movie-telephone-ringtone",
+  "by": "cyberdyne",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/crank-movie-telephone-ringtone"
+ },
+ {
+  "file": "audio/steps",
+  "title": "fantozzis-footsteps-grasssand-stone",
+  "by": "Fantozzi (submitted by qubodup)",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone"
+ },
+ {
+  "file": "audio/putput",
+  "title": "generator-loop",
+  "by": "YCbCr",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/generator-loop"
+ },
+ {
+  "file": "audio/traffic",
+  "title": "high-traffic-road-sounds",
+  "by": "IgnasD",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/high-traffic-road-sounds"
+ },
+ {
+  "file": "audio/trainhorn",
+  "title": "steam-whistle",
+  "by": "bart",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/steam-whistle"
+ },
+ {
+  "file": "models/car_hatch.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/unqqkULtRU"
+ },
+ {
+  "file": "models/car_sedan.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/Cz6yDaUcM9"
+ },
+ {
+  "file": "models/car_suv.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/xsMtZhBkxL"
+ },
+ {
+  "file": "models/car_taxi.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/x43lOScTpN"
+ },
+ {
+  "file": "models/truck.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/cXw6oiFtZ8"
+ },
+ {
+  "file": "models/dog_a.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/wcWiuEqwzq"
+ },
+ {
+  "file": "models/dog_b.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/y4wdQpg767"
+ },
+ {
+  "file": "models/cow.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/26zM1outCr"
+ },
+ {
+  "file": "models/cat.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/qKICY6xla2"
+ },
+ {
+  "file": "models/tree_a.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/t9KbsfYdXz"
+ },
+ {
+  "file": "models/tree_b.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/aVOxaHRPWe"
+ },
+ {
+  "file": "models/tree_c.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/YWjGDJ9F7g"
+ },
+ {
+  "file": "models/tree_d.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/QVOop92WmG"
+ },
+ {
+  "file": "models/bush_a.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/EoTERLq3z2"
+ },
+ {
+  "file": "models/bush_b.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/U1ymDy8tbY"
+ },
+ {
+  "file": "models/palm.glb",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/DsrrAYmucG"
+ },
+ {
+  "file": "models/scooter.glb",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/blGLclvvdEM"
+ },
+ {
+  "file": "models/scooter_b.glb",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/aQ_Us04oiz1"
+ },
+ {
+  "file": "models/motorcycle.glb",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/5_MTCnqfUTr"
+ },
+ {
+  "file": "models/bus.glb",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/4CPpvEmrMoF"
+ },
+ {
+  "file": "models/vending.glb",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/0CX6wj64Swu"
+ }
+]

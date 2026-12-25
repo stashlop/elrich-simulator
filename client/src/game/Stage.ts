@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import { Ambient, mainGreen } from '../../../shared/ambient';
+import { ANIM, type RoleId } from '../../../shared/constants';
+import type { Look, TimeOfDay } from '../../../shared/types';
+import { World } from '../../../shared/world';
+import type { Assets } from '../assets/Assets';
+import type { AudioEngine, Loop } from '../audio/AudioEngine';
+import { Avatar } from '../characters/Avatar';
+import { Crowd } from '../characters/Crowd';
+import { resolveLook, ROLE_FACE, ROLE_LOOK } from '../characters/looks';
+import { City } from '../world/City';
+import { makeMaterials } from '../world/materials';
+import { PropLibrary } from '../world/props';
+import { Traffic } from '../world/Traffic';
+import { Engine } from './Engine';
+import { prefs } from './prefs';
+
+export const faceFor = (role: RoleId | null, slot = 0) => ROLE_FACE[role ?? (['elrich', 'runner', 'tracker', 'expert'] as RoleId[])[slot % 4]];
+
+/** The one persistent 3D world. Menu, lobby and match are just different cameras and actors on it. */
+export class Stage {
+  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly amps: Ambience; private lamps; left = 1;
+  constructor(canvas: HTMLCanvasElement, readonly assets: Assets, readonly audio: AudioEngine) {
+    this.engine = new Engine(canvas, assets); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
+    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.engine.scene.add(this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
+  }
+  quality() { const q = this.engine.quality; this.city.nearR = { high: 92, medium: 74, low: 52 }[q]; this.city.farR = { high: 270, medium: 220, low: 160 }[q]; this.crowd.max = { high: 22, medium: 16, low: 10 }[q]; }
+  setTime(t: TimeOfDay) { return this.engine.setTime(t, this.mats); }
+  /** Moves the ambient world to time t and keeps detail centred on (x, z). */
+  update(t: number, dt: number, x: number, z: number, budget = 1) {
+    this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170); this.crowd.update(t, dt, x, z); this.engine.focus(this.engine.camera.position, this.lamps); this.audio.listen(this.engine.camera); this.amps.update(t, dt);
+  }
+  /** Streams everything around a point before revealing it. */
+  async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
+  render(dt: number) { this.engine.render(dt); }
+  avatar(role: RoleId | null, look: Look, slot = 0) { return new Avatar(this.assets, resolveLook(role, look, slot), { face: faceFor(role, slot) }); }
+}
+
+/** City sound bed: nearest vehicles, station crowd, train, rain, dogs and impatient horns. */
+class Ambience {
+  private l: Record<string, Loop> = {}; private autos: Loop[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
+  constructor(private s: Stage) { const a = s.audio; this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); for (let i = 0; i < 3; i++) this.autos.push(a.loop('auto', true, 4)); }
+  update(t: number, dt: number) {
+    this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic;
+    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, 0.5); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.5 : 0);
+    const st = tr.trainState; this.l.train.set(-26, 1, st ? Math.max(st.z - 90, Math.min(st.z + 90, c.z)) : 0, st && st.moving > 0 && c.x < 160 ? 0.55 : 0, 0.55 + (st?.moving ?? 0) * 0.5); if (st && st.moving > 0.8 && !this.horned) { this.horned = true; if (c.x < 200) this.s.audio.play('trainhorn', { at: { x: -26, z: -60 }, ref: 22, gain: 0.6 }); } if (!st) this.horned = false;
+    const near = tr.list.filter(v => v.kind === 'auto').map(v => ({ v, d: Math.hypot(v.x - c.x, v.z - c.z) })).sort((p, q) => p.d - q.d); this.autos.forEach((l, i) => { const n = near[i]; if (n && n.d < 50) l.set(n.v.x, 0.6, n.v.z, 0.42, 0.75 + n.v.v * 0.05); else l.set(0, 0, 0, 0); });
+    if (this.T > this.nextHorn) { this.nextHorn = this.T + 3 + Math.random() * 8; const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) this.s.audio.play(/auto|scooter|motor/.test(v.kind) ? 'peep' : 'horn', { at: { x: v.x, z: v.z }, ref: 9, gain: 0.7, rate: 0.9 + Math.random() * 0.25 }); }
+    if (this.T > this.nextBark) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;
+  }
+}
+
+/** Main menu: Elrich leaves Virar station on foot while two cameras take turns filming him. */
+export class MenuScene {
+  private e: Avatar; private t = 0; private W = 1.42; private shot = 0;
+  constructor(private s: Stage) { this.e = s.avatar('elrich', ROLE_LOOK.elrich); s.engine.scene.add(this.e.root); this.e.play(ANIM.walk, this.W, 0); }
+  update(dt: number, clock: number) {
+    this.t += dt; const D = 17, n = Math.floor(this.t / D), k = (this.t % D) / D, cam = this.s.engine.camera, x = 15 + (this.t % (D * 2)) * this.W * 0.78, z = -3.5; this.e.root.position.set(x, 0, z); this.e.root.rotation.y = Math.PI / 2; this.e.update(dt); this.shot = n % 2; const wide = innerWidth > 900;
+    if (this.shot === 0) { cam.position.set(x + 4.4 + k * 1.4, 1.25 + k * 0.5, z - 2.4 + k * 1.2); cam.lookAt(x - 3, 2.05, z + (wide ? 2.9 : 0)); cam.fov = 46; } else { cam.position.set(x - 4.2, 1.75, z + 1.6 - k * 0.8); cam.lookAt(x + 6, 1.7, z - (wide ? 3.4 : 0)); cam.fov = 48; } cam.updateProjectionMatrix();
+    this.s.engine.grade.uniforms.uV.value = 0.5; this.s.update(clock, dt, x, z);
+  }
+  dispose() { this.e.dispose(); this.s.engine.grade.uniforms.uV.value = 0.32; }
+}
+
+/** Lobby: up to four avatars line up in front of the station, each standing above their own card. */
+export class LobbyScene {
+  private slots: { key: string; av: Avatar | null; hop: number }[] = [0, 1, 2, 3].map(() => ({ key: '', av: null, hop: 0 })); private t = 0;
+  constructor(private s: Stage) {}
+  set(list: ({ role: RoleId | null; look: Look; ready: boolean } | null)[]) {
+    list.forEach((p, i) => { const q = this.slots[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } } if (q.av && p) q.av.play(p.ready ? ANIM.celebrate : p.role === 'elrich' ? ANIM.idle : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35); });
+  }
+  update(dt: number, clock: number, centres: number[]) {
+    this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, y = innerHeight > innerWidth ? 1.5 : 0.98; cam.fov = 27; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
+    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.update(dt); }); this.s.update(clock, dt, x, -9);
+  }
+  dispose() { for (const q of this.slots) q.av?.dispose(); }
+}

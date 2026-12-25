@@ -1,0 +1,154 @@
+import * as THREE from 'three';
+import { ANIM, BTN, DT, HEAD_START, ROLES, type RoleId } from '../../../shared/constants';
+import { stepPlayer } from '../../../shared/physics';
+import { gatePush } from '../../../shared/rules';
+import type { GameEvent, InputCmd, LocationSnapshot, MatchResult, MatchStart, SelfState, Snapshot } from '../../../shared/types';
+import type { Net } from '../multiplayer/Net';
+import type { Input } from './Input';
+import { prefs } from './prefs';
+import type { Stage } from './Stage';
+import { Actor } from './Actor';
+import { Hud, type Label } from '../ui/Hud';
+import type { MapItem, MapView } from '../ui/MapView';
+
+const HOLD = new Set<number>([ANIM.grab, ANIM.search, ANIM.stumble, ANIM.throw, ANIM.interact, ANIM.caught, ANIM.celebrate, ANIM.sitting]);
+const MATE = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9', elrich: '#d39a2d' } as const;
+const V = new THREE.Vector3();
+interface Mark { x: number; z: number; kind: MapItem['kind']; by: string; until: number }
+
+/** Never reset within a tab, so inputs from before a reconnect can never outrank newer ones. */
+let seq = 0;
+
+/** One running match on this client: prediction, interpolation, camera, story beats and event handling. */
+export class GameSession {
+  readonly role: RoleId; readonly hud: Hud; private me: Actor; private actors = new Map<string, Actor>(); private st: SelfState; private prev = new THREE.Vector3(); private err = new THREE.Vector3(); private pending: InputCmd[] = []; private acc = 0; private lastB = 0; private dead = false;
+  private off = NaN; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private camD = 4.3; private kick = 0; private fov = 62; private lookAt = new THREE.Vector3(); private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
+  private confusedUntil = 0; private callUntil = 0; private offerUntil = 0; private ringT = 0; private heartT = 0; private seenT = 0; private intro: number; private skipped = false; private cue = -1; result: MatchResult | null = null; private endT = 0; private finale: Actor | null = null; private snapCount = 0; private corr = 0; private gone = false; reconnected: boolean;
+  onFinale: () => void = () => {};
+
+  constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
+    this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = m.players.find(p => p.role === 'elrich')?.look ?? mine.look;
+    const sp = E ? s.world.spawns.elrich : s.world.spawns.friends[m.players.filter(p => p.role !== 'elrich').indexOf(mine)] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: E ? 0.9 : 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: !E, hidden: -1, ride: 0, anim: 0 }; this.prev.set(sp.x, this.st.y, sp.z);
+    input.reset(); input.yaw = E ? Math.PI : Math.PI * 0.75; input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.intro = E ? 8.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
+    const hud = this.hud = new Hud(ui, m.role, map); hud.onMark = (x, z) => this.net.action({ a: 'mark', x, z }); hud.onChat = i => { this.net.chat(i); hud.toggleChat(false); }; hud.onAnswer = () => this.answer(); hud.onRide = () => this.ride(); hud.onCloseMap = () => this.toggleMap(false);
+    if (this.reconnected) hud.toast('WELCOME BACK', 'Your seat was kept. Carry on.', 'good');
+  }
+  get isE() { return this.role === 'elrich'; }
+  get cinematic() { return !this.skipped && this.now < this.intro && !this.result; }
+  get position() { return this.me.pos; }
+
+  // ---------- network ----------
+  onSnap(s: Snapshot) {
+    const local = performance.now() / 1000, o = s.t - local; this.off = Number.isNaN(this.off) || Math.abs(o - this.off) > 1.5 ? o : o > this.off ? this.off + (o - this.off) * 0.25 : this.off + (o - this.off) * 0.02; this.snap = s; this.snapCount++;
+    for (const e of s.ents) this.actors.get(e.id)?.push(s.t, e); if (this.result) return;
+    // reconcile: take the server's word, then replay the inputs it has not processed yet
+    const x = this.st.x, y = this.st.y, z = this.st.z, hid = this.st.hidden; this.pending = this.pending.filter(c => c.seq > s.ack); Object.assign(this.st, s.self); for (const c of this.pending) this.sim(c);
+    const dx = x - this.st.x, dy = y - this.st.y, dz = z - this.st.z, d = Math.hypot(dx, dy, dz); this.corr = this.corr * 0.95 + d * 0.05; if (d > 4 || hid !== this.st.hidden) { this.err.set(0, 0, 0); this.prev.set(this.st.x, this.st.y, this.st.z); } else if (d > 0.001) { this.err.x += dx; this.err.y += dy; this.err.z += dz; this.prev.x -= dx; this.prev.y -= dy; this.prev.z -= dz; }
+  }
+  private sim(c: InputCmd) { stepPlayer(this.st, c.b, c.yaw, DT, this.s.world, this.role); if (!this.isE) gatePush(this.st, this.s.world.dests[this.m.dest], this.snap?.friend?.gateOpen ?? false); }
+  onEvent(e: GameEvent) {
+    const h = this.hud, a = this.s.audio, t = this.now;
+    switch (e.k) {
+      case 'toast': h.toast(e.title, e.text, e.tone); a.play(e.tone === 'bad' ? 'error' : 'notify', { gain: e.tone === 'bad' ? 0.35 : 0.45 }); if (e.title === 'SPOTTED!') { h.banner('SPOTTED!', 'Break their line of sight, then hide.', 2.4, 'bad'); this.kick = 1; } if (e.title === 'ELRICH SPOTTED!') h.banner('ELRICH SPOTTED!', e.text, 2.4, 'good'); break;
+      case 'call': this.callUntil = t + e.ms / 1000; this.ringT = 0; h.call(true); break;
+      case 'callEnd': if (this.callUntil) { this.callUntil = 0; h.call(false); a.play('close', { gain: 0.5 }); this.dad(); } break;
+      case 'location': { const fresh = !this.loc || e.loc.n !== this.loc.n; this.loc = e.loc; if (e.loc.trail) this.trail = e.loc.trail; if (fresh && t > HEAD_START) a.play('chirp', { gain: 0.5 }); break; }
+      case 'mark': this.marks.set(e.id, { x: e.x, z: e.z, kind: e.kind, by: e.by, until: t + e.ttl }); a.play('mark', { gain: 0.5 }); break;
+      case 'chat': h.chat(e.from, e.text); a.play('hover', { gain: 0.6 }); break;
+      case 'mistake': this.s.crowd.mistake(e.npc, e.ms); h.toast('IS THAT ELRICH?', 'Tall. Backpack. Walking. Could be anyone.', 'funny'); a.play('spotted', { gain: 0.35, rate: 0.8 }); break;
+      case 'confused': this.confusedUntil = t + e.ms / 1000; break;
+      case 'jam': for (let i = 0; i < 5; i++) setTimeout(() => a.play(i % 2 ? 'horn' : 'peep', { gain: 0.35, rate: 0.85 + Math.random() * 0.3 }), i * 420); break;
+      case 'announce': a.announce(e.text); h.caption('STATION ANNOUNCEMENT: ' + e.text, 9); break;
+      case 'offer': this.offerUntil = t + e.ms / 1000; h.offer(true); a.play('peep', { gain: 0.6 }); break;
+      case 'sfx': { const map: Record<string, [string, number]> = { horn: ['horn', 0.9], spotted: ['spotted', 0.9], doorbell: ['doorbell', 1], dog: ['dog', 0.9], auto: ['auto', 0.6], stone: ['stone', 1], trainhorn: ['trainhorn', 0.3] }; const [n, g] = map[e.s] ?? [e.s, 0.7]; a.play(n, { gain: g, at: e.x !== undefined ? { x: e.x, z: e.z! } : undefined, ref: 10 }); if (e.s === 'horn') { this.kick = 1.4; a.play('thump', { gain: 0.9 }); } break; }
+      case 'fx': this.throwStone(e); break;
+      case 'phase': h.banner(this.isE ? 'THEY ARE COMING' : 'FIND ELRICH', this.isE ? 'Your friends just left the station.' : 'All you have is an old location from his dad.', 3.2); a.play('open', { gain: 0.8 }); break;
+    }
+  }
+  private dad() { const t = 'Beta, Elrich station varun nighala aahe. Location share karto. Tyala shodha!'; this.hud.caption('ELRICH’S DAD: “' + t + '”', 6); this.s.audio.say(t, 150, 0.95, 0.7); }
+  private throwStone(e: { x: number; z: number; tx: number; tz: number }) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), new THREE.MeshStandardMaterial({ color: '#77716a', roughness: 1 })); m.castShadow = true; this.s.engine.scene.add(m); this.stones.push({ m, a: new THREE.Vector3(e.x, this.me.pos.y + 1.5, e.z), b: new THREE.Vector3(e.tx, 0.05, e.tz), t: -0.25 }); this.s.audio.play('whoosh', { gain: 0.8 }); }
+  onResult(r: MatchResult) { this.result = r; this.endT = 0; this.input.enabled = false; this.input.unlock(); const h = this.hud; h.call(false); h.offer(false); h.toggleMap(false); h.toggleChat(false); h.cinema(true); this.s.audio.hush(); this.s.audio.music(null); const won = r.winner === 'elrich'; if (won) this.s.audio.play('victory', { gain: 0.8 }); else { this.s.audio.play('thump', { gain: 1 }); setTimeout(() => this.s.audio.play('victory', { gain: this.isE ? 0.15 : 0.7, rate: 0.94 }), 500); }
+    const e = this.actors.get(this.m.players.find(p => p.role === 'elrich')!.id)!; this.finale = e; this.input.yaw = 0; }
+
+  // ---------- player actions ----------
+  key(c: string) {
+    if (this.result) return; const h = this.hud; if (this.cinematic) { if (this.isE && (c === 'Space' || c === 'Enter') && this.now > 1) this.skipped = true; return; }
+    if (h.chatOpen && /^Digit[1-8]$/.test(c)) { this.net.chat(+c[5] - 1); h.toggleChat(false); return; }
+    switch (c) { case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else if (this.offerUntil) this.ride(); else if (!this.isE) this.grab(); break; case 'KeyG': if (this.isE) this.net.action({ a: 'throw' }); break; case 'KeyV': if (!this.isE) this.markAhead(); break; }
+  }
+  click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen) return; if (this.isE) { if (b === 2) this.net.action({ a: 'throw' }); } else if (b === 0) this.grab(); else this.markAhead(); }
+  private grab() { this.net.action({ a: 'catch' }); if ((this.snap?.friend?.catchCd ?? 0) <= 0) this.s.audio.play('whoosh', { gain: 0.7 }); }
+  private answer() { if (this.callUntil) this.net.action({ a: 'answer' }); }
+  private ride() { if (this.offerUntil) { this.net.action({ a: 'acceptRide' }); this.offerUntil = 0; this.hud.offer(false); } }
+  /** Marks the wall or road under the crosshair. */
+  private markAhead() { const p = this.me.pos, y = this.input.yaw, R = 60, k = this.s.world.raycast(p.x, 1.6, p.z, p.x + Math.sin(y) * R, 1.4, p.z + Math.cos(y) * R); this.net.action({ a: 'mark', x: p.x + Math.sin(y) * R * k, z: p.z + Math.cos(y) * R * k }); }
+  toggleMap(v?: boolean) { this.hud.toggleMap(v); if (this.hud.mapOpen) this.input.unlock(); else if (this.input.enabled) this.input.lock(); }
+
+  // ---------- frame ----------
+  private tick() {
+    const cine = this.cinematic; let b = cine || this.hud.mapOpen ? 0 : this.input.sample(); if (this.st.frozen) b = 0; const c: InputCmd = { seq: ++seq, b, yaw: this.input.yaw }; this.lastB = b; this.prev.set(this.st.x, this.st.y, this.st.z); this.sim(c); this.pending.push(c); if (this.pending.length > 90) this.pending.shift(); this.net.input([c]);
+  }
+  private localAnim(): number { const s = this.st, sv = this.snap?.self.anim ?? 0; if (HOLD.has(sv)) return sv; if (s.hidden >= 0) return ANIM.hide; if (s.frozen) return this.isE ? ANIM.sitting : ANIM.folded; if (s.ride > 0) return ANIM.ride; if (!s.ground) return ANIM.jump; const v = Math.hypot(s.vx, s.vz); if (this.lastB & BTN.crouch) return v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle; return v < 0.4 ? ANIM.idle : s.tired ? ANIM.tired : v < 2.3 ? ANIM.walk : v < 4.9 ? ANIM.jog : ANIM.sprint; }
+
+  update(dt: number) {
+    if (this.dead) return; const s = this.s, w = s.world; if (!Number.isNaN(this.off)) this.now = Math.max(this.now, performance.now() / 1000 + this.off); else this.now += dt; if (this.now - (this.snap?.t ?? this.now) > 2 && !this.result) this.now = (this.snap?.t ?? 0) + 2; // freeze gracefully when offline
+    if (!this.result) { this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.tick(); } }
+    const k = this.acc / DT, st = this.st; this.err.multiplyScalar(Math.exp(-dt * 11)); const x = this.prev.x + (st.x - this.prev.x) * k + this.err.x, y = this.prev.y + (st.y - this.prev.y) * k + this.err.y, z = this.prev.z + (st.z - this.prev.z) * k + this.err.z; const hs = st.hidden >= 0 ? w.hides[st.hidden] : null;
+    if (!this.result) this.me.place(x, y, z, hs ? Math.atan2(hs.ox - hs.x, hs.oz - hs.z) : st.yaw, this.localAnim(), Math.hypot(st.vx, st.vz), dt, !hs?.shop);
+    for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - 0.13, dt);
+    s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
+    if (this.result) this.ending(dt); else if (this.cinematic) this.opening(dt); else this.follow(dt, x, y, z, hs);
+    s.update(this.now, dt, this.result || this.cinematic ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.mood(dt); this.drawHud(dt);
+  }
+  private follow(dt: number, x: number, y: number, z: number, hs: { ox: number; oz: number } | null) {
+    const c = this.s.engine.camera, i = this.input; this.hud.cinema(false); const yaw = i.yaw, p = i.pitch, low = this.lastB & BTN.crouch ? 1.05 : 1.55, px = hs ? hs.ox : x, pz = hs ? hs.oz : z, ty = (hs ? 1.5 : y + low), want = hs ? 5.4 : this.st.ride > 0 ? 6.4 : i.zoom, side = hs ? 0 : 0.42;
+    this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 12); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty; const rx = -Math.cos(yaw), rz = Math.sin(yaw), sideK = this.s.world.raycast(px, ty, pz, px + rx * (side + 0.25), ty, pz + rz * (side + 0.25)) >= 1 ? side : 0; this.lookAt.x = px + rx * sideK; this.lookAt.z = pz + rz * sideK;
+    const dx = -Math.sin(yaw) * Math.cos(p), dy = Math.sin(p), dz = -Math.cos(yaw) * Math.cos(p), L = want + 0.35; const hit = this.s.world.raycast(this.lookAt.x, this.lookAt.y, this.lookAt.z, this.lookAt.x + dx * L, this.lookAt.y + dy * L, this.lookAt.z + dz * L), d = Math.max(0.55, hit * L - 0.35); this.camD += (Math.min(d, want) - this.camD) * (d < this.camD ? 1 : Math.min(1, dt * 5));
+    c.position.set(this.lookAt.x + dx * this.camD, Math.max(0.25, this.lookAt.y + dy * this.camD), this.lookAt.z + dz * this.camD); if (this.kick > 0 && prefs.shake) { c.position.x += Math.sin(this.now * 61) * this.kick * 0.06; c.position.y += Math.sin(this.now * 47) * this.kick * 0.05; } V.set(this.lookAt.x - dx * 5, this.lookAt.y - dy * 5, this.lookAt.z - dz * 5); c.lookAt(V); this.me.av.root.visible = this.me.av.root.visible && this.camD > 0.9;
+    const run = Math.hypot(this.st.vx, this.st.vz) > 5; this.fov += (prefs.fov + (run ? 7 : 0) - this.fov) * Math.min(1, dt * 6); if (Math.abs(c.fov - this.fov) > 0.05) { c.fov = this.fov; c.updateProjectionMatrix(); }
+  }
+  private say(i: number, t: string, secs: number) { if (this.cue < i) { this.cue = i; this.hud.caption(t, secs); } }
+  /** Opening scenes. Friends never see where Elrich went, only the station he left behind. */
+  private opening(dt: number) {
+    const c = this.s.engine.camera, t = this.now, p = this.me.pos; this.hud.cinema(true); c.fov = 48;
+    if (this.isE) { const k = t / this.intro; c.position.set(p.x + 5.5 - k * 4.2, p.y + 2.6 - k * 1.1, p.z + 7 - k * 3.4); c.lookAt(p.x - 0.4, p.y + 1.25, p.z - 1 - k * 2); if (t > 0.3) this.say(0, 'Virar. Last stop. Elrich’s phone is at 0%.', 3.4); if (t > 3.9) this.say(1, 'His friend’s house is 7 km away. He decides to walk.', 4.2); }
+    else if (t < 8) { c.position.set(30 - t * 0.7, 2.2 + t * 0.12, 13 - t * 0.6); c.lookAt(6, 4.6, 1); this.say(0, 'Virar station. Elrich got off the train and just started walking.', 6); }
+    else if (t < 17) { const q = (t - 8) / 9; c.position.set(75 + q * 16, 3.4 + q, -2 + q * 2.4); c.lookAt(140, 2.2, 0); this.say(1, 'His phone is dead. His dad shares a location, but it is always out of date.', 7); }
+    else { const a = 0.55 + (t - 17) * 0.07; c.position.set(p.x + Math.sin(a) * 4.4, 1.7, p.z - Math.cos(a) * 4.4); c.lookAt(p.x, 1.15, p.z); this.say(2, `You are ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
+    c.updateProjectionMatrix(); void dt; this.camD = 3; if (this.isE && t > 1.5) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
+  }
+  private ending(dt: number) {
+    this.endT += dt; const r = this.result!, c = this.s.engine.camera, d = this.s.world.dests[this.m.dest], t = this.endT, f = this.s.world.buildings[d.building].front === 0 ? 1 : -1; c.fov = 45; const e = this.finale!;
+    if (r.winner === 'elrich' && r.reason.includes('bell')) { e.place(d.doorX, 0, d.doorZ + f * 0.4, f > 0 ? 0 : Math.PI, t < 1.6 ? ANIM.interact : ANIM.celebrate, 0, dt); for (const a of this.actors.values()) if (a !== e) a.hide(); const q = Math.min(1, t / 7), z = 11 - q * 5.2; c.position.set(d.doorX - 3 + q * 3.8, 3.4 - q * 1.9, d.doorZ + f * z); c.lookAt(d.doorX, 1.5, d.doorZ); }
+    else { e.place(r.at.x, 0, r.at.z, this.finale === this.me ? this.st.yaw : e.yaw, r.winner === 'friends' ? ANIM.caught : ANIM.celebrate, 0, dt); let i = 0; for (const a of this.actors.values()) if (a !== e) { const g = i++ * 2.09 + 0.6, x = r.at.x + Math.sin(g) * 1.35, z = r.at.z + Math.cos(g) * 1.35; const clear = this.s.world.raycast(r.at.x, 1, r.at.z, x, 1, z, false) >= 1; if (clear) a.place(x, 0, z, g + Math.PI, r.winner === 'friends' ? ANIM.celebrate : ANIM.idle, 0, dt); else a.hide(); } const g = 0.5 + t * 0.22, R = 5.2, k = this.s.world.raycast(r.at.x, 1.4, r.at.z, r.at.x + Math.sin(g) * R, 2, r.at.z + Math.cos(g) * R); c.position.set(r.at.x + Math.sin(g) * Math.max(1.6, R * k - 0.4), 2, r.at.z + Math.cos(g) * Math.max(1.6, R * k - 0.4)); c.lookAt(r.at.x, 1.15, r.at.z); }
+    c.updateProjectionMatrix(); if (t > 4.2 && !this.gone) { this.gone = true; this.onFinale(); }
+  }
+  private flyStones(dt: number) { for (const q of [...this.stones]) { q.t += dt; const k = Math.max(0, q.t / 0.85); q.m.visible = q.t > 0; q.m.position.lerpVectors(q.a, q.b, Math.min(1, k)); q.m.position.y += Math.sin(Math.min(1, k) * Math.PI) * 3; q.m.rotation.x += dt * 9; if (k >= 1 && !q.m.userData.hit) { q.m.userData.hit = 1; if (this.isE) this.s.audio.play('stone', { at: { x: q.b.x, z: q.b.z }, ref: 9, gain: 1 }); } if (k > 8) { q.m.removeFromParent(); this.stones.splice(this.stones.indexOf(q), 1); } } }
+  /** Music, heartbeat, danger vignette and the ringing phone. */
+  private mood(dt: number) {
+    const a = this.s.audio, g = this.s.engine.grade.uniforms, sn = this.snap; if (this.result) { g.uDanger.value *= Math.exp(-dt * 3); return; } const el = [...this.actors.values()].find(q => q.id !== this.me.id && q.spotted && q.visible); if ((sn?.elrich?.alert ?? 0) >= 100 || el) this.seenT = this.now; const hot = this.now - this.seenT < 6 && this.seenT > 0, danger = (sn?.elrich?.alert ?? 0) / 100;
+    g.uDanger.value += ((this.isE ? danger * 0.9 : 0) - g.uDanger.value) * Math.min(1, dt * 4); a.music(hot ? 'chase' : 'calm', hot ? 0.8 : 0.7); if (this.isE && danger > 0.35) { this.heartT -= dt; if (this.heartT <= 0) { this.heartT = 1.15 - danger * 0.55; a.play('heart', { gain: danger * 0.7 }); } }
+    if (this.callUntil) { this.ringT -= dt; if (this.ringT <= 0) { this.ringT = 4.2; a.play('ring', { gain: 0.45 }); } if (this.now > this.callUntil + 1) { this.callUntil = 0; this.hud.call(false); } } if (this.offerUntil && this.now > this.offerUntil) { this.offerUntil = 0; this.hud.offer(false); }
+  }
+
+  // ---------- overlay ----------
+  private project(x: number, y: number, z: number, edge: boolean) { const c = this.s.engine.camera, W = innerWidth, H = innerHeight; V.set(x, y, z).project(c); const behind = V.z > 1; let X = (V.x * 0.5 + 0.5) * W, Y = (-V.y * 0.5 + 0.5) * H; if (!edge) return behind || X < -40 || X > W + 40 || Y < 0 || Y > H + 40 ? null : { x: X, y: Y, edge: false }; if (behind) { X = W - X; Y = H; } const m = 70, out = behind || X < m || X > W - m || Y < 130 || Y > H - 210; return { x: Math.max(m, Math.min(W - m, X)), y: Math.max(130, Math.min(H - 210, Y)), edge: out }; }
+  private drawHud(dt: number) {
+    const sn = this.snap, L: Label[] = [], items: MapItem[] = [], p = this.me.pos, dest = this.s.world.dests[this.m.dest], cine = this.cinematic || !!this.result, W = this.s.world; const add = (id: string, x: number, y: number, z: number, text: string, kind: string, sub?: string, bubble?: string, edge = false) => { if (cine) return; const q = this.project(x, y, z, edge); if (q) L.push({ id, x: q.x, y: q.y, text, kind, sub, bubble, edge: q.edge }); };
+    for (const [id, m] of this.marks) if (m.until < this.now) this.marks.delete(id);
+    items.push({ x: 4, z: 0, kind: 'station' }); const confused = this.confusedUntil > this.now;
+    if (this.isE) { for (const a of W.autos) items.push({ ...a, kind: 'auto' }); for (const a of W.stalls) if (Math.abs(a.z) < 20) items.push({ x: a.x, z: a.z, kind: 'stall' }); if (!confused) { items.push({ x: dest.doorX, z: dest.doorZ, kind: 'home', label: dest.name }); add('home', dest.doorX, 3.4, dest.doorZ, 'HOME', 'home', (sn?.elrich?.dist ?? 7).toFixed(1) + ' km', undefined, true); } }
+    else {
+      items.push({ x: dest.doorX, z: dest.doorZ, kind: 'home', label: 'Home (gate shut)' }); if (this.role === 'tracker') for (const t of this.trail) items.push({ x: t.x, z: t.z, kind: 'trail' });
+      if (this.loc) { const l = this.loc, age = this.now - l.at; items.push({ x: l.x, z: l.z, kind: 'last', label: l.area, r: Math.max(18, Math.min(260, age * 2.1)), yaw: l.heading }); add('last', l.x, 2.6, l.z, 'LAST SEEN', 'last', `${Math.round(age)}s old · ${Math.round(Math.hypot(l.x - p.x, l.z - p.z))} m`, undefined, true); }
+      for (const [id, m] of this.marks) { items.push({ x: m.x, z: m.z, kind: m.kind }); add(id, m.x, 2.2, m.z, m.kind === 'noise' ? 'NOISE' : m.kind === 'npc' ? 'UNCLE SAYS' : 'SUSPICIOUS', m.kind, `${m.by === '?' ? '' : m.by + ' · '}${Math.round(Math.hypot(m.x - p.x, m.z - p.z))} m`, undefined, true); }
+    }
+    const team = []; for (const q of this.m.players) { const a = this.actors.get(q.id)!, mine = a === this.me; if (q.role === 'elrich' && mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); continue; } if (mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); if (q.role !== 'elrich') team.push({ p: q, status: this.statusOf(this.localAnim()), dist: null }); continue; }
+      const elr = q.role === 'elrich', d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); const clear = a.visible && (!this.isE || W.raycast(p.x, p.y + 1.6, p.z, a.pos.x, a.pos.y + 1.5, a.pos.z) >= 1);
+      if (!elr && !this.isE) team.push({ p: q, status: a.visible ? this.statusOf(a.anim) : 'disconnected', dist: d }); if (clear && (!this.isE || d < 70)) { items.push({ x: a.pos.x, z: a.pos.z, kind: elr ? 'elrich' : 'mate', yaw: a.yaw, color: MATE[q.role!], label: q.name }); add(q.id, a.pos.x, a.pos.y + 2.05, a.pos.z, elr && !a.spotted ? '?' : q.name, elr ? (a.spotted ? 'elrich' : 'unknown') : 'mate', undefined, a.bubble); } }
+    this.hud.setLabels(L); this.hud.update({ stamina: this.st.stamina, tired: this.st.tired, crouch: this.input.crouch, clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : sn?.friend?.gateBlocked ? 'The watchman stops you. Elrich is not being chased, so no entry.' : sn?.prompt, elrich: sn?.elrich, friend: sn?.friend, loc: this.loc ? { area: this.loc.area, age: this.now - this.loc.at } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items, confused }, dt);
+    const g = this.s.engine; this.hud.debug(prefs.debug ? `${(1000 / g.frameMs).toFixed(0)} fps  ${g.frameMs.toFixed(1)} ms  ${g.quality}\ncalls ${g.renderer.info.render.calls}  tris ${(g.renderer.info.render.triangles / 1000).toFixed(0)}k\nrtt ${this.net.rtt.toFixed(0)} ms  unacked ${this.pending.length}  corr ${(this.corr * 100).toFixed(1)} cm\npos ${p.x.toFixed(1)}, ${p.z.toFixed(1)}  ${W.areaName(p.x, p.z)}\nt ${this.now.toFixed(1)}  snaps ${this.snapCount}` : '');
+  }
+  private statusOf(a: number) { return a === ANIM.search ? 'searching' : a === ANIM.sprint ? 'running' : a === ANIM.idle || a === ANIM.folded ? 'standing' : a === ANIM.tired ? 'exhausted' : a === ANIM.grab ? 'grabbing' : 'moving'; }
+  dispose() { this.dead = true; for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
+}

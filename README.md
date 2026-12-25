@@ -1,0 +1,126 @@
+# Elrich Simulator: The 7 KM Escape
+
+**3 friends. 1 lost guy. 7 kilometres. 0% battery.**
+
+A browser game for exactly four players. Elrich gets off the train at Virar with a dead phone and walks to a friend's house. Three friends hunt for him using a location that his dad shares, which is always out of date.
+
+## Play on your computer
+
+You need [Node.js](https://nodejs.org) 20 or newer and a desktop browser with WebGL 2 (Chrome, Edge or Firefox).
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. To try four players on one machine, open four windows. Each tab is its own player.
+
+To run it the way it runs in production, on one port:
+
+```
+npm run build
+npm start
+```
+
+Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-PC-ADDRESS:8787` if your firewall allows it.
+
+## Start a match
+
+1. Press **Create room**, then **Copy invite link**, and send it to three friends.
+2. Everyone picks a role or leaves it random, then presses **I am ready**.
+3. The host presses **Start game**.
+
+**Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
+
+**Practice bots** is a separate host option for testing alone. Bots are always named `[BOT]`.
+
+## Roles
+
+| Role | Strength |
+|---|---|
+| Elrich | Hides, crouches, throws stones, buys chai, takes an auto. ₹50 in total. |
+| Fast Runner | Sprints 14% faster |
+| Tracker | Sees the trail and heading of old locations |
+| Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
+
+Location delay is 30, 90 or 180 seconds (Easy, Normal, Hard). The town is about 1.2 km long so that a match fits in 5 to 15 minutes; the distance shown is scaled to 7 km.
+
+Controls are listed in the game under **How to play**. F3 shows the debug overlay.
+
+## How Elrich's position stays secret
+
+- The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting, speed hacks and remote catches do not work.
+- `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
+- `Match.snapshotFor()` builds a separate message for each player. Elrich is included for a friend only while the server's own line-of-sight test says that friend can see him.
+- `tests/e2e/four-browsers.ts` records every WebSocket frame the friends receive and checks all of this.
+
+## Put it online
+
+The simplest setup is **one Node service** that serves the game and its WebSocket from the same address. HTTPS and WSS come from the host. Rooms live in memory, so run **one instance**, and expect a restart to end running matches.
+
+### Render (recommended)
+
+1. Push this folder to a GitHub repository.
+2. In Render choose **New > Blueprint** and select the repository. `render.yaml` does the rest.
+3. Open the `onrender.com` address when the deploy is live.
+
+The free plan sleeps after 15 idle minutes and takes about a minute to wake. Choose a region near the players; `render.yaml` uses Singapore.
+
+### Railway, Fly.io or your own server
+
+Use the `Dockerfile`. The host only has to set `PORT` and allow WebSockets.
+
+### Client on Vercel, server elsewhere
+
+Vercel cannot run the game server, because matches need one long-lived process. It can host the client:
+
+1. Deploy the server as above and set `CLIENT_ORIGIN=https://your-game.vercel.app` on it.
+2. Import the repository in Vercel (`vercel.json` is included) and set `VITE_SERVER_URL=https://your-server.onrender.com`, then deploy.
+
+### Environment variables
+
+| Name | Where | Meaning |
+|---|---|---|
+| `PORT` | server | Port to listen on. Default 8787 |
+| `NODE_ENV` | server | Set to `production` when public |
+| `CLIENT_ORIGIN` | server | Allowed client addresses, comma separated. Only for a separate client host |
+| `VITE_SERVER_URL` | client build | Address of the game server. Leave empty when both share one address |
+
+### Check a deployment
+
+`GET /health` reports rooms, players and tick time. To play a real four-browser match against the public address:
+
+```
+npx tsx tests/e2e/four-browsers.ts caught https://your-address
+```
+
+## Tests
+
+```
+npm run typecheck
+npm test
+npm run test:e2e -- caught
+npm run test:e2e -- home
+```
+
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` walks the full route and takes about six minutes.
+
+## Move the destination
+
+Friends' houses are places in the invented town, not real addresses. The host picks A, B or C in the lobby. To change them, edit the destinations in `shared/world.ts`.
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `client/src/game` | App flow, match session, input, engine, stage |
+| `client/src/world`, `characters`, `animations`, `audio`, `ui` | Rendering, people, sound and interface |
+| `client/src/multiplayer` | Socket client |
+| `server/src` | Gateway, rooms, matchmaking, match rules, location delay, events, bots |
+| `shared` | World layout, physics and rules used by both sides |
+| `scripts` | Asset download, processing and credits |
+| `tests` | Unit and browser tests |
+
+`/?view` opens a free camera for inspecting the town without a server.
+
+Asset licences: [ASSET_CREDITS.md](ASSET_CREDITS.md).
