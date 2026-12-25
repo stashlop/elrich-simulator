@@ -16,7 +16,7 @@ interface Loc { x: number; z: number; at: number; n: number } interface Client {
 
 async function open(name: string): Promise<Client> {
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio'] });
-  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(90000); const c: Client = { b, p, name, ents: [], locs: [], clock: 0, frames: 0, errs: [], raw: '' };
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); /* several first downloads share one connection */ const c: Client = { b, p, name, ents: [], locs: [], clock: 0, frames: 0, errs: [], raw: '' };
   p.on('pageerror', e => c.errs.push('page: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|ERR_INTERNET|ERR_CONN/.test(m.text())) c.errs.push(m.text().slice(0, 200)); });
   await p.addInitScript(n => { localStorage.getItem('elrich.prefs.v1') ?? localStorage.setItem('elrich.prefs.v1',JSON.stringify({ name: n, quality: 'low', autoQuality: false })); }, name);
   p.on('websocket', ws => ws.on('framereceived', f => {

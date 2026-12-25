@@ -22,7 +22,7 @@ export class Hud {
       r('mapw', 'div.mapw', h('header', null, h('h2', null, E ? 'The way home' : 'Search map'), h('p', null, E ? 'You can see the town, not your friends.' : 'Click anywhere to mark it as suspicious for the team.'), h('button.x', { onclick: () => this.onCloseMap(), 'aria-label': 'Close map' }, 'Close  M')), this.big));
     this.big.onclick = e => { if (!E) { const p = this.map.pick(this.big, e); this.onMark(p.x, p.z); } }; for (const [i, t] of (E ? ELRICH_CHAT : QUICK_CHAT).entries()) $.chat.append(h('button', { onclick: () => this.onChat(i) }, h('kbd', null, String(i + 1)), t)); parent.append(this.root); this.objective();
   }
-  private objective() { const E = this.role === 'elrich'; this.$.skill.replaceChildren(...(E ? [['G', 'Throw stone', 'stone'], ['C', 'Crouch', 'crouch'], ['Q', 'Walk casually', ''], ['T', 'Talk', '']] : [['LMB', 'Grab', 'grab'], ['V', 'Mark spot', ''], ['M', 'Map', ''], ['T', 'Team chat', '']]).map(([k, n, id]) => { const el = h('div.key', null, h('kbd', null, k), n, h('i')); if (id) this.$[id] = el; return el; })); }
+  private objective() { const E = this.role === 'elrich'; this.$.skill.replaceChildren(...(E ? [['G', 'Throw stone', 'stone'], ['C', 'Crouch', 'crouch'], ['Q', 'Walk casually', ''], ['L', 'Torch', 'torch'], ['T', 'Talk', '']] : [['LMB', 'Grab', 'grab'], ['V', 'Mark spot', ''], ['L', 'Torch', 'torch'], ['M', 'Map', ''], ['T', 'Team chat', '']]).map(([k, n, id]) => { const el = h('div.key', null, h('kbd', null, k), n, h('i')); if (id) this.$[id] = el; return el; })); }
 
   update(s: HudState, dt: number) {
     const $ = this.$; css($.stamina, 'width', s.stamina.toFixed(0) + '%'); cls($.stamina, 'low', s.tired); text($.clock, mmss(s.clock)); if (s.late) text($.clockL, `TIME LEFT · ${s.late}`); cls($.clock, 'hot', s.clock < 60 && s.head <= 0); text($.stance, s.tired ? 'OUT OF BREATH' : s.crouch ? 'CROUCHING' : '');
@@ -44,6 +44,7 @@ export class Hud {
   offer(on: boolean) { this.$.offer.replaceChildren(); cls(this.$.offer, 'on', on); if (on) this.$.offer.append(h('b', null, 'AUTO DRIVER'), h('span', null, '"Boss, kidhar? I will drop you a little ahead."'), h('button', { onclick: () => this.onRide() }, h('kbd', null, 'F'), 'Get in (₹20 to ₹50)')); }
   toggleChat(v = !this.chatOpen) { this.chatOpen = v; cls(this.$.chat, 'on', v); }
   toggleMap(v = !this.mapOpen) { this.mapOpen = v; cls(this.$.mapw, 'on', v); }
+  torchKey(on: boolean) { this.$.torch.style.display = on ? '' : 'none'; }
   cinema(on: boolean) { cls(this.root, 'cine', on); }
   offline(on: boolean) { cls(this.$.net, 'on', on); }
   debug(t: string) { cls(this.$.dbg, 'on', !!t); text(this.$.dbg, t); }

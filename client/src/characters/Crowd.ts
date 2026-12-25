@@ -10,7 +10,7 @@ import { npcLook, ROLE_FACE, ROLE_LOOK } from './looks';
 
 /** Shows the nearest pedestrians of the shared deterministic crowd, plus dogs, cats and one unbothered cow. */
 export class Crowd {
-  readonly root = new THREE.Group(); private live = new Map<number, Avatar>(); private order: { n: Npc; d: number }[] = []; private o = { x: 0, z: 0, yaw: 0 }; private tick = 0; max = 22; range = 62; elrichLook: Look = ROLE_LOOK.elrich; private highlight = -1; private hiUntil = 0; readonly tag: THREE.Sprite;
+  readonly root = new THREE.Group(); private live = new Map<number, Avatar>(); private order: { n: Npc; d: number }[] = []; private o = { x: 0, z: 0, yaw: 0 }; private tick = 0; max = 22; range = 62; night = false; elrichLook: Look = ROLE_LOOK.elrich; private highlight = -1; private hiUntil = 0; readonly tag: THREE.Sprite;
   private animals: { obj: THREE.Object3D; mix: THREE.AnimationMixer; x: number; z: number }[] = []; dog: { obj: THREE.Object3D; mix: THREE.AnimationMixer } | null = null;
   constructor(private a: Assets, private amb: Ambient) {
     const r = new Rng(44); const mk = (k: string, len: number, clip: RegExp) => { const g = a.models.get(k); if (!g) return null; const o = skClone(g.scene), b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), w = new THREE.Group(), k2 = len / Math.max(s.x, s.z); o.scale.multiplyScalar(k2); o.position.y -= b.min.y * k2; w.add(o); o.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.frustumCulled = false; } }); const mix = new THREE.AnimationMixer(o), c = g.animations.find(q => clip.test(q.name)) ?? g.animations[0]; if (c) mix.clipAction(c).play(); mix.update(r.range(0, 3)); return { obj: w as THREE.Object3D, mix }; };
@@ -20,7 +20,7 @@ export class Crowd {
   }
   mistake(id: number, ms: number) { this.highlight = id; this.hiUntil = performance.now() + ms; }
   update(t: number, dt: number, x: number, z: number) {
-    if (this.tick++ % 12 === 0) { this.order = []; for (const n of this.amb.npcs) { this.amb.npcAt(n, t, this.o); const d = Math.hypot(this.o.x - x, this.o.z - z); if (d < this.range) this.order.push({ n, d }); } this.order.sort((p, q) => p.d - q.d); this.order.length = Math.min(this.order.length, this.max); const keep = new Set(this.order.map(q => q.n.id)); for (const [id, av] of this.live) if (!keep.has(id)) { av.dispose(); this.live.delete(id); } }
+    if (this.tick++ % 12 === 0) { this.order = []; for (const n of this.amb.people(this.night)) { this.amb.npcAt(n, t, this.o); const d = Math.hypot(this.o.x - x, this.o.z - z); if (d < this.range) this.order.push({ n, d }); } this.order.sort((p, q) => p.d - q.d); this.order.length = Math.min(this.order.length, this.max); const keep = new Set(this.order.map(q => q.n.id)); for (const [id, av] of this.live) if (!keep.has(id)) { av.dispose(); this.live.delete(id); } }
     let made = 0; this.tag.visible = false;
     for (const { n, d } of this.order) {
       let av = this.live.get(n.id); if (!av) { if (made++ > 0) continue; const l = npcLook(n.look, n.female); av = n.twin && !n.female ? new Avatar(this.a, this.elrichLook, { lod: true, face: ROLE_FACE.elrich + 1 }) : new Avatar(this.a, l.look, { female: n.female, lod: true, face: l.face, saree: l.saree }); this.live.set(n.id, av); this.root.add(av.root); av.play(n.loop >= 0 ? (n.id % 3 ? ANIM.walk : 22) : { walk: ANIM.walk, idle: ANIM.idle, talk: ANIM.talk, folded: ANIM.folded, phone: ANIM.phone, vendor: n.id % 2 ? ANIM.idle : ANIM.talk }[n.pose], n.sp, 0); }

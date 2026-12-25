@@ -9,11 +9,11 @@ export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'result
 export interface InputCmd { seq: number; b: number; yaw: number }
 
 /** Entity as seen by one specific client. Elrich is only ever included for a friend with verified line of sight. */
-export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string }
+export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string; torch?: boolean }
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; anim: number }
 export interface ElrichHud { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number }
 export interface FriendHud { searching: number; catchCd: number; gateBlocked: boolean; gateOpen: boolean }
-export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; dog?: { x: number; z: number; yaw: number }; clock: number; head: number; elrich?: ElrichHud; friend?: FriendHud; prompt?: string }
+export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; dog?: { x: number; z: number; yaw: number }; clock: number; head: number; elrich?: ElrichHud; friend?: FriendHud; prompt?: string; torch: boolean }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
 export interface LocationSnapshot { n: number; x: number; z: number; at: number; area: string; heading?: number; trail?: { x: number; z: number; at: number }[] }
@@ -51,7 +51,7 @@ export interface ClientToServer {
   backToLobby: () => void;
   queue: (on: boolean) => void;
   input: (cmds: InputCmd[]) => void;
-  action: (a: { a: 'catch' | 'throw' | 'answer' | 'acceptRide' | 'mark'; x?: number; z?: number; yaw?: number }) => void;
+  action: (a: { a: 'catch' | 'throw' | 'answer' | 'acceptRide' | 'mark' | 'torch'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
   ping_: (t: number, cb: (t: number) => void) => void;
 }

@@ -19,7 +19,9 @@ interface Slot { lane: number; s0: number; kind: string; color: number }
 
 export class Ambient {
   main: Slot[] = []; cross: { road: number; dir: number; s0: number; kind: string; color: number }[] = [];
-  npcs: Npc[] = [];
+  npcs: Npc[] = []; private late: Npc[] | null = null;
+  /** Who is out. After midnight only a few people are, but every Elrich lookalike stays: they are part of the game. */
+  people(night: boolean): Npc[] { return night ? this.late ??= this.npcs.filter(n => n.twin || n.id % (n.loop >= 0 ? 6 : 7) === 0) : this.npcs; }
   private L = MAIN_X1 - MAIN_X0;
   constructor(public world: World, seed = 77) {
     const r = new Rng(seed);
@@ -33,10 +35,10 @@ export class Ambient {
     for (let i = 0; i < 12; i++) stand(r.range(-42, -36), r.range(-50, 50), r.range(0.7, 2.4), r.pick(['idle', 'phone', 'folded']), 0.9);
     for (let i = 0; i < 9; i++) stand(r.range(14, 50), r.pick([-1, 1]) * r.range(7, 17), r.range(0, 6), r.pick(['idle', 'phone', 'talk', 'folded']));
   }
-  vehiclesNear(t: number, x: number, z: number, rad: number, jam = false, out: Vehicle[] = []): Vehicle[] {
-    out.length = 0; void jam;
-    if (Math.abs(z) < rad + 8) { const f = flow(t); this.main.forEach((m, i) => { const l = MAIN_LANES[m.lane], s = (m.s0 + f.s) % this.L, px = l.dir > 0 ? MAIN_X0 + s : MAIN_X1 - s; if (Math.abs(px - x) < rad) out.push({ x: px, z: l.z, yaw: l.dir > 0 ? Math.PI / 2 : -Math.PI / 2, v: f.v, kind: m.kind, color: m.color, id: i }); }); }
-    const g = flow(t, 11); this.cross.forEach((c, i) => { const cx = CROSS[c.road] + c.dir * 2; if (Math.abs(cx - x) > rad) return; const s = (c.s0 + g.s * 0.8) % 300, pz = c.dir > 0 ? -150 + s : 150 - s; if (Math.abs(pz - z) < rad) out.push({ x: cx, z: pz, yaw: c.dir > 0 ? 0 : Math.PI, v: g.v * 0.8, kind: c.kind, color: c.color, id: 1000 + i }); });
+  vehiclesNear(t: number, x: number, z: number, rad: number, night = false, out: Vehicle[] = []): Vehicle[] {
+    out.length = 0;
+    if (Math.abs(z) < rad + 8) { const f = flow(t); this.main.forEach((m, i) => { if (night && i % 4) return; const l = MAIN_LANES[m.lane], s = (m.s0 + f.s) % this.L, px = l.dir > 0 ? MAIN_X0 + s : MAIN_X1 - s; if (Math.abs(px - x) < rad) out.push({ x: px, z: l.z, yaw: l.dir > 0 ? Math.PI / 2 : -Math.PI / 2, v: f.v, kind: m.kind, color: m.color, id: i }); }); }
+    const g = flow(t, 11); this.cross.forEach((c, i) => { if (night && i % 3) return; const cx = CROSS[c.road] + c.dir * 2; if (Math.abs(cx - x) > rad) return; const s = (c.s0 + g.s * 0.8) % 300, pz = c.dir > 0 ? -150 + s : 150 - s; if (Math.abs(pz - z) < rad) out.push({ x: cx, z: pz, yaw: c.dir > 0 ? 0 : Math.PI, v: g.v * 0.8, kind: c.kind, color: c.color, id: 1000 + i }); });
     return out;
   }
   npcAt(n: Npc, t: number, o: { x: number; z: number; yaw: number }) {

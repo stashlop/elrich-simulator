@@ -24,7 +24,7 @@ export function seated(a: Assets, seat: [number, number], opt: { shirt: string; 
 const CAP = 26;
 /** Renders the deterministic traffic streams and the local train with instancing. */
 export class Traffic {
-  readonly root = new THREE.Group(); private pools = new Map<string, { im: THREE.InstancedMesh; part: Part }[]>(); private n = new Map<string, number>(); list: Vehicle[] = []; private train: THREE.InstancedMesh[]; private parked: THREE.InstancedMesh[]; trainState: { z: number; moving: number } | null = null;
+  readonly root = new THREE.Group(); private pools = new Map<string, { im: THREE.InstancedMesh; part: Part }[]>(); private n = new Map<string, number>(); list: Vehicle[] = []; private train: THREE.InstancedMesh[]; private parked: THREE.InstancedMesh[]; night = false; trainState: { z: number; moving: number } | null = null;
   constructor(private amb: Ambient, lib: PropLibrary, mats: Record<string, THREE.Material>, a: Assets) {
     const crew: Record<string, THREE.BufferGeometry> = { auto: seated(a, [0.08, 0.78], { shirt: '#b08a4a', seed: 4 }), scooter: seated(a, [-0.2, 0.74], { shirt: '#5d7d96', helmet: '#8a1f1b', seed: 11 }), motorcycle: seated(a, [-0.15, 0.78], { shirt: '#3e4a5e', helmet: '#d8d5cc', seed: 23 }) };
     for (const k of ['auto', 'car_hatch', 'car_sedan', 'car_suv', 'car_taxi', 'truck', 'bus', 'motorcycle', 'scooter']) this.pools.set(k, [...lib.get(k), ...(crew[k] ? [{ geometry: crew[k], material: mats.flat } as Part] : [])].map(part => { const im = new THREE.InstancedMesh(part.geometry, part.material, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (part.tint) im.setColorAt(0, CAR_COL[0]); this.root.add(im); return { im, part }; }));
@@ -34,10 +34,10 @@ export class Traffic {
   /** Parts of a vehicle including its driver, for the ride Elrich may take. */
   partsOf(k: string): Part[] { return (this.pools.get(k) ?? []).map(p => p.part); }
   update(t: number, x: number, z: number, radius: number) {
-    this.amb.vehiclesNear(t, x, z, radius, false, this.list); this.n.clear();
+    this.amb.vehiclesNear(t, x, z, radius, this.night, this.list); this.n.clear();
     for (const v of this.list) { const pool = this.pools.get(v.kind); if (!pool) continue; const i = this.n.get(v.kind) || 0; if (i >= CAP) continue; this.n.set(v.kind, i + 1); this.M.compose(this.P.set(v.x, v.v > 1 ? Math.sin(t * 17 + v.id) * 0.012 : 0, v.z), this.Q.setFromAxisAngle(this.U, v.yaw - Math.PI / 2), this.S); for (const { im, part } of pool) { im.setMatrixAt(i, this.M); if (part.tint) im.setColorAt(i, v.kind === 'car_taxi' ? TAXI : v.kind === 'bus' ? BUS : CAR_COL[v.color % CAR_COL.length]); } }
     for (const [k, pool] of this.pools) for (const { im } of pool) { im.count = this.n.get(k) || 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
-    const vis = x < 160; const tr = this.trainState = this.amb.train(t); for (const im of this.parked) im.visible = vis; for (const im of this.train) { im.visible = vis && !!tr; if (tr && vis) { for (let i = 0; i < 9; i++) im.setMatrixAt(i, this.M.makeTranslation(-26.7, -0.2, tr.z + (i - 4) * 20)); im.instanceMatrix.needsUpdate = true; } }
+    const vis = x < 160; const tr = this.trainState = this.night ? null : this.amb.train(t); for (const im of this.parked) im.visible = vis; for (const im of this.train) { im.visible = vis && !!tr; if (tr && vis) { for (let i = 0; i < 9; i++) im.setMatrixAt(i, this.M.makeTranslation(-26.7, -0.2, tr.z + (i - 4) * 20)); im.instanceMatrix.needsUpdate = true; } }
   }
 }
 const TAXI = new THREE.Color('#e8b312'), BUS = new THREE.Color('#b5231c');

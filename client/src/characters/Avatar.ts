@@ -49,6 +49,14 @@ function skinMat(a: Assets, female: boolean, tone: number) { const n = female ? 
 const caps = new Map<string, Part[]>();
 /** Cotton cap with a stitched crown and curved brim. */
 function capFor(c: string) { let p = caps.get(c); if (p) return p; const g = new Kit(), dome = new THREE.SphereGeometry(0.112, 20, 10, 0, 7, 0, 1.62); g.add(dome, c, new THREE.Matrix4().makeScale(0.88, 0.98, 1.08).setPosition(0, 1.728, 0.004)); g.ball(0, 1.839, 0.004, 0.011, '#2a2622'); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 1.5; g.box(Math.sin(a) * 0.088, 1.722 - Math.abs(a) * 0.012, 0.115 + Math.cos(a) * 0.045, 0.026, 0.009, 0.085, c, 'flat', [0.16, a * 0.5, 0]); } caps.set(c, p = g.parts(AM)); return p; }
+/** Steel hand torch pointing along +z, gripped at the origin. */
+let torchParts: Part[] | null = null; const LENS = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.2, 4.6) });
+function torchModel() { if (!torchParts) { const k = new Kit(), R: [number, number, number] = [Math.PI / 2, 0, 0]; k.cyl(0, 0, 0, 0.017, 0.017, 0.15, '#2b3138', 'gloss', R).cyl(0, 0, -0.08, 0.019, 0.019, 0.014, '#b9402c', 'gloss', R).cyl(0, 0, 0.092, 0.031, 0.018, 0.045, '#aeb4b8', 'gloss', R, 18).cyl(0, 0, 0.12, 0.032, 0.032, 0.014, '#2b3138', 'gloss', R, 18).box(0, 0.019, 0.03, 0.01, 0.006, 0.02, '#b9402c'); torchParts = [...k.parts(AM), { geometry: new THREE.CircleGeometry(0.027, 18).translate(0, 0, 0.128), material: LENS }]; } const g = new THREE.Group(); for (const p of torchParts) g.add(new THREE.Mesh(p.geometry, p.material)); g.rotation.order = 'YXZ'; return g; }
+/** Poses in which the torch arm is raised; anything else keeps its own animation. */
+const ARM = new Set<number>([ANIM.idle, ANIM.walk, ANIM.jog, ANIM.sprint, ANIM.crouchIdle, ANIM.crouchWalk, ANIM.jump, ANIM.tired]);
+const A1 = new THREE.Vector3(), A2 = new THREE.Vector3(), A3 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q0 = new THREE.Quaternion();
+/** Turns a bone so that its child lies in the wanted world direction. */
+function pointBone(b: THREE.Bone, child: THREE.Bone, want: THREE.Vector3, k: number) { b.getWorldPosition(A1); child.getWorldPosition(A2).sub(A1).normalize(); Q1.setFromUnitVectors(A2, want.normalize()); Q1.slerpQuaternions(Q0, Q1.clone(), k); b.getWorldQuaternion(Q2); b.parent!.getWorldQuaternion(Q3).invert(); b.quaternion.copy(Q3.multiply(Q1).multiply(Q2)); b.updateWorldMatrix(false, true); }
 let accessories: { glasses: Part[]; bag: Part[] } | null = null;
 const AM = /* accessory materials */ { flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3 }), glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 }) };
 function acc() {
@@ -87,7 +95,14 @@ export class Avatar {
     const c = clipFor(id, speed); this.anim = id; let act = this.actions.get(c.name); if (!act) { const clip = this.a.clips.find(q => q.name === c.name); if (!clip) return; act = this.mixer.clipAction(clip); this.actions.set(c.name, act); if (!c.loop) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; } }
     act.timeScale = c.scale; if (this.cur === c.name) return; const old = this.actions.get(this.cur); this.cur = c.name; act.reset().setEffectiveWeight(1).play(); if (old) act.crossFadeFrom(old, fade, false);
   }
-  update(dt: number) { this.mixer.update(dt); }
+  /** Where the torch points, relative to the body; null when it is off or put away. */
+  torch: { yaw: number; pitch: number } | null = null; readonly tip = new THREE.Vector3(); readonly beam = new THREE.Vector3(); private lamp: THREE.Group | null = null; private hold = 0; private saved: [THREE.Bone, THREE.Quaternion][] = [];
+  update(dt: number) { for (const [b, q] of this.saved) b.quaternion.copy(q); this.saved.length = 0; this.mixer.update(dt); if (this.torch || this.hold > 0) this.holdTorch(dt); }
+  private holdTorch(dt: number) {
+    const T = this.torch, U = this.bones.get('upperarm_r'), L = this.bones.get('lowerarm_r'), H = this.bones.get('hand_r'); if (!U || !L || !H) return; this.hold += ((T && ARM.has(this.anim) ? 1 : 0) - this.hold) * Math.min(1, dt * 9); if (!T && this.hold < 0.02) this.hold = 0; U.updateWorldMatrix(true, true);
+    const ry = this.root.rotation.y, a = ry + Math.max(-0.9, Math.min(0.9, T?.yaw ?? 0)), fx = Math.sin(a), fz = Math.cos(a), rx = -Math.cos(ry), rz = Math.sin(ry); if (this.hold > 0) { this.saved.push([U, U.quaternion.clone()], [L, L.quaternion.clone()]); pointBone(U, L, A3.set(fx * 0.22 + rx * 0.2, -0.95, fz * 0.22 + rz * 0.2), this.hold); pointBone(L, H, A3.set(fx * 0.97 - rx * 0.1, 0.12 - (T?.pitch ?? 0) * 0.5, fz * 0.97 - rz * 0.1), this.hold); }
+    if (!this.lamp) this.root.add(this.lamp = torchModel()); this.lamp.visible = !!T; if (!T) return; const M = this.bones.get('middle_01_r'); H.getWorldPosition(this.tip); if (M) this.tip.lerp(M.getWorldPosition(A1), 0.85); this.lamp.position.copy(this.root.worldToLocal(A2.copy(this.tip))); this.lamp.rotation.set(T.pitch, T.yaw, 0); const w = ry + T.yaw, c = Math.cos(T.pitch); this.beam.set(Math.sin(w) * c, -Math.sin(T.pitch), Math.cos(w) * c); this.tip.addScaledVector(this.beam, 0.2);
+  }
   dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); }
 
   /** Freezes a pose into static vertex-coloured geometry (scooter riders, drivers). */

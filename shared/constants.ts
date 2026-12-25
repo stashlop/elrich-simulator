@@ -39,5 +39,7 @@ export const FRIEND_ROLES: RoleId[] = ['runner', 'tracker', 'expert'];
 export const QUICK_CHAT = ['Found him! Come fast!', 'Not here, moving on.', 'Split up!', 'Regroup on me.', 'Check the shops!', 'He went that way!', 'Bhai kidhar hai tu?', 'Chai break?'];
 export const ELRICH_CHAT = ['Just walking, bro.', 'Kitna door hai yaar...', 'My phone is dead!', 'You will never find me!', 'Bas 2 minute.', 'Who even called my dad?', 'Panipuri first.', 'Hehehe.'];
 
+/** How far an unlit Elrich can be seen at midnight. */
+export const DARK_RANGE = 26;
 export const BTN = { fwd: 1, back: 2, left: 4, right: 8, sprint: 16, crouch: 32, jump: 64, stroll: 128, interact: 256 } as const;
 export const ANIM = { idle: 0, walk: 1, jog: 2, sprint: 3, crouchIdle: 4, crouchWalk: 5, jump: 6, hide: 7, caught: 8, celebrate: 9, grab: 10, search: 11, stumble: 12, throw: 13, ride: 14, tired: 15, interact: 16, phone: 17, sitting: 18, talk: 19, folded: 20 } as const;
