@@ -39,7 +39,7 @@ export class Match {
     let fi = 0;
     this.players = lobby.map(p => { const sp = p.role === 'elrich' ? this.world.spawns.elrich : this.world.spawns.friends[fi++]; const y = p.role === 'elrich' ? 0.9 : 0;
       return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: 0, hold: { anim: -1, until: 0 }, slowUntil: 0, slow: 1, catchCd: 0, chaiCd: 0, searching: null, seesUntil: -1, near: false, missed: false, bubble: null, chatCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', brain: p.bot ? newBrain() : undefined,
-        st: { x: sp.x, y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: p.role === 'elrich' ? Math.PI : Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: p.role !== 'elrich', hidden: -1, ride: 0, anim: 0 } }; });
+        st: { x: sp.x, y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: p.role === 'elrich' ? Math.PI : sp.yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: p.role !== 'elrich', hidden: -1, ride: 0, anim: 0 } }; });
     this.elrich = this.players.find(p => p.role === 'elrich')!; this.friends = this.players.filter(p => p !== this.elrich);
     this.D0 = this.nav.distAt(this.field, this.elrich.st.x, this.elrich.st.z); this.minDist = this.D0;
     this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z));

@@ -28,6 +28,9 @@ export const MAIN_LANES = [{ z: -3.1, dir: 1 }, { z: -6.2, dir: 1 }, { z: 3.1, d
 export const MAIN_X0 = 66, MAIN_X1 = 1254;
 export const SIGNALS = [250, 560, 850, 1150];
 
+/** The empty bus stand on the forecourt where the three friends begin. It opens towards +z. */
+export const BUS_STAND = { x: 50, z: -31.2 };
+
 export const AREA_NAMES = [
   ['Lotus Lake Road', 'Old Post Lane', 'Station Road (East)', 'Bazaar Gully', 'Bhaji Market'],
   ['Neem Tree Lane', 'Tailor Gully', 'Panipuri Corner', 'Mobile Repair Gully', 'Municipal School Road'],
@@ -51,7 +54,7 @@ export class World {
   roads: Road[] = []; grounds: Ground[] = []; areas: Area[] = []; autos: { x: number; z: number }[] = [];
   /** pedestrian circuits (rectangular sidewalk loops) */
   loops: { x0: number; z0: number; x1: number; z1: number }[] = [];
-  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47, z: -27, yaw: 0 }, { x: 49.5, z: -26, yaw: 0 }, { x: 52, z: -27.5, yaw: 0 }] };
+  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }] };
   private cells = new Map<number, number[]>();
   private rng: Rng;
 
@@ -162,7 +165,7 @@ export class World {
     for (let i = 0; i < 7; i++) { this.prop('auto', 24 + i * 3.6, 22, Math.PI / 2, true); }
     this.autos.push({ x: 35, z: 19.6 });
     for (let i = 0; i < 5; i++) this.prop(['scooter', 'motorcycle', 'scooter_b'][i % 3], 16 + i * 1.3, -30, Math.PI / 2, true);
-    this.prop('car_suv', 49.5, -30.5, 0, true, { v: 3 }); this.prop('car_taxi', 40, -34, 0, true); this.prop('bus', 40, 50, 0, true); this.prop('bus', 40, 58, 0, true); this.prop('car_hatch', 20, -44, Math.PI / 2, true, { v: 2 });
+    { const { x, z } = BUS_STAND; this.props.push({ k: 'busstand', x, z, r: 0 }); this.box(x - 3.5, z - 0.98, x + 3.5, z - 0.86, 0, 2.3); this.box(x - 2.4, z - 0.72, x + 2.4, z - 0.26, 0, 0.5, true); for (const s of [-1, 1]) this.box(x + s * 3.42 - 0.08, z + 0.72, x + s * 3.42 + 0.08, z + 0.88, 0, 2.6, true); this.prop('lamp', x - 5.6, z - 1.4, 0.8, true); } this.prop('car_taxi', 40, -34, 0, true); this.prop('bus', 40, 50, 0, true); this.prop('bus', 40, 58, 0, true); this.prop('car_hatch', 20, -44, Math.PI / 2, true, { v: 2 });
     this.stall('chai', 12, 14, 1); this.stall('vadapav', 12, -14, 1); this.stall('fruit', 30, -14, 2); this.stall('paan', 20, 34, 2);
     this.prop('barrier', 58, -11, Math.PI / 2, true); this.prop('barrier', 58, 11, Math.PI / 2, true);
     for (const z of [-60, -40, 40, 70, 92]) this.prop('tree', 58, z, 0, true, { v: this.rng.int(0, 3) });

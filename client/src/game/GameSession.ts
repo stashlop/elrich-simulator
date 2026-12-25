@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ANIM, BTN, DT, HEAD_START, ROLES, type RoleId } from '../../../shared/constants';
 import { stepPlayer } from '../../../shared/physics';
+import { BUS_STAND } from '../../../shared/world';
 import { gatePush } from '../../../shared/rules';
 import type { GameEvent, InputCmd, LocationSnapshot, MatchResult, MatchStart, SelfState, Snapshot } from '../../../shared/types';
 import type { Net } from '../multiplayer/Net';
@@ -32,7 +33,7 @@ export class GameSession {
   constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
     this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = m.players.find(p => p.role === 'elrich')?.look ?? mine.look;
     const sp = E ? s.world.spawns.elrich : s.world.spawns.friends[m.players.filter(p => p.role !== 'elrich').indexOf(mine)] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: E ? 0.9 : 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: !E, hidden: -1, ride: 0, anim: 0 }; this.prev.set(sp.x, this.st.y, sp.z);
-    input.reset(); input.yaw = E ? Math.PI : Math.PI * 0.75; input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
+    input.reset(); input.yaw = E ? Math.PI : 1.35; this.st.yaw = sp.yaw || (E ? Math.PI : 0); input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
     if (!this.skipped && m.elapsed < this.bedLen) { const i = E ? m.players.findIndex(p => p.role !== 'elrich') : m.players.indexOf(mine), q = m.players[i]; this.sleeper = q.name; this.bed = new Bedroom(s.assets, resolveLook(q.role, q.look, i), faceFor(q.role, i), s.audio); s.engine.show(this.bed, 1.25); }
     const hud = this.hud = new Hud(ui, m.role, map); hud.onMark = (x, z) => this.net.action({ a: 'mark', x, z }); hud.onChat = i => { this.net.chat(i); hud.toggleChat(false); }; hud.onAnswer = () => this.answer(); hud.onRide = () => this.ride(); hud.onCloseMap = () => this.toggleMap(false);
     hud.torchKey(m.settings.time === 'night');
@@ -67,7 +68,7 @@ export class GameSession {
       case 'offer': this.offerUntil = t + e.ms / 1000; h.offer(true); a.play('peep', { gain: 0.6 }); break;
       case 'sfx': { const map: Record<string, [string, number]> = { horn: ['horn', 0.9], spotted: ['spotted', 0.9], doorbell: ['doorbell', 1], dog: ['dog', 0.9], auto: ['auto', 0.6], stone: ['stone', 1], trainhorn: ['trainhorn', 0.3] }; const [n, g] = map[e.s] ?? [e.s, 0.7]; a.play(n, { gain: g, at: e.x !== undefined ? { x: e.x, z: e.z! } : undefined, ref: 10 }); if (e.s === 'horn') { this.kick = 1.4; a.play('thump', { gain: 0.9 }); } break; }
       case 'fx': this.throwStone(e); break;
-      case 'phase': h.banner(this.isE ? 'THEY ARE COMING' : 'FIND ELRICH', this.isE ? 'Your friends just left the station.' : 'All you have is an old location from his dad.', 3.2); a.play('open', { gain: 0.8 }); break;
+      case 'phase': h.banner(this.isE ? 'THEY ARE COMING' : 'FIND ELRICH', this.isE ? 'Your friends just left the bus stand.' : 'All you have is an old location from his dad.', 3.2); a.play('open', { gain: 0.8 }); break;
     }
   }
   private dad() { const t = 'Beta, Elrich station varun nighala aahe. Location share karto. Tyala shodha!'; this.hud.caption('ELRICH’S DAD: “' + t + '”', 6); this.s.audio.say(t, 150, 0.95, 0.7); }
@@ -123,7 +124,7 @@ export class GameSession {
     if (this.isE) { const k = Math.max(0, t) / (this.intro - this.bedLen); c.position.set(p.x + 5.5 - k * 4.2, p.y + 2.6 - k * 1.1, p.z + 7 - k * 3.4); c.lookAt(p.x - 0.4, p.y + 1.25, p.z - 1 - k * 2); this.say(2, 'Meanwhile, at Virar station. The last train is gone. Elrich’s phone is at 0%.', 2.8); if (t > 2.9) this.say(3, 'His friend’s house is 7 km away. He decides to walk.', 3); }
     else if (t < 6) { c.position.set(30 - t * 0.7, 2.2 + t * 0.12, 13 - t * 0.6); c.lookAt(6, 4.6, 1); this.say(2, 'Virar station. Elrich got off the last train and just started walking.', 5); }
     else if (t < 13) { const q = (t - 6) / 7; c.position.set(75 + q * 16, 3.4 + q, -2 + q * 2.4); c.lookAt(140, 2.2, 0); this.say(3, 'His phone is dead. His dad shares a location, but it is always out of date.', 6); }
-    else { const a = 0.55 + (t - 13) * 0.07; c.position.set(p.x + Math.sin(a) * 4.4, 1.7, p.z - Math.cos(a) * 4.4); c.lookAt(p.x, 1.15, p.z); this.say(4, `You are out of bed. You are the ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
+    else { const k = Math.min(1, (t - 13) / 8.5), B = BUS_STAND; c.position.set(B.x - 3.6 + k * 2.4, 1.9 - k * 0.3, B.z + 11.6 - k * 1.6); c.lookAt(B.x + 0.6 - k * 0.6, 1.35, B.z + 1); if (t < 16.6) this.say(4, 'The bus stand is empty. No bus till morning, only street dogs.', 3.4); else this.say(5, `You are the ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
     c.updateProjectionMatrix(); void dt; this.camD = 3; if (this.isE && T > 1.2) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
   }
   private leaveBed() { if (!this.bed) return; this.s.engine.show(null); this.bed.dispose(); this.bed = null; }

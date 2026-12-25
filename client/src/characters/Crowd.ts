@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { makeAnimal } from './animal';
 import { ANIM } from '../../../shared/constants';
 import type { Ambient, Npc } from '../../../shared/ambient';
 import type { Look } from '../../../shared/types';
@@ -13,7 +13,7 @@ export class Crowd {
   readonly root = new THREE.Group(); private live = new Map<number, Avatar>(); private order: { n: Npc; d: number }[] = []; private o = { x: 0, z: 0, yaw: 0 }; private tick = 0; max = 22; range = 62; night = false; elrichLook: Look = ROLE_LOOK.elrich; private highlight = -1; private hiUntil = 0; readonly tag: THREE.Sprite;
   private animals: { obj: THREE.Object3D; mix: THREE.AnimationMixer; x: number; z: number }[] = []; dog: { obj: THREE.Object3D; mix: THREE.AnimationMixer } | null = null;
   constructor(private a: Assets, private amb: Ambient) {
-    const r = new Rng(44); const mk = (k: string, len: number, clip: RegExp) => { const g = a.models.get(k); if (!g) return null; const o = skClone(g.scene), b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), w = new THREE.Group(), k2 = len / Math.max(s.x, s.z); o.scale.multiplyScalar(k2); o.position.y -= b.min.y * k2; w.add(o); o.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.frustumCulled = false; } }); const mix = new THREE.AnimationMixer(o), c = g.animations.find(q => clip.test(q.name)) ?? g.animations[0]; if (c) mix.clipAction(c).play(); mix.update(r.range(0, 3)); return { obj: w as THREE.Object3D, mix }; };
+    const r = new Rng(44); const mk = (k: string, len: number, clip: RegExp) => { const m = makeAnimal(a, k, len, clip); if (!m) return null; m.mix.update(r.range(0, 3)); return { obj: m.obj as THREE.Object3D, mix: m.mix }; };
     for (let i = 0; i < 34; i++) { const l = amb.world.loops[r.int(0, amb.world.loops.length - 1)], cow = i % 9 === 0, cat = i % 5 === 1, m = mk(cow ? 'cow' : cat ? 'cat' : i % 2 ? 'dog_a' : 'dog_b', cow ? 2.1 : cat ? 0.55 : 0.95, /(^|\|)(Idle|Eating|Idle_2|Idle_2_HeadLow)$/); if (!m) continue; const x = r.range(l.x0 + 4, l.x1 - 4), z = r.pick([l.z0 - 0.7, l.z1 + 0.7]); m.obj.position.set(x, 0, z); m.obj.rotation.y = r.range(0, 6); m.obj.visible = false; this.root.add(m.obj); this.animals.push({ ...m, x, z }); }
     const d = mk('dog_a', 1.05, /(^|\|)Gallop$/); if (d) { d.obj.visible = false; this.root.add(d.obj); this.dog = d; }
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!; g.font = '700 44px "Khand",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f5c518'; g.strokeStyle = '#14110c'; g.lineWidth = 8; g.strokeText('ELRICH?!', 128, 48); g.fillText('ELRICH?!', 128, 48); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); this.tag.scale.set(1.5, 0.38, 1); this.tag.visible = false; this.root.add(this.tag);

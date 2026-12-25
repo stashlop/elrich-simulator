@@ -1,0 +1,22 @@
+import * as THREE from 'three';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import type { Assets } from '../assets/Assets';
+
+const sizes = new Map<string, { len: number; floor: number }>();
+
+/** Clones an animated animal `len` metres long with its feet on the ground. Its size is measured from the posed
+ *  skeleton: the raw geometry is in different units, so a plain bounding box gives animals a centimetre long. */
+export function makeAnimal(a: Assets, k: string, len: number, clip: RegExp) {
+  const g = a.models.get(k); if (!g) return null;
+  const o = skClone(g.scene), obj = new THREE.Group(), mix = new THREE.AnimationMixer(o); obj.add(o);
+  const find = (re: RegExp) => mix.clipAction(g.animations.find(c => re.test(c.name)) ?? g.animations[0]), idle = find(clip); idle.play(); mix.update(0);
+  let s = sizes.get(k);
+  if (!s) {
+    const b = new THREE.Box3(), v = new THREE.Vector3(); obj.updateMatrixWorld(true);
+    o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; for (let i = 0, n = m.geometry.attributes.position.count; i < n; i += 3) b.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld)); });
+    sizes.set(k, s = { len: Math.max(b.max.x - b.min.x, b.max.z - b.min.z), floor: b.min.y });
+  }
+  const f = len / s.len; o.scale.multiplyScalar(f); o.position.multiplyScalar(f); o.position.y -= s.floor * f;
+  o.traverse(m => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.frustumCulled = false; } });
+  return { obj, mix, idle, find };
+}
