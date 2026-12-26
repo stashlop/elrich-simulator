@@ -1,0 +1,13 @@
+# A sleeping server cannot wake itself, so this visits it each morning. After that it keeps itself awake until 02:00 (server/src/awake.ts).
+name: Wake the game server
+on:
+  schedule:
+    - cron: "37 4 * * *" # 10:07 in India; GitHub can run it late
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 10 --retry-all-errors https://elrich-simulator.onrender.com/health

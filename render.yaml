@@ -11,5 +11,7 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: KEEP_AWAKE # hours in India time, "always" or "off"; see server/src/awake.ts before choosing always
+        value: "10-2"
       - key: NODE_VERSION
         value: "22"

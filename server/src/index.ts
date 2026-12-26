@@ -6,6 +6,7 @@ import { TICK_RATE } from '../../shared/constants';
 import { attachGateway } from './networking/gateway';
 import { sharedWorld } from './gameplay/Match';
 import { serveStatic } from './static';
+import { keepAwake } from './awake';
 
 const PORT = Number(process.argv.find(a => a.startsWith('--port='))?.slice(7) || process.env.PORT || 8787);
 // comma-separated list of allowed frontends; the same origin is always allowed when this server hosts the client
@@ -24,6 +25,7 @@ const gate = attachGateway(io); sharedWorld();
 let tickMs = 0, next = performance.now(); const step = 1000 / TICK_RATE;
 function loop() { const now = performance.now(); let n = 0; while (now >= next && n < 5) { const a = performance.now(); gate.rooms.tick(); tickMs += (performance.now() - a - tickMs) * 0.02; next += step; n++; } if (n === 5) next = now + step; setTimeout(loop, Math.max(1, next - performance.now())); }
 loop();
+keepAwake(process.env.RENDER_EXTERNAL_URL); // set by Render only; does nothing on other hosts
 // HOST=127.0.0.1 keeps the Windows app's own server private until the player chooses to host
 server.listen(PORT, process.env.HOST || undefined, () => console.log(`[elrich] server on :${PORT}${fs.existsSync(STATIC) ? ' (hosting client)' : ''}${ORIGINS.length ? ' origins ' + ORIGINS.join(', ') : ''}`));
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { io.close(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); });

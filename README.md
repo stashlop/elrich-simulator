@@ -4,7 +4,7 @@
 
 A browser game for exactly four players. Elrich gets off the train at Virar with a dead phone and walks to a friend's house. Three friends hunt for him using a location that his dad shares, which is always out of date.
 
-**Play it now: https://elrich-simulator.onrender.com** (the first load can take a minute while the free server wakes up)
+**Play it now: https://elrich-simulator.onrender.com** (between 2 am and 10 am India time the free server may be asleep, and the first load can take a minute)
 
 ![The five playable characters: Fringe, Crop, Curls, Cap and Swept](docs/images/characters.jpg)
 
@@ -115,13 +115,13 @@ The simplest setup is **one Node service** that serves the game and its WebSocke
 2. In this folder run `fly launch --copy-config --no-deploy` and pick a free app name.
 3. Run `fly deploy --ha=false`. The last option matters: a second machine would split the rooms.
 
-### Render (free, but sleeps)
+### Render (free, sleeps at night)
 
 1. Push this folder to a GitHub repository.
 2. In Render choose **New > Blueprint** and select the repository. `render.yaml` does the rest.
 3. Open the `onrender.com` address when the deploy is live.
 
-The free plan sleeps after 15 idle minutes and takes about a minute to wake. Choose a region near the players; `render.yaml` uses Singapore.
+The free plan sleeps after 15 idle minutes and takes about a minute to wake. To avoid that, the server visits its own address every 10 minutes from 10:00 to 02:00 India time, and `.github/workflows/wake.yml` wakes it each morning (put your own address in that file). `KEEP_AWAKE` changes the hours. Take care with `always`: all free services in a Render workspace share 750 hours a month, one server running non-stop uses up to 744, and when the hours run out Render suspends every free service until the next month. Choose a region near the players; `render.yaml` uses Singapore.
 
 ### Railway or your own server
 
@@ -141,6 +141,7 @@ Vercel cannot run the game server, because matches need one long-lived process. 
 | `PORT` | server | Port to listen on. Default 8787 |
 | `HOST` | server | Address to listen on. Default: all |
 | `NODE_ENV` | server | Set to `production` when public |
+| `KEEP_AWAKE` | server | On Render only: waking hours in India time such as `10-2` (default), `always` or `off` |
 | `CLIENT_ORIGIN` | server | Allowed client addresses, comma separated. Only for a separate client host |
 | `VITE_SERVER_URL` | client build | Address of the game server. Leave empty when both share one address |
 
