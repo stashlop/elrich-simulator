@@ -17,10 +17,11 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
     const chased = m.spottedUntil > m.t || m.alert > 45, near = Math.min(...m.friends.map(f => Math.hypot(f.st.x - s.x, f.st.z - s.z)));
     if (near < 34 && !chased && m.t > HEAD_START && b.searchUntil < m.t) { const h = m.nearHide(p); if (h >= 0 && !(p.b & BTN.interact)) { b.hideUntil = m.t + 12; b.searchUntil = m.t + 40; return { b: BTN.interact, yaw }; } }
     if (Math.hypot(s.x - m.dest.doorX, s.z - m.dest.doorZ) < 2) return { b: p.b & BTN.interact ? 0 : BTN.interact, yaw };
+    if (m.spottedUntil > m.t && near < 30 && m.canClone()) m.action(p.id, { a: 'clone' });
     const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); if (chased && s.stamina > 5) btn |= BTN.sprint; return { b: btn, yaw };
   }
-  const e = m.elrich.st;
-  if (p.seesUntil > m.t && (m.alert > 70 || m.spottedUntil > m.t)) { // allowed: the server has confirmed line of sight
+  const e = m.quarry(p);
+  if (e) { // allowed: the server has confirmed line of sight. It may well be the clone.
     const d = Math.hypot(e.x - s.x, e.z - s.z); go(e.x, e.z); if (d > 3) btn |= BTN.sprint; if (d < 1.9) { b.react += 1 / 30; if (b.react > 0.45) { b.react = 0; m.tryCatch(p); } } b.until = 0; return { b: btn, yaw };
   }
   const l = m.locations[m.locations.length - 1];

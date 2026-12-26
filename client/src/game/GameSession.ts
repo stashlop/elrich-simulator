@@ -3,7 +3,7 @@ import { ANIM, BTN, DT, HEAD_START, ROLES, type RoleId } from '../../../shared/c
 import { stepPlayer } from '../../../shared/physics';
 import { BUS_STAND } from '../../../shared/world';
 import { gatePush } from '../../../shared/rules';
-import type { GameEvent, InputCmd, LocationSnapshot, MatchResult, MatchStart, SelfState, Snapshot } from '../../../shared/types';
+import { TWIN, type GameEvent, type InputCmd, type LocationSnapshot, type MatchResult, type MatchStart, type SelfState, type Snapshot } from '../../../shared/types';
 import type { Net } from '../multiplayer/Net';
 import type { Input } from './Input';
 import { prefs } from './prefs';
@@ -25,7 +25,7 @@ let seq = 0;
 /** One running match on this client: prediction, interpolation, camera, story beats and event handling. */
 export class GameSession {
   readonly role: RoleId; readonly hud: Hud; private me: Actor; private actors = new Map<string, Actor>(); private st: SelfState; private prev = new THREE.Vector3(); private err = new THREE.Vector3(); private pending: InputCmd[] = []; private acc = 0; private lastB = 0; private dead = false;
-  private off = NaN; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private strode = 0; private dim = 1; private lean = 0.1; private kick = 0; private fov = 75; private lookAt = new THREE.Vector3(); private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
+  private off = NaN; private late = 0; /** How far in the past the others are drawn: more when snapshots arrive unevenly. */ private delay = 0.13; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private strode = 0; private dim = 1; private lean = 0.1; private kick = 0; private fov = 75; private lookAt = new THREE.Vector3(); private puffs: { g: THREE.Group; m: THREE.MeshBasicMaterial; t: number }[] = []; private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
   private confusedUntil = 0; private callUntil = 0; private offerUntil = 0; private ringT = 0; private heartT = 0; private seenT = 0; private intro: number; private skipped = false; private cue = -1; result: MatchResult | null = null; private endT = 0; private finale: Actor | null = null; private snapCount = 0; private corr = 0; private gone = false; reconnected: boolean;
   private bed: Bedroom | null = null; private bedLen: number; private sleeper = '';
   onFinale: () => void = () => {};
@@ -44,13 +44,26 @@ export class GameSession {
   get position() { return this.me.pos; }
 
   // ---------- network ----------
+  /** Back after a dropped connection. False if this is some other match, which needs a session of its own. */
+  resume(m: MatchStart) { if (m.you !== this.m.you || m.role !== this.role || m.dest !== this.m.dest || m.elapsed < this.now - 5) return false; this.pending = []; this.off = NaN; this.hud.toast('BACK ONLINE', 'Your seat was kept. Carry on.', 'good'); return true; }
   onSnap(s: Snapshot) {
-    const local = performance.now() / 1000, o = s.t - local; this.off = Number.isNaN(this.off) || Math.abs(o - this.off) > 1.5 ? o : o > this.off ? this.off + (o - this.off) * 0.25 : this.off + (o - this.off) * 0.02; this.snap = s; this.snapCount++;
-    for (const e of s.ents) this.actors.get(e.id)?.push(s.t, e); if (this.result) return;
+    const local = performance.now() / 1000, o = s.t - local; this.off = Number.isNaN(this.off) || Math.abs(o - this.off) > 1.5 ? o : o > this.off ? this.off + (o - this.off) * 0.25 : this.off + (o - this.off) * 0.02; this.late = Math.max(Math.min(0.4, this.off - o), this.late * 0.988); this.snap = s; this.snapCount++;
+    if (!this.result) for (const e of s.ents) this.body(e.id)?.push(s.t, e); if (this.result) return;
     // reconcile: take the server's word, then replay the inputs it has not processed yet
     const x = this.st.x, y = this.st.y, z = this.st.z, hid = this.st.hidden; this.pending = this.pending.filter(c => c.seq > s.ack); Object.assign(this.st, s.self); for (const c of this.pending) this.sim(c);
     const dx = x - this.st.x, dy = y - this.st.y, dz = z - this.st.z, d = Math.hypot(dx, dy, dz); this.corr = this.corr * 0.95 + d * 0.05; if (d > 4 || hid !== this.st.hidden) { this.err.set(0, 0, 0); this.prev.set(this.st.x, this.st.y, this.st.z); } else if (d > 0.001) { this.err.x += dx; this.err.y += dy; this.err.z += dz; this.prev.x -= dx; this.prev.y -= dy; this.prev.z -= dz; }
   }
+  /** The avatar for an id. The second Elrich gets his the first time one is seen. */
+  private body(id: string) { const a = this.actors.get(id); if (a || !id.endsWith(TWIN)) return a; const i = this.m.players.findIndex(p => p.role === 'elrich'), q = this.m.players[i]; if (q.id + TWIN !== id) return; const b = new Actor(this.s, id, this.s.avatar('elrich', q.look, i)); this.actors.set(id, b); return b; }
+  /** Every Elrich there is an avatar for: himself and perhaps a clone. */
+  private elrichs() { const id = this.m.players.find(p => p.role === 'elrich')!.id; return [this.actors.get(id)!, this.actors.get(id + TWIN)].filter((a): a is Actor => !!a); }
+  /** A clone appears or bursts in a cloud of dust. */
+  private poof(e: { x: number; y: number; z: number }, gone: boolean) {
+    if (gone) { const near = this.elrichs().filter(a => a !== this.me && a.visible).sort((a, b) => Math.hypot(a.pos.x - e.x, a.pos.z - e.z) - Math.hypot(b.pos.x - e.x, b.pos.z - e.z))[0]; if (near && Math.hypot(near.pos.x - e.x, near.pos.z - e.z) < 5) near.drop(); }
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: this.m.settings.time === 'night' ? '#6f6a60' : '#e9e2d2', transparent: true, opacity: 0.6, depthWrite: false }), ball = new THREE.SphereGeometry(0.3, 10, 8); for (let i = 0; i < 11; i++) { const o = new THREE.Mesh(ball, m), a = i * 2.4; o.position.set(Math.sin(a) * 0.3, 0.25 + i * 0.14, Math.cos(a) * 0.3); g.add(o); } g.position.set(e.x, e.y, e.z); this.s.engine.scene.add(g); this.puffs.push({ g, m, t: 0 }); this.s.audio.play('whoosh', { gain: 0.8, rate: 0.7, at: { x: e.x, z: e.z }, ref: 8 });
+  }
+  private flyPuffs(dt: number) { for (const q of [...this.puffs]) { q.t += dt; const k = q.t / 0.75; q.m.opacity = 0.6 * Math.max(0, 1 - k); for (const o of q.g.children) { o.position.x *= 1 + dt * 2.4; o.position.z *= 1 + dt * 2.4; o.position.y += dt * 0.5; o.scale.setScalar(1 + k * 1.3); } if (k >= 1) this.unpuff(q); } }
+  private unpuff(q: { g: THREE.Group; m: THREE.MeshBasicMaterial }) { q.g.removeFromParent(); (q.g.children[0] as THREE.Mesh).geometry.dispose(); q.m.dispose(); this.puffs = this.puffs.filter(p => p.g !== q.g); }
   private sim(c: InputCmd) { stepPlayer(this.st, c.b, c.yaw, DT, this.s.world, this.role); if (!this.isE) gatePush(this.st, this.s.world.dests[this.m.dest], this.snap?.friend?.gateOpen ?? false); }
   onEvent(e: GameEvent) {
     const h = this.hud, a = this.s.audio, t = this.now;
@@ -58,7 +71,7 @@ export class GameSession {
       case 'toast': h.toast(e.title, e.text, e.tone); a.play(e.tone === 'bad' ? 'error' : 'notify', { gain: e.tone === 'bad' ? 0.35 : 0.45 }); if (e.title === 'SPOTTED!') { h.banner('SPOTTED!', 'Break their line of sight, then hide.', 2.4, 'bad'); this.kick = 1; } if (e.title === 'ELRICH SPOTTED!') h.banner('ELRICH SPOTTED!', e.text, 2.4, 'good'); break;
       case 'call': this.callUntil = t + e.ms / 1000; this.ringT = 0; h.call(true); break;
       case 'callEnd': if (this.callUntil) { this.callUntil = 0; h.call(false); a.play('close', { gain: 0.5 }); this.dad(); } break;
-      case 'location': { const fresh = !this.loc || e.loc.n !== this.loc.n; this.loc = e.loc; if (e.loc.trail) this.trail = e.loc.trail; if (fresh && t > HEAD_START) a.play('chirp', { gain: 0.5 }); break; }
+      case 'location': { if (this.loc && e.loc.n < this.loc.n) break; const fresh = !this.loc || e.loc.n !== this.loc.n; this.loc = e.loc; if (e.loc.trail) this.trail = e.loc.trail; if (fresh && t > HEAD_START) a.play('chirp', { gain: 0.5 }); break; }
       case 'mark': this.marks.set(e.id, { x: e.x, z: e.z, kind: e.kind, by: e.by, until: t + e.ttl }); a.play('mark', { gain: 0.5 }); break;
       case 'chat': h.chat(e.from, e.text); a.play('hover', { gain: 0.6 }); break;
       case 'mistake': this.s.crowd.mistake(e.npc, e.ms); h.toast('IS THAT ELRICH?', 'Tall. Backpack. Walking. Could be anyone.', 'funny'); a.play('spotted', { gain: 0.35, rate: 0.8 }); break;
@@ -68,19 +81,20 @@ export class GameSession {
       case 'offer': this.offerUntil = t + e.ms / 1000; h.offer(true); a.play('peep', { gain: 0.6 }); break;
       case 'sfx': { const map: Record<string, [string, number]> = { horn: ['horn', 0.9], spotted: ['spotted', 0.9], doorbell: ['doorbell', 1], dog: ['dog', 0.9], auto: ['auto', 0.6], stone: ['stone', 1], trainhorn: ['trainhorn', 0.3] }; const [n, g] = map[e.s] ?? [e.s, 0.7]; a.play(n, { gain: g, at: e.x !== undefined ? { x: e.x, z: e.z! } : undefined, ref: 10 }); if (e.s === 'horn') { this.kick = 1.4; a.play('thump', { gain: 0.9 }); } break; }
       case 'fx': this.throwStone(e); break;
+      case 'poof': this.poof(e, !this.isE || (this.snap?.elrich?.clone.left ?? 0) > 0); break;
       case 'phase': h.banner(this.isE ? 'THEY ARE COMING' : 'FIND ELRICH', this.isE ? 'Your friends just left the bus stand.' : 'All you have is an old location from his dad.', 3.2); a.play('open', { gain: 0.8 }); break;
     }
   }
   private dad() { const t = 'Beta, Elrich station varun nighala aahe. Location share karto. Tyala shodha!'; this.hud.caption('ELRICH’S DAD: “' + t + '”', 6); this.s.audio.say(t, 150, 0.95, 0.7); }
   private throwStone(e: { x: number; z: number; tx: number; tz: number }) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), new THREE.MeshStandardMaterial({ color: '#77716a', roughness: 1 })); m.castShadow = true; this.s.engine.scene.add(m); this.stones.push({ m, a: new THREE.Vector3(e.x, this.me.pos.y + 1.5, e.z), b: new THREE.Vector3(e.tx, 0.05, e.tz), t: -0.25 }); this.s.audio.play('whoosh', { gain: 0.8 }); }
   onResult(r: MatchResult) { this.result = r; this.endT = 0; this.input.enabled = false; this.input.unlock(); const h = this.hud; h.call(false); h.offer(false); h.toggleMap(false); h.toggleChat(false); h.cinema(true); this.s.audio.hush(); this.s.audio.music(null); const won = r.winner === 'elrich'; if (won) this.s.audio.play('victory', { gain: 0.8 }); else { this.s.audio.play('thump', { gain: 1 }); setTimeout(() => this.s.audio.play('victory', { gain: this.isE ? 0.15 : 0.7, rate: 0.94 }), 500); }
-    const e = this.actors.get(this.m.players.find(p => p.role === 'elrich')!.id)!; this.finale = e; this.input.yaw = 0; }
+    const e = this.actors.get(this.m.players.find(p => p.role === 'elrich')!.id)!; this.finale = e; this.input.yaw = 0; const c = this.actors.get(e.id + TWIN); if (c) { c.dispose(); this.actors.delete(c.id); } }
 
   // ---------- player actions ----------
   key(c: string) {
     if (this.result) return; const h = this.hud; if (this.cinematic) { if (this.isE && (c === 'Space' || c === 'Enter') && this.now > 1) { this.skipped = true; h.caption('', 0); } return; }
     if (h.chatOpen && /^Digit[1-8]$/.test(c)) { this.net.chat(+c[5] - 1); h.toggleChat(false); return; }
-    switch (c) { case 'KeyL': if (this.m.settings.time === 'night') { this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); } break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else if (this.offerUntil) this.ride(); else if (!this.isE) this.grab(); break; case 'KeyH': if (this.isE) this.net.action({ a: 'swap' }); break; case 'KeyG': if (this.isE) this.net.action({ a: 'throw' }); break; case 'KeyV': if (!this.isE) this.markAhead(); break; }
+    switch (c) { case 'KeyL': if (this.m.settings.time === 'night') { this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); } break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else if (this.offerUntil) this.ride(); else if (!this.isE) this.grab(); break; case 'KeyH': if (this.isE) this.net.action({ a: 'swap' }); break; case 'KeyX': if (this.isE) this.net.action({ a: 'clone' }); break; case 'KeyG': if (this.isE) this.net.action({ a: 'throw' }); break; case 'KeyV': if (!this.isE) this.markAhead(); break; }
   }
   click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen) return; if (this.isE) { if (b === 2) this.net.action({ a: 'throw' }); } else if (b === 0) this.grab(); else this.markAhead(); }
   private grab() { this.net.action({ a: 'catch' }); if ((this.snap?.friend?.catchCd ?? 0) <= 0) this.s.audio.play('whoosh', { gain: 0.7 }); }
@@ -99,11 +113,11 @@ export class GameSession {
   update(dt: number) {
     if (this.dead) return; const s = this.s, w = s.world; if (!Number.isNaN(this.off)) this.now = Math.max(this.now, performance.now() / 1000 + this.off); else this.now += dt; if (this.now - (this.snap?.t ?? this.now) > 2 && !this.result) this.now = (this.snap?.t ?? 0) + 2; // freeze gracefully when offline
     if (!this.result) { this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.tick(); } }
-    const k = this.acc / DT, st = this.st, fp = !this.cinematic && !this.result; this.me.av.first(fp); this.err.multiplyScalar(Math.exp(-dt * 11)); const x = this.prev.x + (st.x - this.prev.x) * k + this.err.x, y = this.prev.y + (st.y - this.prev.y) * k + this.err.y, z = this.prev.z + (st.z - this.prev.z) * k + this.err.z; const hs = st.hidden >= 0 ? w.hides[st.hidden] : null;
+    this.delay += (Math.max(0.13, Math.min(0.36, 0.08 + this.late)) - this.delay) * Math.min(1, dt * 1.5); const k = this.acc / DT, st = this.st, fp = !this.cinematic && !this.result; this.me.av.first(fp); this.err.multiplyScalar(Math.exp(-dt * 11)); const x = this.prev.x + (st.x - this.prev.x) * k + this.err.x, y = this.prev.y + (st.y - this.prev.y) * k + this.err.y, z = this.prev.z + (st.z - this.prev.z) * k + this.err.z; const hs = st.hidden >= 0 ? w.hides[st.hidden] : null;
     this.me.torch = this.snap?.torch ?? this.m.settings.time === 'night'; this.me.aim = this.cinematic || this.result ? null : { yaw: this.input.yaw, pitch: this.input.pitch + 0.03 };
     const body = fp && st.ride <= 0; if (body) this.me.yaw = this.input.yaw; if (!this.result) this.me.place(x, y, z, body ? this.input.yaw : st.yaw, this.localAnim(), Math.hypot(st.vx, st.vz), dt, !hs);
-    for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - 0.13, dt);
-    s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
+    for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - this.delay, dt, this.snap?.t ?? 0);
+    s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.flyPuffs(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
     if (this.result) this.ending(dt); else if (this.cinematic) this.opening(dt); else this.follow(dt, x, y, z, hs);
     s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.torches(); for (const a of this.actors.values()) if (a !== this.me) a.cull(); this.mood(dt); this.drawHud(dt);
   }
@@ -161,12 +175,13 @@ export class GameSession {
       if (this.loc) { const l = this.loc, age = this.now - l.at; items.push({ x: l.x, z: l.z, kind: 'last', label: l.area, r: Math.max(18, Math.min(260, age * 2.1)), yaw: l.heading }); add('last', l.x, 2.6, l.z, 'LAST SEEN', 'last', `${Math.round(age)}s old · ${Math.round(Math.hypot(l.x - p.x, l.z - p.z))} m`, undefined, true); }
       for (const [id, m] of this.marks) { items.push({ x: m.x, z: m.z, kind: m.kind === 'cam' ? 'sus' : m.kind }); add(id, m.x, 2.2, m.z, m.kind === 'cam' ? 'SEEN ON CCTV' : m.kind === 'noise' ? 'NOISE' : m.kind === 'npc' ? 'UNCLE SAYS' : 'SUSPICIOUS', m.kind, `${m.by === '?' ? '' : m.by + ' · '}${Math.round(Math.hypot(m.x - p.x, m.z - p.z))} m`, undefined, true); }
     }
-    const team = []; for (const q of this.m.players) { const a = this.actors.get(q.id)!, mine = a === this.me; if (q.role === 'elrich' && mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); continue; } if (mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); if (q.role !== 'elrich') team.push({ p: q, status: this.statusOf(this.localAnim()), dist: null }); continue; }
-      const elr = q.role === 'elrich', d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); const clear = a.visible && (!this.isE || W.raycast(p.x, p.y + 1.6, p.z, a.pos.x, a.pos.y + 1.5, a.pos.z) >= 1);
-      if (!elr && !this.isE) team.push({ p: q, status: a.visible ? this.statusOf(a.anim) : 'disconnected', dist: d }); if (clear && (!this.isE || d < 70)) { if (!eh?.radar) items.push({ x: a.pos.x, z: a.pos.z, kind: elr ? 'elrich' : 'mate', yaw: a.yaw, color: MATE[q.role!], label: q.name }); add(q.id, a.pos.x, a.pos.y + 2.05, a.pos.z, elr && !a.spotted ? '?' : q.name, elr ? (a.spotted ? 'elrich' : 'unknown') : 'mate', undefined, a.bubble); } }
+    const team = []; for (const q of this.m.players) { const a = this.actors.get(q.id)!, mine = a === this.me; if (q.role === 'elrich' && mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); const c = this.elrichs()[1]; if (c?.visible) { items.push({ x: c.pos.x, z: c.pos.z, kind: 'elrich', yaw: c.yaw, color: MATE.elrich, label: 'Your clone' }); add(c.id, c.pos.x, c.pos.y + 2.05, c.pos.z, 'CLONE', 'mate'); } continue; } if (mine) { items.push({ x: p.x, z: p.z, kind: 'me', yaw: this.input.yaw }); if (q.role !== 'elrich') team.push({ p: q, status: this.statusOf(this.localAnim()), dist: null }); continue; }
+      if (q.role === 'elrich') { for (const b of this.elrichs()) if (b.visible) { items.push({ x: b.pos.x, z: b.pos.z, kind: 'elrich', yaw: b.yaw, color: MATE.elrich, label: q.name }); add(b.id, b.pos.x, b.pos.y + 2.05, b.pos.z, b.spotted ? q.name : '?', b.spotted ? 'elrich' : 'unknown', undefined, b.bubble); } continue; }
+      const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); const clear = a.visible && (!this.isE || W.raycast(p.x, p.y + 1.6, p.z, a.pos.x, a.pos.y + 1.5, a.pos.z) >= 1);
+      if (!this.isE) team.push({ p: q, status: a.visible ? this.statusOf(a.anim) : 'disconnected', dist: d }); if (clear && (!this.isE || d < 70)) { if (!eh?.radar) items.push({ x: a.pos.x, z: a.pos.z, kind: 'mate', yaw: a.yaw, color: MATE[q.role!], label: q.name }); add(q.id, a.pos.x, a.pos.y + 2.05, a.pos.z, q.name, 'mate', undefined, a.bubble); } }
     this.hud.setLabels(L); this.hud.update({ stamina: this.st.stamina, tired: this.st.tired, crouch: this.input.crouch, late: this.m.settings.time === 'night' ? `12:${String(Math.min(59, Math.floor(this.now / 60))).padStart(2, '0')} AM` : undefined, clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : sn?.friend?.gateBlocked ? 'The watchman stops you. Elrich is not being chased, so no entry.' : sn?.prompt, elrich: sn?.elrich, friend: sn?.friend, loc: this.loc ? { area: this.loc.area, age: this.now - this.loc.at } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items, confused }, dt);
     const g = this.s.engine; this.hud.debug(prefs.debug ? `${(1000 / g.frameMs).toFixed(0)} fps  ${g.frameMs.toFixed(1)} ms  ${g.quality}\ncalls ${g.renderer.info.render.calls}  tris ${(g.renderer.info.render.triangles / 1000).toFixed(0)}k\nrtt ${this.net.rtt.toFixed(0)} ms  unacked ${this.pending.length}  corr ${(this.corr * 100).toFixed(1)} cm\npos ${p.x.toFixed(1)}, ${p.z.toFixed(1)}  ${W.areaName(p.x, p.z)}\nt ${this.now.toFixed(1)}  snaps ${this.snapCount}` : '');
   }
   private statusOf(a: number) { return a === ANIM.search ? 'searching' : a === ANIM.sprint ? 'running' : a === ANIM.idle || a === ANIM.folded ? 'standing' : a === ANIM.tired ? 'exhausted' : a === ANIM.grab ? 'grabbing' : 'moving'; }
-  dispose() { this.dead = true; this.leaveBed(); for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
+  dispose() { this.dead = true; this.leaveBed(); for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); for (const q of [...this.puffs]) this.unpuff(q); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
 }

@@ -1,0 +1,17 @@
+// A dropped connection must not cost a player anything, and a restarted server must not leave anybody on a dead screen.
+// usage: npx tsx tests/e2e/reconnect.ts   (needs `npm run build`; starts its own server)
+import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process';
+const PORT = 8897, url = `http://127.0.0.1:${PORT}`; let failed = 0; const ok = (c: unknown, t: string) => { if (!c) failed++; console.log(c ? 'PASS' : 'FAIL', t); }; const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const serve = async () => { const s = spawn(process.execPath, ['dist/server/index.js', '--port=' + PORT], { env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1' }, stdio: 'ignore' }); for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/health')).ok) break; } catch { /* starting */ } await sleep(100); } return s; };
+let server = await serve(); const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(60000); const errs: string[] = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'Tester', quality: 'low', autoQuality: false })));
+  await p.goto(url + '/?debug'); await p.waitForSelector('.status[data-s=online]'); await p.click('.go'); await p.waitForSelector('.lobby'); await p.click('button:has-text("Fill empty seats")'); await p.selectOption('.card select', 'elrich'); await p.click('button:has-text("Start game")');
+  await p.waitForFunction('window.__app.game&&window.__app.game.now>1.3'); await p.keyboard.press('Space'); await p.waitForFunction('!window.__app.game.cinematic'); await p.keyboard.down('KeyW'); await sleep(1500);
+  await p.evaluate('window.__was=window.__app.game;window.__app.net.drop()'); await p.waitForFunction('window.__app.net.status!=="online"'); await p.waitForFunction('window.__app.net.status==="online"'); await sleep(1500);
+  const r = await p.evaluate(async () => { const a = (window as any).__app, g = a.game, n = g.snapCount, x = g.position.x, z = g.position.z; await new Promise(q => setTimeout(q, 1500)); return { same: g === (window as any).__was, keys: [...a.input.down], snaps: g.snapCount - n, moved: Math.hypot(g.position.x - x, g.position.z - z), unacked: g.pending.length }; });
+  ok(r.same, 'the same match carries on after a dropped connection'); ok(r.keys.includes('KeyW'), 'the key held down is still held'); ok(r.snaps > 10 && r.unacked < 30, `the server answers again (${r.snaps} snapshots, ${r.unacked} inputs waiting)`); ok(r.moved > 1, `and he keeps walking (${r.moved.toFixed(1)} m)`);
+  server.kill(); await sleep(800); server = await serve(); await p.waitForSelector('.go'); ok(await p.evaluate('window.__app.game===null'), 'after a server restart the player is back at the menu'); ok(/room is gone/i.test(await p.textContent('#ui') ?? ''), 'and is told why');
+  await p.click('.go'); await p.waitForSelector('.lobby'); ok(true, 'a new room can be opened straight away'); ok(!errs.length, 'no page errors ' + errs.join(' | '));
+} catch (e) { failed++; console.log('FAILED', String(e).slice(0, 500)); }
+await b.close(); server.kill(); console.log(failed ? `${failed} check(s) failed` : 'All checks passed'); process.exit(failed ? 1 : 0);

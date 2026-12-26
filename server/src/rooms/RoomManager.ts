@@ -9,5 +9,5 @@ export class RoomManager {
   get(code: string) { return this.rooms.get(String(code).trim().toUpperCase()); }
   findByToken(token: string): { room: Room; member: Member } | null { for (const room of this.rooms.values()) { const member = room.members.find(m => !m.bot && m.token === token); if (member) return { room, member }; } return null; }
   tick() { for (const r of this.rooms.values()) { try { r.tick(); } catch (e) { console.error('[room %s] tick failed', r.code, e); r.phase = 'lobby'; r.match = null; r.sync(); } } }
-  cleanup() { for (const [c, r] of this.rooms) if (r.dead) { this.rooms.delete(c); console.log('[rooms] removed', c); } }
+  cleanup() { for (const [c, r] of this.rooms) { r.sweep(); if (!r.dead) continue; this.rooms.delete(c); for (const m of r.humans) if (m.connected) this.emit(m.id, 'lobby', null); console.log('[rooms] removed', c); } }
 }

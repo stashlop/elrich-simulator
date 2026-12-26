@@ -11,7 +11,7 @@ const BOT_LOOK: Look = { skin: 1, hair: 0, hairColor: '#14100d', top: 0, topColo
 const publicPlayer = (m: Member) => ({ id: m.id, name: m.name, role: m.role, ready: m.ready, host: m.host, connected: m.connected, bot: m.bot, look: m.look });
 
 export class Room {
-  members: Member[] = []; phase: LobbyState['phase'] = 'lobby'; match: Match | null = null; touched = Date.now(); private endedAt = 0;
+  members: Member[] = []; phase: LobbyState['phase'] = 'lobby'; match: Match | null = null; touched = Date.now(); rounds = 0; private endedAt = 0;
   settings: RoomSettings = { difficulty: 'normal', time: 'night', minutes: 15, destination: 0, bots: false };
   constructor(readonly code: string, readonly isPublic: boolean, private emit: Emit) {}
 
@@ -27,10 +27,12 @@ export class Room {
   }
   remove(id: string) {
     const m = this.members.find(p => p.id === id); if (!m) return; this.members = this.members.filter(p => p !== m); this.match?.setConnected(id, false);
-    if (m.host) { const n = this.humans.find(p => p.connected) || this.humans[0]; if (n) n.host = true; } this.sync();
+    this.seatHost(); this.sync();
   }
-  disconnect(id: string) { const m = this.members.find(p => p.id === id); if (!m) return; m.connected = false; m.leftAt = Date.now(); if (this.phase === 'lobby') m.ready = false; this.match?.setConnected(id, false); if (m.host) { const n = this.humans.find(p => p.connected); if (n) { m.host = false; n.host = true; } } this.sync(); }
-  reconnect(m: Member) { m.connected = true; this.sync(); if (this.phase === 'playing' && this.match) { this.match.setConnected(m.id, true); this.match.sendStart(m.id); } else if (this.phase === 'results' && this.match?.result) { this.emit(m.id, 'result', this.match.result); } }
+  /** Whoever is here can always start the game: the host is a connected player as long as there is one. */
+  private seatHost() { if (this.humans.some(p => p.host && p.connected)) return; const n = this.humans.find(p => p.connected); if (n) { for (const p of this.humans) p.host = false; n.host = true; } }
+  disconnect(id: string) { const m = this.members.find(p => p.id === id); if (!m) return; m.connected = false; m.leftAt = Date.now(); if (this.phase === 'lobby') m.ready = false; this.match?.setConnected(id, false); this.seatHost(); this.sync(); }
+  reconnect(m: Member) { m.connected = true; this.seatHost(); this.sync(); if (this.phase === 'playing' && this.match) { this.match.setConnected(m.id, true); this.match.sendStart(m.id); } else if (this.phase === 'results' && this.match?.result) { this.emit(m.id, 'result', this.match.result); } }
 
   pickRole(id: string, role: RoleId | null) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby' || (role && !ALL.includes(role))) return; if (role && this.members.some(p => p !== m && !p.bot && p.role === role)) return; m.role = role; this.sync(); }
   setReady(id: string, v: boolean) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby') return; m.ready = !!v; this.sync(); }
@@ -42,13 +44,13 @@ export class Room {
   start(id: string | null): Ack {
     const m = this.members.find(p => p.id === id); if (id !== null && !m?.host) return { ok: false, error: 'Only the host can start the game.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'Already playing.' };
-    this.members = this.members.filter(p => p.bot || p.connected); const h = this.humans;
+    const all = this.members.length; this.members = this.members.filter(p => p.bot || p.connected); if (this.members.length < all) this.sync(); const h = this.humans;
     if (h.length < 4 && !this.settings.bots) return { ok: false, error: `Needs 4 players (${h.length} here). Turn on practice bots to test with fewer.` };
     const waiting = h.filter(p => !p.ready && !p.host); if (id !== null && waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
     this.members = [...h]; while (this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK } }); }
     const free = ALL.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
     for (const p of this.members) if (!p.role) p.role = free.splice(Math.floor(Math.random() * free.length), 1)[0];
-    this.phase = 'playing'; this.sync();
+    this.rounds++; this.phase = 'playing'; this.sync();
     this.match = new Match(this.members.map(publicPlayer), { ...this.settings }, (pid, ev, d) => this.emit(pid, ev, d), () => { this.phase = 'results'; this.endedAt = Date.now(); this.sync(); });
     return { ok: true, code: this.code };
   }
@@ -57,6 +59,8 @@ export class Room {
     if (Date.now() - this.endedAt < 1500) return; this.phase = 'lobby'; this.match = null; this.members = this.members.filter(p => !p.bot && p.connected); for (const p of this.members) { p.role = null; p.ready = false; } this.sync();
   }
   tick() { if (this.phase === 'playing') this.match?.tick(); }
+  /** Frees the lobby seats of people who dropped out and did not come back, and tells the others. */
+  sweep() { if (this.phase === 'lobby') for (const m of this.humans) if (!m.connected && Date.now() - m.leftAt >= 60_000) this.remove(m.id); }
   /** true when the room should be deleted */
-  get dead() { const now = Date.now(); if (this.phase === 'lobby') this.members = this.members.filter(m => m.bot || m.connected || now - m.leftAt < 60_000); const on = this.humans.some(m => m.connected); const last = Math.max(this.touched, ...this.humans.map(m => m.leftAt)); return this.humans.length === 0 || (!on && now - last > 75_000) || (this.phase !== 'playing' && now - this.touched > 45 * 60_000); }
+  get dead() { const now = Date.now(); const on = this.humans.some(m => m.connected); const last = Math.max(this.touched, ...this.humans.map(m => m.leftAt)); return this.humans.length === 0 || (!on && now - last > 75_000) || (this.phase !== 'playing' && now - this.touched > 45 * 60_000); }
 }

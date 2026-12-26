@@ -82,7 +82,7 @@ Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-P
 
 | Role | Strength |
 |---|---|
-| Elrich | Hides, crouches, throws stones, buys chai, takes an auto, swaps shirts, borrows power banks. ₹50 in total. |
+| Elrich | Hides, crouches, throws stones, buys chai, takes an auto, swaps shirts, borrows power banks, and sends out a clone (X, three per match) that friends cannot tell from him. ₹50 in total. |
 | Fast Runner | Sprints 14% faster |
 | Tracker | Sees the trail and heading of old locations |
 | Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
@@ -160,6 +160,7 @@ npm run typecheck
 npm test
 npm run test:e2e -- caught
 npm run test:e2e -- home
+npx tsx tests/e2e/reconnect.ts
 ```
 
 The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` walks the full route and takes about six minutes.
@@ -182,5 +183,9 @@ Friends' houses are invented buildings, not real addresses. The host picks A, B 
 | `tests` | Unit and browser tests |
 
 `/?view` opens a free camera for inspecting the town without a server.
+
+## Licence
+
+The game's own code is under the [MIT licence](LICENSE). It does not cover the third-party models, textures, sounds and fonts, or the map data, which keep their own licences.
 
 Asset licences: [ASSET_CREDITS.md](ASSET_CREDITS.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).

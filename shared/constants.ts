@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -33,6 +33,8 @@ export const LOCATION_INTERVAL = 32;
 export const BANK = { uses: 2, secs: 15, pause: 70 };
 /** Elrich: swapping shirts makes him much harder to recognise, until somebody does. */
 export const SWAP = { cost: 20, secs: 40, notice: 0.4 };
+/** Elrich: a double that runs off on its own. Friends cannot tell which one is real until they grab it. */
+export const CLONE = { uses: 3, secs: 20, pause: 45 };
 export const FRIEND_RIDE = { secs: 6, pause: 100 };
 export const CCTV = { range: 45, pause: 40 };
 

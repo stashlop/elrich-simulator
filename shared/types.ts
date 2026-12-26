@@ -10,8 +10,10 @@ export interface InputCmd { seq: number; b: number; yaw: number }
 
 /** Entity as seen by one specific client. Elrich is only ever included for a friend with verified line of sight. */
 export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string; torch?: boolean; /** Wearing a stranger's shirt; the number picks which. */ guise?: number }
+/** Elrich and his clone reach friends as his id and his id plus this. Which is which is shuffled for every clone. */
+export const TWIN = '~';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; anim: number }
-export interface ElrichHud { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number; /** Where a power bank waits. */ bank?: { x: number; z: number }; /** Seconds of battery left. */ phone: number; radar?: { id: string; x: number; z: number; yaw: number }[]; guise: number; canSwap: boolean }
+export interface ElrichHud { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number; /** Where a power bank waits. */ bank?: { x: number; z: number }; /** Seconds of battery left. */ phone: number; radar?: { id: string; x: number; z: number; yaw: number }[]; guise: number; canSwap: boolean; /** Clones left, seconds this one has left, seconds until the next. */ clone: { uses: number; left: number; cd: number } }
 export interface FriendHud { searching: number; catchCd: number; gateBlocked: boolean; gateOpen: boolean }
 export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; dog?: { x: number; z: number; yaw: number }; clock: number; head: number; elrich?: ElrichHud; friend?: FriendHud; prompt?: string; torch: boolean }
 
@@ -36,6 +38,7 @@ export type GameEvent =
   | { k: 'offer'; ms: number }
   | { k: 'sfx'; s: string; x?: number; z?: number }
   | { k: 'fx'; f: 'throw'; x: number; z: number; tx: number; tz: number }
+  | { k: 'poof'; x: number; y: number; z: number }
   | { k: 'phase'; p: 'go' };
 
 export interface ClientToServer {
@@ -52,7 +55,7 @@ export interface ClientToServer {
   backToLobby: () => void;
   queue: (on: boolean) => void;
   input: (cmds: InputCmd[]) => void;
-  action: (a: { a: 'catch' | 'throw' | 'answer' | 'acceptRide' | 'mark' | 'torch' | 'swap'; x?: number; z?: number; yaw?: number }) => void;
+  action: (a: { a: 'catch' | 'throw' | 'answer' | 'acceptRide' | 'mark' | 'torch' | 'swap' | 'clone'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
   ping_: (t: number, cb: (t: number) => void) => void;
 }

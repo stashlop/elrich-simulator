@@ -2,6 +2,7 @@
   "name": "elrich-simulator",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Elrich Simulator: The 7 KM Escape - 1v3 online stealth game",
   "engines": {
