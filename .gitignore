@@ -6,3 +6,7 @@ test-results/
 *.log
 
 videos/
+
+release/
+desktop/app/
+desktop/build/

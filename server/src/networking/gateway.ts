@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
+import { PROTOCOL } from '../../../shared/constants';
 import type { ClientToServer, Look, ServerToClient } from '../../../shared/types';
 import { RoomManager } from '../rooms/RoomManager';
 import { Queue } from '../matchmaking/Queue';
@@ -23,7 +24,7 @@ export function attachGateway(io: Server<ClientToServer, ServerToClient>) {
     const safe = <A extends unknown[]>(h: (...a: A) => void) => (...a: A) => { try { h(...a); } catch (e) { console.error('[gateway]', e); } };
 
     socket.on('hello', safe((d, cb) => {
-      if (me || !d || !fn(cb)) return; const token = typeof d.token === 'string' && d.token.length >= 8 ? d.token.slice(0, 64) : randomUUID();
+      if (me || !d || !fn(cb)) return; if (d.v !== PROTOCOL) { socket.emit('kicked', 'A newer version of the game is out. Reload the page, or download the new Windows app.'); socket.disconnect(true); return; } const token = typeof d.token === 'string' && d.token.length >= 8 ? d.token.slice(0, 64) : randomUUID();
       const old = rooms.findByToken(token); const id = old?.member.id ?? randomUUID().slice(0, 8);
       const stale = byId.get(id); if (stale && stale.socket !== socket) { stale.room = null; stale.socket.emit('kicked', 'You opened the game in another tab.'); byId.delete(id); stale.socket.disconnect(true); }
       me = { id, token, name: cleanName(d.name), look: cleanLook(d.look), socket, room: old?.room.code ?? null }; byId.set(id, me); cb({ resumed: !!old, id }); if (old) old.room.reconnect(old.member);

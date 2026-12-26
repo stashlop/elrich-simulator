@@ -1,3 +1,5 @@
+/** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
+export const PROTOCOL = 2;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -27,6 +29,12 @@ export const GATE_RADIUS = 34; // the watchman does not let the friends wait at 
 export const DELAYS = { easy: 30, normal: 90, hard: 180 } as const;
 export type Difficulty = keyof typeof DELAYS;
 export const LOCATION_INTERVAL = 32;
+/** Elrich: a borrowed power bank wakes his phone long enough to see his friends' shared locations. */
+export const BANK = { uses: 2, secs: 15, pause: 70 };
+/** Elrich: swapping shirts makes him much harder to recognise, until somebody does. */
+export const SWAP = { cost: 20, secs: 40, notice: 0.4 };
+export const FRIEND_RIDE = { secs: 6, pause: 100 };
+export const CCTV = { range: 45, pause: 40 };
 
 export type RoleId = 'elrich' | 'runner' | 'tracker' | 'expert';
 export const ROLES: Record<RoleId, { name: string; tag: string; ability: string }> = {

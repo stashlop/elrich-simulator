@@ -12,7 +12,7 @@
     "dev:server": "tsx watch server/src/index.ts --port=8787",
     "dev:client": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "vite build && node scripts/build-server.mjs",
+    "build": "vite build && node scripts/precompress.mjs && node scripts/build-server.mjs",
     "start": "node dist/server/index.js",
     "test": "tsx --test tests/unit/*.test.ts",
     "test:e2e": "tsx tests/e2e/four-browsers.ts",
@@ -20,7 +20,6 @@
     "assets:credits": "node scripts/credits.mjs"
   },
   "dependencies": {
-    "compression": "^1.8.2",
     "n8ao": "^2.1.2",
     "postprocessing": "^6.39.6",
     "socket.io": "^4.8.4",
@@ -33,7 +32,6 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
-    "@types/compression": "^1.8.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "concurrently": "^10.1.0",

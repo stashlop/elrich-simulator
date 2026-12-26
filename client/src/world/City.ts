@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../../../shared/rng';
 import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, RURAL_X, type Building, type Prop, type World } from '../../../shared/world';
 import { addBuilding, WALLS, type Extras } from './buildings';
@@ -8,6 +9,8 @@ import type { PropLibrary } from './props';
 import { buildStation } from './station';
 import { board, signUV } from './signs';
 import { Sight } from './Sight';
+import { Water } from './water';
+import { Grass } from './Grass';
 
 const CW = 62, X0 = -70, ZC = [-190, -113, -37, 37, 113, 190]; // sector columns (m) and rows
 interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; near: THREE.Group | null; far: THREE.Group | null; box: [number, number, number, number, number] }
@@ -18,14 +21,14 @@ type Place = { x: number; y: number; z: number; r: number; s: number; tint?: THR
 
 /** Streams the 1.2 km town in sectors: full detail nearby, a light version further out, nothing beyond the fog or hidden behind buildings. */
 export class City {
-  readonly root = new THREE.Group(); private sectors: Sector[] = []; private job: Sector[] = []; private hideShops = new Map<string, boolean>(); signals: { m: THREE.Mesh; x: number }[] = []; nearR = 92; farR = 270; loaded = 0; readonly sight: Sight; private station: THREE.Group; private sizes = new Map<string, Size>(); private pools = new Map<string, Pool>(); private poolRoot = new THREE.Group();
+  readonly root = new THREE.Group(); private sectors: Sector[] = []; private job: Sector[] = []; private hideShops = new Map<string, boolean>(); signals: { m: THREE.Mesh; x: number }[] = []; nearR = 92; farR = 270; loaded = 0; readonly sight: Sight; private station: THREE.Group; private sizes = new Map<string, Size>(); private pools = new Map<string, Pool>(); private poolRoot = new THREE.Group(); readonly water: Water; readonly grass: Grass; /** Flat ground: left out of the mirrored picture, which it is drawn with. */ readonly flat: THREE.Object3D[];
   constructor(readonly world: World, readonly mats: Record<Mat, THREE.MeshStandardMaterial>, readonly lib: PropLibrary) {
     const map = new Map<string, Sector>(); const at = (x: number, z: number) => { const ix = Math.floor((x - X0) / CW); let iz = 0; while (iz < ZC.length - 2 && z > ZC[iz + 1]) iz++; const k = ix + '_' + iz; let s = map.get(k); if (!s) map.set(k, s = { key: k, ix, iz, cx: X0 + (ix + 0.5) * CW, cz: (ZC[iz] + ZC[iz + 1]) / 2, buildings: [], props: [], near: null, far: null, box: [0, 0, 0, 0, 0] }); return s; };
     for (const b of world.buildings) at(b.x, b.z).buildings.push(b); for (const p of world.props) at(p.x, p.z).props.push(p); for (const s of world.stalls) at(s.x, s.z).props.push({ k: 'stall_' + s.kind, x: s.x, z: s.z, r: s.front * Math.PI / 2 });
     this.sectors = [...map.values()]; this.sight = new Sight(world);
     for (const s of this.sectors) { const B = s.box = [1e9, 1e9, -1e9, -1e9, 10] as Sector['box'], add = (x: number, z: number, hw: number, hd: number, h: number) => { B[0] = Math.min(B[0], x - hw); B[1] = Math.min(B[1], z - hd); B[2] = Math.max(B[2], x + hw); B[3] = Math.max(B[3], z + hd); B[4] = Math.max(B[4], h); }; for (const b of s.buildings) add(b.x, b.z, b.w / 2 + 2, b.d / 2 + 2, b.floors * FLOOR_H + 5); for (const p of s.props) add(p.x, p.z, p.k === 'divider' ? p.s! / 2 : 6, 6, 14); }
     for (const h of world.hides) if (h.shop) { const b = world.buildings.find(q => Math.abs(q.x - h.x) < q.w / 2 && Math.abs(q.z - h.z) < q.d / 2); if (b) this.hideShops.set(b.id + '_' + Math.floor((h.x - (b.x - b.w / 2)) / (b.w / b.shops)), true); }
-    this.root.add(this.ground(), this.walls(), this.wires(), this.station = buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns();
+    this.water = new Water(world, mats.dirt); this.grass = new Grass(world); const floor = this.ground(); this.flat = [floor, this.water.root, this.grass.mesh]; this.root.add(floor, this.water.root, this.grass.mesh, this.walls(), this.wires(), this.station = buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns();
   }
 
   /** Call every frame, after `sight` has been aimed. Builds at most one sector per call so streaming never stalls a frame for long. */
@@ -38,7 +41,7 @@ export class City {
     }
     this.station.visible = S.sees(-60, -125, 10, 125, 0, 16) && x < this.farR; const left = this.job.length;
     if (left) { const cost = (s: Sector) => far(s) + (S.sees(s.box[0], s.box[1], s.box[2], s.box[3], 0, s.box[4]) ? 0 : 150); this.job.sort((a, b) => cost(a) - cost(b)); for (const s of this.job.slice(0, budget)) { const n = far(s) < this.nearR, g = this.buildSector(s, !n); if (n) { if (s.far) s.far.visible = false; s.near = g; } else s.far = g; g.visible = cost(s) < 150 || far(s) < 1; this.root.add(g); } }
-    this.fillPools(); return left;
+    this.fillPools(); this.grass.update(x, z); return left;
   }
   private size(k: string): Size { let q = this.sizes.get(k); if (!q) { const b = new THREE.Box3(); for (const p of this.lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); } q = { r: Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)), y0: b.min.y, y1: b.max.y }; if (b.isEmpty()) q = { r: 0.1, y0: 0, y1: 0.1 }; this.sizes.set(k, q); } return q; }
   /** Every kind of prop shares one instanced mesh per part. Each frame it is filled with only the props the player can see. */
@@ -88,7 +91,7 @@ export class City {
     for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) { const x0 = CROSS[i] + CROSS_W / 2, x1 = CROSS[i + 1] - CROSS_W / 2, z0 = LONG[j] + LONG_W[j] / 2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2, t = 2.2; g = G.at(x0); const c = col('#cbbfae'); if (x0 > RURAL_X) { for (const [a, b, d, e] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) g.floor('dirt', a, b, d, e, 0.014, col('#a8987c'), 0.3); continue; }
       for (const [a, b, d, e] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) g.floor('paver', a, b, d, e, 0.022, c, 0.4); const main = j === 1 || j === 2;
       for (const z of [z0, z1]) if (main && Math.abs(z) < 10) { for (let x = x0 + 3; x < x1 - 3; x += 1.5) g.box('flat', x, 0, z - 0.09, x + 1.5, 0.11, z + 0.09, col((x / 1.5 | 0) % 2 ? '#1b1b1b' : '#dcb21c'), 0.3); } else g.box('flat', x0 + 2, 0, z - 0.07, x1 - 2, 0.08, z + 0.07, col('#98938a')); }
-    g = G.at(NaN); for (const q of w.grounds) if (q.kind === 'water') g.floor('water', q.x0, q.z0, q.x1, q.z1, 0.03, col('#35504d')); else g.floor(q.kind === 'park' || q.kind === 'marsh' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'marsh' ? MARSH : q.kind === 'park' ? LAWN : col('#cfc4b2'), 0.2);
+    g = G.at(NaN); for (const q of w.grounds) if (q.kind !== 'water') g.floor(q.kind === 'park' || q.kind === 'marsh' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'marsh' ? MARSH : q.kind === 'park' ? LAWN : col('#cfc4b2'), 0.2);
     // markings: lane dashes, zebra crossings, stop lines
     const y = 0.02, paint = col('#d8d4c8'); for (let x = 74; x < 1250; x += 6) for (const z of x > RURAL_X ? [-4.65, 0, 4.65] : [-4.65, 4.65]) if (!CROSS.some(c => Math.abs(c - x) < 7)) g.floor('flat', x, z - 0.07, x + 2.6, z + 0.07, y, paint);
     for (const c of CROSS) if (c <= RURAL_X || c >= 1150) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) G.at(c).floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
@@ -114,6 +117,10 @@ export class City {
   setSignal(state: string) { const n = state === 'red' ? 0 : state === 'amber' ? 1 : 2; for (const s of this.signals) s.m.visible = s.m.userData.i === n; }
   private makeSigns() {
     for (const s of this.world.signs) { const w = 1024, h = Math.max(100, Math.round(w * s.h / s.w)), t = board([{ t: s.mr, px: h * 0.42, y: 0.33, dev: true }, { t: s.en, px: h * 0.4, y: 0.74, dev: s.w > 15 }], w, h, s.bg, s.fg), m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: s.posts ? 0.1 : 0.3, roughness: 0.55 })); m.rotation.y = s.face * Math.PI / 2; m.position.set(s.x + [0, 1, 0, -1][s.face] * 0.06, s.y, s.z + [1, 0, -1, 0][s.face] * 0.06); this.root.add(m); }
+    { const t = board([{ t: 'CCTV', px: 120, y: 0.36 }, { t: 'तुमच्यावर नजर आहे', px: 54, y: 0.78, dev: true }], 512, 256, '#174a8c', '#ffffff'), face = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.5 }), grey = new THREE.MeshStandardMaterial({ color: '#d5d8da', roughness: 0.45 }), dark = new THREE.MeshStandardMaterial({ color: '#15181b', roughness: 0.25 }), led = new THREE.MeshBasicMaterial({ color: '#ff2a1c' });
+      const parts = new Map<THREE.Material, THREE.BufferGeometry[]>(); // every camera in town is drawn in four pieces altogether
+      for (const c of this.world.cctv) { const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, tilt = 0) => { const l = parts.get(m) ?? []; l.push(geo.rotateZ(tilt).translate(c.x + x, y, c.z + z)); parts.set(m, l); }; put(new THREE.PlaneGeometry(0.84, 0.42), face, 0, 2.05, 0.19); put(new THREE.BoxGeometry(0.9, 0.48, 0.03), dark, 0, 2.05, 0.165); for (const s of [-1, 1]) { put(new THREE.BoxGeometry(0.5, 0.05, 0.05), grey, s * 0.3, 3.02, 0.05); put(new THREE.BoxGeometry(0.42, 0.17, 0.17), grey, s * 0.62, 2.9, 0.08, s * -0.22); put(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 12).rotateZ(Math.PI / 2), dark, s * 0.83, 2.85, 0.08); put(new THREE.SphereGeometry(0.018, 6, 5), led, s * 0.5, 3.03, 0.17); } }
+      for (const [m, l] of parts) { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = m === grey; this.root.add(o); } }
     // direction boards at junctions, plus the society name over each possible home
     for (const p of this.world.props) if (p.k === 'busstand') { const t = board([{ t: 'बस थांबा  ·  BUS STAND', px: 96, y: 0.34 }, { t: 'FIRST BUS 5:40 AM', px: 52, y: 0.76 }], 1024, 220, '#a7362b', '#fff3dc'), m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.6), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 })); m.position.set(p.x, 2.78, p.z + 1.205); this.root.add(m); }
     for (const p of this.world.props) if (p.k === 'signboard') { const nx = this.world.areaName(p.x + 90, 0), t = board([{ t: '↑ ' + nx, px: 74, y: 0.3 }, { t: `घर ${(7 * (1 - (p.x - 60) / 1200)).toFixed(1)} KM`, px: 78, y: 0.7, dev: true }], 768, 300, '#0f6a40', '#ffffff'); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 0.94), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.position.set(p.x, 2.5, p.z + 0.045); this.root.add(m); const n = m.clone(); n.rotation.y = Math.PI; n.position.z = p.z - 0.035; this.root.add(n); }

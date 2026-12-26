@@ -1,0 +1,31 @@
+{
+  "name": "Elrich Simulator: The 7 KM Escape",
+  "short_name": "Elrich Simulator",
+  "description": "3 friends. 1 lost guy. 7 kilometres. 0% battery.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#14110c",
+  "theme_color": "#14110c",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

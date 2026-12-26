@@ -1,5 +1,6 @@
-import { ANIM, BTN, CATCH_COOLDOWN, CATCH_RANGE, DARK_RANGE, DELAYS, DISPLAY_KM, DT, ELRICH_CHAT, GATE_RADIUS, HEAD_START, HIDE_MAX, LOCATION_INTERVAL, QUICK_CHAT, RECONNECT_GRACE, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
+import { ANIM, BANK, BTN, CATCH_COOLDOWN, CATCH_RANGE, CCTV, FRIEND_RIDE, SWAP, DARK_RANGE, DELAYS, DISPLAY_KM, DT, ELRICH_CHAT, GATE_RADIUS, HEAD_START, HIDE_MAX, LOCATION_INTERVAL, QUICK_CHAT, RECONNECT_GRACE, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
 import type { EntityState, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
+import { REPLAY_STEP } from '../../../shared/types';
 import { stepPlayer } from '../../../shared/physics';
 import { gatePush } from '../../../shared/rules';
 import { World, type Dest } from '../../../shared/world';
@@ -16,7 +17,7 @@ export function sharedWorld() { if (!shared) { const world = new World(); shared
 
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
-  hold: { anim: number; until: number }; slowUntil: number; slow: number; catchCd: number; chaiCd: number; searching: { spot: number; p: number } | null; seesUntil: number; near: boolean; missed: boolean; bubble: { text: string; until: number } | null; chatCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean;
+  hold: { anim: number; until: number }; slowUntil: number; slow: number; catchCd: number; chaiCd: number; searching: { spot: number; p: number } | null; seesUntil: number; near: boolean; missed: boolean; bubble: { text: string; until: number } | null; chatCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean; rideCd: number; camCd: number; far: number; searches: number; whiffs: number; spots: number; path: number[];
 }
 type Send = (id: string, ev: 'snap' | 'ev' | 'result' | 'start', data: unknown) => void;
 
@@ -30,6 +31,7 @@ export class Match {
   dog: { x: number; z: number; yaw: number; until: number; bitten: boolean } | null = null;
   private D0: number; private walked = 0; private minDist: number; private hitCd = 0;
   readonly stats: MatchStats = { time: 0, distanceKm: 0, locationUpdates: 0, wrongTurns: 0, hides: 0, sightings: 0, misses: 0, searches: 0, whiffs: 0, events: 0 };
+  bank: { x: number; z: number } | null = null; private banks = BANK.uses; private bankAt = HEAD_START; phoneUntil = 0; guise = 0; guiseUntil = 0; private fixes: MatchResult['fixes'] = []; private spotLog: MatchResult['spots'] = [];
   readonly director: EventDirector; result: MatchResult | null = null;
 
   constructor(lobby: LobbyPlayer[], readonly settings: RoomSettings, private send: Send, private onEnd: (r: MatchResult) => void) {
@@ -38,7 +40,7 @@ export class Match {
     if (!s.fields.has(this.dest.id)) s.fields.set(this.dest.id, this.nav.field(this.dest.doorX, this.dest.doorZ)); this.field = s.fields.get(this.dest.id)!;
     let fi = 0;
     this.players = lobby.map(p => { const sp = p.role === 'elrich' ? this.world.spawns.elrich : this.world.spawns.friends[fi++]; const y = p.role === 'elrich' ? 0.9 : 0;
-      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: 0, hold: { anim: -1, until: 0 }, slowUntil: 0, slow: 1, catchCd: 0, chaiCd: 0, searching: null, seesUntil: -1, near: false, missed: false, bubble: null, chatCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', brain: p.bot ? newBrain() : undefined,
+      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: 0, hold: { anim: -1, until: 0 }, slowUntil: 0, slow: 1, catchCd: 0, chaiCd: 0, searching: null, seesUntil: -1, near: false, missed: false, bubble: null, chatCd: 0, markCd: 0, gate: false, rideCd: 0, camCd: 0, far: 0, searches: 0, whiffs: 0, spots: 0, path: [], torch: settings.time === 'night', brain: p.bot ? newBrain() : undefined,
         st: { x: sp.x, y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: p.role === 'elrich' ? Math.PI : sp.yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: p.role !== 'elrich', hidden: -1, ride: 0, anim: 0 } }; });
     this.elrich = this.players.find(p => p.role === 'elrich')!; this.friends = this.players.filter(p => p !== this.elrich);
     this.D0 = this.nav.distAt(this.field, this.elrich.st.x, this.elrich.st.z); this.minDist = this.D0;
@@ -76,6 +78,7 @@ export class Match {
     stepPlayer(p.st, b, yaw, DT, this.world, p.role);
     if (p !== this.elrich) p.gate = gatePush(p.st, this.dest, this.gateOpen);
     else { const d = Math.hypot(p.st.x - x, p.st.z - z); if (d < 1 && p.st.hidden < 0) this.walked += d; }
+    p.far += Math.min(1, Math.hypot(p.st.x - x, p.st.z - z));
   }
   get gateOpen() { return this.t < this.spottedUntil + 8; }
 
@@ -89,11 +92,28 @@ export class Match {
     if (p === this.elrich) {
       if (p.st.hidden >= 0) return this.unhide();
       if (this.atDoor(p)) { this.toAll({ k: 'sfx', s: 'doorbell' }); return this.finish('elrich', 'Elrich rang the bell. Aai opened the door.'); }
+      if (this.atBank(p)) { this.bank = null; this.banks--; this.bankAt = this.t + BANK.pause; this.phoneUntil = this.t + BANK.secs; this.act(p, ANIM.phone, 1.2); return this.ev(p, { k: 'toast', title: 'PHONE AT 3%', text: `A borrowed power bank! For ${BANK.secs} seconds your map shows where your friends are.`, tone: 'good' }); }
       const h = this.nearHide(p); if (h >= 0 && p.st.ground) return this.hide(h);
       const s = this.nearStall(p); if (s && p.chaiCd < this.t) { if (this.cash < 10) return this.ev(p, { k: 'toast', text: 'No money left. The vendor is unimpressed.', tone: 'funny' }); this.cash -= 10; p.chaiCd = this.t + 20; p.st.stamina = 100; p.st.tired = false; this.health = Math.min(100, this.health + 20); this.act(p, ANIM.interact, 0.9); return this.ev(p, { k: 'toast', title: SNACK[s.kind], text: 'Stamina restored. ₹10 gone.', tone: 'good' }); }
       if (this.nearAuto(p) && p.st.ride <= 0) return this.takeRide(50, 7);
-    } else { const s = this.nearStall(p); if (s && p.chaiCd < this.t && this.nearHide(p) < 0) { p.chaiCd = this.t + 60; p.st.stamina = 100; p.st.tired = false; this.act(p, ANIM.interact, 0.9); this.ev(p, { k: 'toast', title: SNACK[s.kind], text: 'Search operation paused for snacks. Stamina restored.', tone: 'good' }); } }
+    } else { const s = this.nearStall(p); if (s && p.chaiCd < this.t && this.nearHide(p) < 0) { p.chaiCd = this.t + 60; p.st.stamina = 100; p.st.tired = false; this.act(p, ANIM.interact, 0.9); this.ev(p, { k: 'toast', title: SNACK[s.kind], text: 'Search operation paused for snacks. Stamina restored.', tone: 'good' }); return; }
+      if (this.nearHide(p) >= 0) return; if (this.nearAuto(p) && p.st.ride <= 0) { if (p.rideCd > this.t) return this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: `"Arre, just now I dropped you." Try again in ${Math.ceil(p.rideCd - this.t)} seconds.`, tone: 'funny' }); p.rideCd = this.t + FRIEND_RIDE.pause; p.st.ride = FRIEND_RIDE.secs; this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: '"Police case hai kya? Baitho, jaldi!" You move fast, but you cannot grab from inside.', tone: 'good' }); return this.ev(p, { k: 'sfx', s: 'auto' }); }
+      const c = this.nearCam(p); if (c && p.camCd < this.t) this.watch(p, c); }
   }
+  private atBank(p: MPlayer) { return !!this.bank && Math.hypot(this.bank.x - p.st.x, this.bank.z - p.st.z) < 2.6; }
+  private nearCam(p: MPlayer) { return this.world.cctv.find(c => Math.hypot(c.x - p.st.x, c.z - p.st.z) < 3); }
+  /** The recording reaches the police booth as late as everything else: nothing newer than the match's location delay. */
+  private watch(p: MPlayer, c: { id: number; x: number; z: number }) {
+    p.camCd = this.t + CCTV.pause; this.act(p, ANIM.phone, 1.4); const area = this.world.areaName(c.x, c.z), hit = this.tracker.passed(this.t, c.x, c.z, CCTV.range);
+    if (!hit) return this.toFriends({ k: 'toast', title: 'CCTV, ' + area.toUpperCase(), text: `${p.name} checked the camera. Nobody like Elrich, and the recording is ${this.tracker.delay} seconds behind.`, tone: 'info' });
+    this.toFriends({ k: 'toast', title: 'CCTV, ' + area.toUpperCase(), text: `Elrich passed here ${Math.round(this.t - hit.at)} seconds ago${hit.dx > 3 ? ', walking towards Agashi' : hit.dx < -3 ? ', walking back to the station' : ''}. Found by ${p.name}.`, tone: 'good' }); this.toFriends({ k: 'mark', id: 'cam-' + c.id, by: 'CCTV', x: c.x, z: c.z, kind: 'cam', ttl: 60 });
+  }
+  private canSwap() { const e = this.elrich; if (this.guiseUntil > this.t || this.cash < SWAP.cost || e.st.hidden >= 0 || e.st.ride > 0) return false; const o = { x: 0, z: 0, yaw: 0 }; return !!this.nearStall(e) || this.ambient.people(this.night).some(n => { this.ambient.npcAt(n, this.t, o); return Math.abs(o.x - e.st.x) < 3 && Math.hypot(o.x - e.st.x, o.z - e.st.z) < 3; }); }
+  private swap() {
+    const e = this.elrich; if (this.t < this.spottedUntil) return this.ev(e, { k: 'toast', text: 'They are watching you. Lose them first.', tone: 'bad' }); if (!this.canSwap()) return this.ev(e, { k: 'toast', text: this.cash < SWAP.cost ? `Nobody swaps shirts for less than ₹${SWAP.cost}.` : 'Stand next to somebody, or at a stall, to swap shirts.', tone: 'info' });
+    this.cash -= SWAP.cost; this.guise = 1 + Math.floor(Math.random() * 9000); this.guiseUntil = this.t + SWAP.secs; this.act(e, ANIM.interact, 0.9); this.ev(e, { k: 'toast', title: 'SHIRT SWAPPED', text: `₹${SWAP.cost} and your shirt for his. For ${SWAP.secs} seconds they are far less likely to recognise you.`, tone: 'good' });
+  }
+  private placeBank() { const e = this.elrich.st, all = this.world.stalls.filter(s => s.x > 90), ahead = all.filter(s => s.x > e.x + 90 && s.x < e.x + 380 && Math.abs(s.z) < 100), s = pick(ahead.length ? ahead : all); this.bank = { x: s.x, z: s.z }; this.ev(this.elrich, { k: 'toast', title: 'POWER BANK', text: `A stall on ${this.world.areaName(s.x, s.z)} rents out a power bank. It is on your map.`, tone: 'info' }); }
   takeRide(cost: number, secs: number) { const p = this.elrich; if (this.cash < cost) return this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: `"₹${cost}. Fixed rate." You have ₹${this.cash}.`, tone: 'funny' }); this.cash -= cost; this.offerUntil = 0; p.st.ride = secs; this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: '"Baitho! Only till the next corner, haan."', tone: 'good' }); this.ev(p, { k: 'sfx', s: 'auto' }); }
   act(p: MPlayer, anim: number, secs: number) { p.hold = { anim, until: this.t + secs }; }
   private hide(id: number) {
@@ -107,6 +127,7 @@ export class Match {
   action(id: string, a: { a: string; x?: number; z?: number }) {
     const p = this.get(id); if (!p || this.over || p.st.frozen || !a) return;
     if (a.a === 'torch') { if (this.night) p.torch = !p.torch; return; }
+    if (a.a === 'swap' && p === this.elrich) return this.swap();
     if (a.a === 'catch' && p !== this.elrich) return this.tryCatch(p);
     if (a.a === 'throw' && p === this.elrich) return this.throwStone();
     if (a.a === 'answer' && this.call && p !== this.elrich) return this.answerCall(p);
@@ -114,12 +135,12 @@ export class Match {
     if (a.a === 'mark' && p !== this.elrich && p.markCd < this.t) { p.markCd = this.t + 1.5; const x = Number.isFinite(a.x) ? clamp(a.x!, -50, 1260) : p.st.x, z = Number.isFinite(a.z) ? clamp(a.z!, -160, 160) : p.st.z; this.toFriends({ k: 'mark', id: 'sus-' + p.id, by: p.name, x, z, kind: 'sus', ttl: 45 }); this.toFriends({ k: 'toast', text: `${p.name} marked ${this.world.areaName(x, z)} as suspicious.`, tone: 'info' }); }
   }
   tryCatch(p: MPlayer) {
-    if (p.catchCd > this.t) return; p.catchCd = this.t + CATCH_COOLDOWN; this.act(p, ANIM.grab, 0.7);
+    if (p.catchCd > this.t || p.st.ride > 0) return; p.catchCd = this.t + CATCH_COOLDOWN; this.act(p, ANIM.grab, 0.7);
     const e = this.elrich.st, dx = e.x - p.st.x, dz = e.z - p.st.z, d = Math.hypot(dx, dz);
     // everything below is evaluated on server-owned positions only
     const ok = e.hidden < 0 && d < CATCH_RANGE && Math.abs(e.y - p.st.y) < 1.3 && (d < 0.9 || Math.abs(angDiff(Math.atan2(dx, dz), p.camYaw)) < 1.5) && this.world.raycast(p.st.x, p.st.y + 1.2, p.st.z, e.x, e.y + 0.9, e.z) >= 1;
     if (ok) { this.act(this.elrich, ANIM.caught, 99); return this.finish('friends', `${p.name} grabbed Elrich near ${this.world.areaName(e.x, e.z)}.`, p.name); }
-    this.stats.whiffs++; p.slowUntil = this.t + 0.9; p.slow = 0.6; const o = { x: 0, z: 0, yaw: 0 };
+    this.stats.whiffs++; p.whiffs++; p.slowUntil = this.t + 0.9; p.slow = 0.6; const o = { x: 0, z: 0, yaw: 0 };
     if (this.ambient.people(this.night).some(n => { this.ambient.npcAt(n, this.t, o); return Math.hypot(o.x - p.st.x, o.z - p.st.z) < 1.8; })) this.ev(p, { k: 'toast', text: pick(['"Kya kar raha hai?!" That was not Elrich. Sorry, uncle.', 'You have caught a random aunty. She is not happy.', 'Wrong guy. Apologise and run.']), tone: 'funny' });
   }
   private throwStone() {
@@ -133,7 +154,7 @@ export class Match {
   dadCalls() { const c = this.friends.filter(f => f.connected); if (!c.length) return; const p = pick(c); this.call = { until: this.t + 9, to: p.id }; this.ev(p, { k: 'call', ms: 9000 }); for (const f of this.friends) if (f !== p) this.ev(f, { k: 'toast', title: 'DAD CALLING', text: `Elrich's dad is calling ${p.name}...`, tone: 'dad' }); if (p.bot) this.call.until = this.t + 2.5; }
   private answerCall(p: MPlayer) { if (this.call!.to !== p.id) return; this.call = null; this.ev(p, { k: 'callEnd' }); this.shareLocation(); }
   shareLocation(extra = 0) {
-    const loc = this.tracker.share(this.t, extra); if (!loc) return; this.stats.locationUpdates++; this.locations.push(loc); if (this.locations.length > 12) this.locations.shift(); this.nextLoc = this.t + LOCATION_INTERVAL;
+    const loc = this.tracker.share(this.t, extra); if (!loc) return; this.stats.locationUpdates++; this.fixes.push({ t: Math.round(this.t), x: loc.x, z: loc.z }); this.locations.push(loc); if (this.locations.length > 12) this.locations.shift(); this.nextLoc = this.t + LOCATION_INTERVAL;
     for (const f of this.friends) this.ev(f, { k: 'location', loc: f.role === 'tracker' ? { ...loc, ...this.tracker.clues(loc) } : loc });
     const age = Math.round(this.t - loc.at), first = this.stats.locationUpdates === 1;
     this.toFriends({ k: 'toast', title: first ? 'LOCATION RECEIVED FROM DAD' : pick(['LOCATION UPDATED. GOOD LUCK FINDING HIM.', 'DAD IS TRYING HIS BEST.', 'ELRICH MAY HAVE MOVED.']), text: `${loc.area}. This location is ${age} seconds old.`, tone: 'dad' });
@@ -150,6 +171,7 @@ export class Match {
     e.st.frozen = this.fainted > this.t; if (e.st.hidden >= 0 && this.hideUntil < this.t) { this.unhide(); this.ev(e, { k: 'toast', text: 'You cannot stay here forever. Keep moving.', tone: 'bad' }); }
     this.vehicles(); this.search(); this.perceive(); this.chaseDog();
     this.tracker.record(this.t, e.st.hidden >= 0 ? this.hideExit.x : e.st.x, e.st.hidden >= 0 ? this.hideExit.z : e.st.z, e.st.yaw);
+    if (this.ticks % (REPLAY_STEP * 30) === 1) this.log(); if (!this.bank && this.banks > 0 && this.t >= this.bankAt && this.t > HEAD_START) this.placeBank(); if (this.guise && this.guiseUntil < this.t) { this.guise = 0; this.ev(e, { k: 'toast', text: 'You are back in your own shirt.', tone: 'info' }); }
     if (this.ticks % 15 === 0) { const d = this.dist(); if (d < this.minDist) this.minDist = d; else if (d > this.minDist + 32) { this.stats.wrongTurns++; this.minDist = d; } }
     if (this.call && this.call.until < this.t) { const p = this.get(this.call.to); this.call = null; if (p) this.ev(p, { k: 'callEnd' }); this.shareLocation(); }
     if (!this.call && this.t >= this.nextLoc) { if (this.stats.locationUpdates % 3 === 0) { this.nextLoc = this.t + LOCATION_INTERVAL; this.dadCalls(); } else this.shareLocation(); }
@@ -159,6 +181,7 @@ export class Match {
     if (this.friends.every(f => f.gone > RECONNECT_GRACE)) return this.finish('elrich', 'The entire search team went home.');
     if (this.ticks % SNAPSHOT_EVERY === 0) this.broadcast();
   }
+  private log() { for (const p of this.players) { const h = p === this.elrich && p.st.hidden >= 0 ? this.hideExit : p.st; p.path.push(Math.round(h.x), Math.round(h.z)); } }
   get clock() { return this.settings.minutes * 60 - Math.max(0, this.t - HEAD_START); }
   dist() { const s = this.elrich.st; const p = s.hidden >= 0 ? this.hideExit : s; return this.nav.distAt(this.field, p.x, p.z); }
 
@@ -173,7 +196,7 @@ export class Match {
       const h = this.nearHide(f); if (h < 0 || Math.hypot(f.st.vx, f.st.vz) > 1.2) { f.searching = null; continue; }
       if (!f.searching || f.searching.spot !== h) f.searching = { spot: h, p: 0 }; if (f.searching.p < 0) continue;
       f.searching.p += DT / (f.role === 'expert' ? SEARCH_TIME_EXPERT : SEARCH_TIME); this.act(f, ANIM.search, 0.3);
-      if (f.searching.p >= 1) { this.stats.searches++; f.searching.p = -1; const spot = this.world.hides[h];
+      if (f.searching.p >= 1) { this.stats.searches++; f.searches++; f.searching.p = -1; const spot = this.world.hides[h];
         if (this.elrich.st.hidden === h) { this.unhide(); this.act(this.elrich, ANIM.caught, 99); return this.finish('friends', `${f.name} found Elrich ${spot.label}.`, f.name); }
         this.ev(f, { k: 'toast', text: spot.shop ? pick(['Only the shopkeeper. He wants to sell you a charger.', 'No Elrich. You were offered a discount.']) : pick(['Nothing here except one confused cat.', 'Empty. Somebody was eating chips here.', 'No Elrich. Only garbage.']), tone: 'funny' }); }
     }
@@ -184,11 +207,11 @@ export class Match {
     for (const f of this.friends) {
       if (f.st.frozen) continue; const dx = e.x - f.st.x, dz = e.z - f.st.z, d = Math.hypot(dx, dz); const crouched = (this.elrich.b & BTN.crouch) !== 0 && e.ground;
       const vis = e.hidden < 0 && d < (this.night && !this.elrich.torch ? DARK_RANGE : VIEW_RANGE) && f.connected && (this.world.raycast(f.st.x, f.st.y + 1.6, f.st.z, e.x, e.y + (crouched ? 0.7 : 1.2), e.z) >= 1 || (!crouched && this.world.raycast(f.st.x, f.st.y + 1.6, f.st.z, e.x, e.y + 1.68, e.z) >= 1));
-      if (vis) { f.seesUntil = this.t + 0.35; if (Math.abs(angDiff(Math.atan2(dx, dz), f.camYaw)) < 0.95 && d < 62) { let g = Math.pow(1 - d / 64, 1.4) * 105; if (crouched) g *= 0.45; else if (this.elrich.b & BTN.stroll && d > 9) g *= 0.35; else if (Math.hypot(e.vx, e.vz) > 5) g *= 1.35; if (this.night) g *= this.elrich.torch ? 0.9 : 0.45; if (this.settings.time === 'monsoon') g *= 0.78; if (e.ride > 0) g *= 0.6; if (g > gain) { gain = g; seer = f; } } }
+      if (vis) { f.seesUntil = this.t + 0.35; if (Math.abs(angDiff(Math.atan2(dx, dz), f.camYaw)) < 0.95 && d < 62) { let g = Math.pow(1 - d / 64, 1.4) * 105; if (crouched) g *= 0.45; else if (this.elrich.b & BTN.stroll && d > 9) g *= 0.35; else if (Math.hypot(e.vx, e.vz) > 5) g *= 1.35; if (this.night) g *= this.elrich.torch ? 0.9 : 0.45; if (this.settings.time === 'monsoon') g *= 0.78; if (e.ride > 0) g *= 0.6; if (this.guiseUntil > this.t && d > 5) g *= SWAP.notice; if (g > gain) { gain = g; seer = f; } } }
       if (d < 16 && !f.near) { f.near = true; f.missed = true; } if (f.near && this.t < this.spottedUntil) f.missed = false; if (f.near && d > 28) { f.near = false; if (f.missed) this.stats.misses++; }
     }
     if (gain > 0) { this.alert = Math.min(100, this.alert + gain * dt); this.lastSeen = this.t; } else if (this.t - this.lastSeen > 1.4) this.alert = Math.max(0, this.alert - 13 * dt);
-    if (this.alert >= 100 && seer) { if (this.t > this.spottedUntil) { if (this.t - this.lastSpotCount > 6) { this.stats.sightings++; this.lastSpotCount = this.t; } this.toFriends({ k: 'toast', title: 'ELRICH SPOTTED!', text: `${seer.name} has eyes on him. Move!`, tone: 'good' }); this.ev(this.elrich, { k: 'toast', title: 'SPOTTED!', text: `${seer.name} saw you. RUN!`, tone: 'bad' }); this.toAll({ k: 'sfx', s: 'spotted' }); } this.spottedUntil = this.t + 5; }
+    if (this.alert >= 100 && seer) { if (this.t > this.spottedUntil) { if (this.t - this.lastSpotCount > 6) { this.stats.sightings++; this.lastSpotCount = this.t; seer.spots++; this.spotLog.push({ t: Math.round(this.t), x: Math.round(e.x), z: Math.round(e.z) }); } if (this.guise) { this.guise = this.guiseUntil = 0; } this.toFriends({ k: 'toast', title: 'ELRICH SPOTTED!', text: `${seer.name} has eyes on him. Move!`, tone: 'good' }); this.ev(this.elrich, { k: 'toast', title: 'SPOTTED!', text: `${seer.name} saw you. RUN!`, tone: 'bad' }); this.toAll({ k: 'sfx', s: 'spotted' }); } this.spottedUntil = this.t + 5; }
   }
   private chaseDog() {
     const d = this.dog; if (!d) return; if (d.until < this.t) { this.dog = null; return; } const e = this.elrich.st, dx = e.x - d.x, dz = e.z - d.z, l = Math.hypot(dx, dz) || 1, away = d.bitten || e.hidden >= 0 ? -1 : 1, sp = away > 0 ? 5.5 : 3; const nx = d.x + dx / l * sp * DT * away, nz = d.z + dz / l * sp * DT * away; let hit = false; this.world.near(nx, nz, 0.3, b => { if (b.y0 < 0.6 && b.y1 > 0.3) hit = true; });
@@ -201,30 +224,37 @@ export class Match {
     if (p.hold.until > this.t) return p.hold.anim; const s = p.st; if (s.frozen) return p === this.elrich ? ANIM.sitting : ANIM.folded; if (s.hidden >= 0) return ANIM.hide; if (s.ride > 0) return ANIM.ride; if (!s.ground) return ANIM.jump; const v = Math.hypot(s.vx, s.vz);
     if (p.b & BTN.crouch) return v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle; if (v < 0.4) return ANIM.idle; if (s.tired) return ANIM.tired; return v < 2.3 ? ANIM.walk : v < 4.9 ? ANIM.jog : ANIM.sprint;
   }
-  private ent(p: MPlayer): EntityState { const s = p.st, r = (v: number) => Math.round(v * 100) / 100; return { id: p.id, x: r(s.x), y: r(s.y), z: r(s.z), yaw: r(s.yaw), anim: this.animOf(p), ...(p.bubble && p.bubble.until > this.t ? { bubble: p.bubble.text } : {}), ...(p.torch ? { torch: true } : {}) }; }
+  private ent(p: MPlayer): EntityState { const s = p.st, r = (v: number) => Math.round(v * 100) / 100; return { id: p.id, x: r(s.x), y: r(s.y), z: r(s.z), yaw: r(s.yaw), anim: this.animOf(p), ...(p.bubble && p.bubble.until > this.t ? { bubble: p.bubble.text } : {}), ...(p.torch ? { torch: true } : {}), ...(p === this.elrich && this.guise ? { guise: this.guise } : {}) }; }
   prompt(p: MPlayer): string | undefined {
-    if (p.st.frozen) return; if (p === this.elrich) { if (p.st.hidden >= 0) return 'E  Come out'; if (this.atDoor(p)) return 'E  Ring the doorbell'; const h = this.nearHide(p); if (h >= 0) return (this.spotCd.get(h) || 0) > this.t ? 'Spot used recently' : 'E  Hide ' + this.world.hides[h].label; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]} (₹10)`; if (this.nearAuto(p) && p.st.ride <= 0) return 'E  Take an auto (₹50)'; return; }
-    const h = this.nearHide(p); if (h >= 0) return 'HOLD E  Search ' + this.world.hides[h].label; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]}`; return;
+    if (p.st.frozen) return; if (p === this.elrich) { if (p.st.hidden >= 0) return 'E  Come out'; if (this.atDoor(p)) return 'E  Ring the doorbell'; if (this.atBank(p)) return 'E  Borrow the power bank'; const h = this.nearHide(p); if (h >= 0) return (this.spotCd.get(h) || 0) > this.t ? 'Spot used recently' : 'E  Hide ' + this.world.hides[h].label; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]} (₹10)`; if (this.nearAuto(p) && p.st.ride <= 0) return 'E  Take an auto (₹50)'; return; }
+    const h = this.nearHide(p); if (h >= 0) return 'HOLD E  Search ' + this.world.hides[h].label; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]}`; if (this.nearAuto(p) && p.st.ride <= 0) return p.rideCd > this.t ? undefined : 'E  Take an auto'; if (this.nearCam(p) && p.camCd < this.t) return 'E  Check the CCTV camera'; return;
   }
   /** Per-recipient snapshot: filtering happens here, on the server, before anything is serialised. */
   snapshotFor(p: MPlayer): Snapshot {
     const isE = p === this.elrich, ents: EntityState[] = [];
     for (const q of this.players) { if (q === p) continue; if (q === this.elrich) { if (p.seesUntil > this.t && q.st.hidden < 0 && !p.st.frozen) ents.push({ ...this.ent(q), spotted: this.spottedUntil > this.t }); } else if (!isE || (Math.hypot(q.st.x - p.st.x, q.st.z - p.st.z) < 130)) ents.push(this.ent(q)); }
-    const s = p.st, sn: Snapshot = { t: this.t, ack: p.ack, self: { ...s, anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), prompt: this.prompt(p), torch: p.torch };
+    const s = p.st, sn: Snapshot = { t: this.t, ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), prompt: this.prompt(p), torch: p.torch };
     if (this.dog && (isE || (Math.hypot(this.dog.x - s.x, this.dog.z - s.z) < 60 && this.world.raycast(s.x, 1.6, s.z, this.dog.x, 0.6, this.dog.z) >= 1))) sn.dog = { x: this.dog.x, z: this.dog.z, yaw: this.dog.yaw };
-    if (isE) sn.elrich = { alert: Math.round(this.alert), dist: this.dist() / this.D0 * DISPLAY_KM, health: this.health, cash: this.cash, hideLeft: s.hidden >= 0 ? this.hideUntil - this.t : 0, throwCd: Math.max(0, this.throwCd - this.t) };
+    if (isE) sn.elrich = { alert: Math.round(this.alert), dist: this.dist() / this.D0 * DISPLAY_KM, health: this.health, cash: this.cash, hideLeft: s.hidden >= 0 ? this.hideUntil - this.t : 0, throwCd: Math.max(0, this.throwCd - this.t), phone: Math.max(0, this.phoneUntil - this.t), guise: Math.max(0, this.guiseUntil - this.t), canSwap: this.canSwap(), ...(this.bank ? { bank: this.bank } : {}), ...(this.phoneUntil > this.t ? { radar: this.friends.filter(f => f.connected).map(f => ({ id: f.id, x: Math.round(f.st.x), z: Math.round(f.st.z), yaw: Math.round(f.st.yaw * 100) / 100 })) } : {}) };
     else sn.friend = { searching: p.searching ? Math.max(0, p.searching.p) : 0, catchCd: Math.max(0, p.catchCd - this.t), gateBlocked: p.gate, gateOpen: this.gateOpen };
     return sn;
   }
   private broadcast() { for (const p of this.players) if (!p.bot && p.connected) this.send(p.id, 'snap', this.snapshotFor(p)); }
+  /** A few friendly titles from what each person really did. */
+  private awards(): MatchResult['awards'] {
+    const out: MatchResult['awards'] = [], top = (k: 'far' | 'searches' | 'whiffs' | 'spots') => this.friends.reduce((a, b) => (b[k] > a[k] ? b : a)), add = (p: MPlayer, title: string, why: string) => { if (!out.some(o => o.name === p.name)) out.push({ name: p.name, title, why }); };
+    const s = this.stats, e = this.elrich, eye = top('spots'), bin = top('searches'), grab = top('whiffs'), run = top('far'); if (s.hides >= 3) add(e, 'Ghost of Virar', `hid ${s.hides} times`); else if (!s.sightings) add(e, 'Invisible Man', 'never spotted'); else if (s.wrongTurns >= 3) add(e, 'Human GPS Error', `${s.wrongTurns} wrong turns`); else add(e, 'Long Distance Walker', `walked ${s.distanceKm} km`);
+    if (eye.spots) add(eye, 'Eagle Eye', `spotted him ${eye.spots === 1 ? 'once' : eye.spots + ' times'}`); if (bin.searches) add(bin, 'Dustbin Inspector', `searched ${bin.searches} hiding ${bin.searches === 1 ? 'place' : 'places'}`); if (grab.whiffs) add(grab, 'Uncle Grabber', `${grab.whiffs} wrong ${grab.whiffs === 1 ? 'grab' : 'grabs'}`); add(run, 'Marathon Runner', `covered ${Math.round(run.far)} m on foot`); return out;
+  }
   finish(winner: MatchResult['winner'], reason: string, caughtBy?: string) {
     if (this.over) return; if (winner === 'elrich') this.act(this.elrich, ANIM.celebrate, 99); else for (const f of this.friends) this.act(f, ANIM.celebrate, 99);
-    for (const f of this.friends) f.seesUntil = this.t + 1; this.broadcast(); this.over = true; // the hunt is over, so the reveal is safe
+    this.guise = 0; this.log(); for (const f of this.friends) f.seesUntil = this.t + 1; this.broadcast(); this.over = true; // the hunt is over, so the reveal is safe
     const at = { x: this.elrich.st.x, z: this.elrich.st.z }; this.stats.time = Math.round(this.t); this.stats.distanceKm = Math.round(this.walked / this.D0 * DISPLAY_KM * 10) / 10;
-    this.result = { winner, reason, caughtBy, stats: this.stats, names: Object.fromEntries(this.players.map(p => [p.role, p.name])), at };
+    this.result = { winner, reason, caughtBy, stats: this.stats, names: Object.fromEntries(this.players.map(p => [p.role, p.name])), at, paths: Object.fromEntries(this.players.map(p => [p.role, p.path])), fixes: this.fixes, spots: this.spotLog, awards: this.awards() };
     for (const p of this.players) if (!p.bot) this.send(p.id, 'result', this.result); this.onEnd(this.result);
   }
 }
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 export const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const SNACK: Record<string, string> = { chai: 'Cutting chai', panipuri: 'Panipuri', juice: 'Sugarcane juice', vadapav: 'Vada pav', fruit: 'Two bananas', paan: 'Meetha paan' };
 void GATE_RADIUS;

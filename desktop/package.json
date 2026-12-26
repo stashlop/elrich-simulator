@@ -1,0 +1,42 @@
+{
+  "name": "elrich-simulator-desktop",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Elrich Simulator: The 7 KM Escape, for Windows",
+  "author": "stashlop",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node build.mjs && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.stashlop.elrichsimulator",
+    "productName": "Elrich Simulator",
+    "directories": {
+      "output": "../release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "Elrich-Simulator.${ext}"
+    }
+  }
+}

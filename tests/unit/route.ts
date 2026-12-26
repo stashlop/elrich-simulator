@@ -14,8 +14,9 @@ function walk(x: number, y: number, z: number, F: Float32Array, secs: number, la
 }
 const near = (x: number, z: number) => world.boxes.filter(b => b.x0 < x + 1.2 && b.x1 > x - 1.2 && b.z0 < z + 1.2 && b.z1 > z - 1.2).map(b => `[${[b.x0, b.x1, b.z0, b.z1, b.y0, b.y1].map(v => v.toFixed(2)).join(' ')}]`).join(' ');
 
-for (const d of world.dests) test(`the walk to ${d.name} never gets stuck, from anywhere`, () => {
+/** Each house has a test file of its own, so the three long walks run side by side. */
+export const routeTest = (n: number) => { const d = world.dests[n]; test(`the walk to ${d.name} never gets stuck, from anywhere`, () => {
   const F = nav.field(d.doorX, d.doorZ), a = world.spawns.elrich, r = walk(a.x, 0.9, a.z, F, 600), slow = walk(a.x, 0.9, a.z, F, 600, 6); assert.ok(slow.ok, `slow reactions: stuck at ${slow.s.x.toFixed(2)}, ${slow.s.y.toFixed(2)}, ${slow.s.z.toFixed(2)}, boxes ${near(slow.s.x, slow.s.z)}`); assert.ok(r.ok, `stuck at ${r.s.x.toFixed(2)}, ${r.s.y.toFixed(2)}, ${r.s.z.toFixed(2)} after ${r.t.toFixed(0)} s, boxes ${near(r.s.x, r.s.z)}`);
   const bad: string[] = []; for (let k = 0; k < 160; k++) { const x = 20 + (k * 97.3) % 1200, z = -140 + (k * 53.7) % 280, i = nav.idx(x, z); if (nav.blocked[i] || F[i] > 1e8) continue; const p = nav.pos(i), q = walk(p.x, 0, p.z, F, 450); if (!q.ok) bad.push(`${q.s.x.toFixed(2)},${q.s.y.toFixed(2)},${q.s.z.toFixed(2)} ${near(q.s.x, q.s.z)}`); }
   assert.equal(bad.length, 0, bad.length + ' walks stuck:\n' + [...new Set(bad)].slice(0, 12).join('\n'));
-});
+}); };

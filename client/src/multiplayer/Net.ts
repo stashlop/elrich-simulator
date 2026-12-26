@@ -1,6 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
 import type { Ack, ClientToServer, GameEvent, LobbyState, Look, MatchResult, MatchStart, RoomSettings, ServerToClient, Snapshot } from '../../../shared/types';
-import type { RoleId } from '../../../shared/constants';
+import { PROTOCOL, type RoleId } from '../../../shared/constants';
+
+import { serverUrl } from '../game/desktop';
 
 export type NetStatus = 'connecting' | 'online' | 'offline' | 'closed';
 interface Events { status: (s: NetStatus) => void; lobby: (s: LobbyState | null) => void; kicked: (why: string) => void; queue: (s: { waiting: number; elapsed: number; timedOut: boolean } | null) => void; start: (s: MatchStart) => void; snap: (s: Snapshot) => void; ev: (e: GameEvent) => void; result: (r: MatchResult) => void }
@@ -11,9 +13,9 @@ function token(): string { const K = 'elrich.token'; let t = sessionStorage.getI
 export class Net {
   status: NetStatus = 'connecting'; rtt = 0; id = ''; private s: Socket<ServerToClient, ClientToServer>; private h: { [K in keyof Events]?: Events[K][] } = {};
   constructor(private who: () => { name: string; look: Look }) {
-    const url = (import.meta.env.VITE_SERVER_URL as string | undefined) || undefined;
+    const url = serverUrl();
     this.s = io(url ?? '/', { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 4000, timeout: 20000 });
-    this.s.on('connect', () => { this.s.emit('hello', { token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); }); });
+    this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); }); });
     this.s.on('disconnect', why => this.set(why === 'io server disconnect' ? 'closed' : 'offline')); this.s.on('connect_error', () => this.set('offline'));
     for (const e of ['lobby', 'kicked', 'queue', 'start', 'snap', 'ev', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => this.fire(e, d));
     setInterval(() => { if (!this.s.connected) return; const t = performance.now(); this.s.emit('ping_', t, () => { const d = performance.now() - t; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; }); }, 2000);

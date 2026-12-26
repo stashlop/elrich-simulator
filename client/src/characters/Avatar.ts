@@ -106,7 +106,7 @@ export class Avatar {
     const sk = this.meshes[0].skeleton; for (const m of this.meshes) if (m.skeleton !== sk && m.skeleton.bones.length === sk.bones.length) m.bind(sk, m.bindMatrix);
   }
   /** The player's own body seen through its own eyes: head and neck are left out of the picture but keep their shadow. */
-  first(on: boolean) {
+  first(on: boolean) { this.root.userData.own = on;
     if (!on && !this.fp) return; if (!this.fp) { const u = this.fp = { value: 0 }; for (const m of this.meshes) { const src = m.material as THREE.MeshStandardMaterial, c = src.clone(), key = src.customProgramCacheKey() + 'own'; c.onBeforeCompile = (sh, r) => { src.onBeforeCompile(sh, r); sh.uniforms.uOwn = u; const has = sh.vertexShader.includes('attribute vec3 rest'); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${has ? '' : 'attribute vec3 rest;'} varying vec3 vOwn;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn=rest;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vOwn; uniform float uOwn;\nvoid main() {\nif(uOwn>.5&&vOwn.y>1.36&&abs(vOwn.x)<.2) discard;'); }; c.customProgramCacheKey = () => key; m.material = c; } }
     if (this.fp.value === +on) return; this.fp.value = +on; for (const m of this.onHead) m.visible = !on;
   }

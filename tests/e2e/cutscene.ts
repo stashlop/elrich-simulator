@@ -6,7 +6,7 @@ const film = async (role: string, at: number[]) => {
   p.on('pageerror', e => errs.add('PAGE ' + e.stack?.slice(0, 500))); p.on('console', m => { if (m.type() === 'error') errs.add(m.text().slice(0, 300)); });
   try {
     await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'Rohan', quality: 'medium', autoQuality: false }))); await p.goto(url + '/?debug'); await p.waitForSelector('.status[data-s=online]', { timeout: 60000 }); await p.waitForTimeout(800); await p.screenshot({ path: `${dir}/${role}-menu.jpg`, type: 'jpeg' });
-    await p.click('.dep:has-text("CREATE ROOM")'); await p.waitForSelector('.lobby'); await p.click('button:has-text("Fill empty seats")'); await p.selectOption('.card select', role); await p.waitForTimeout(500); await p.screenshot({ path: `${dir}/${role}-lobby.jpg`, type: 'jpeg' }); await p.click('button:has-text("Start game")');
+    await p.click('.go'); await p.waitForSelector('.lobby'); await p.click('button:has-text("Fill empty seats")'); await p.selectOption('.card select', role); await p.waitForTimeout(500); await p.screenshot({ path: `${dir}/${role}-lobby.jpg`, type: 'jpeg' }); await p.click('button:has-text("Start game")');
     for (const t of at) { await p.waitForFunction(`window.__app.game&&window.__app.game.now>${t}`, undefined, { timeout: 40000 }); await p.screenshot({ path: `${dir}/${role}-${t}.jpg`, type: 'jpeg', quality: 85 }); }
   } catch (e) { errs.add(String(e).slice(0, 400)); } console.log(role, [...errs].join('\n') || 'no errors'); await b.close();
 };

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { Assets } from '../assets/Assets';
+import { mirror } from './water';
 import { makeGoodsAtlas, makeGrille, makeSignAtlas } from './signs';
 
-export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'tile' | 'wood' | 'flat' | 'gloss' | 'glass' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint' | 'water';
+export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'tile' | 'wood' | 'flat' | 'gloss' | 'glass' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint';
 
 const NOISE = /* glsl */`
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -12,7 +13,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 export const wetness = { value: 0 };
 export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25, ground = false): T {
   m.onBeforeCompile = s => {
-    s.uniforms.uWet = wetness;
+    s.uniforms.uWet = wetness; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 wp=vec4(transformed,1.);
       #ifdef USE_BATCHING
@@ -22,11 +23,14 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25,
       wp=instanceMatrix*wp;
       #endif
       vWP=(modelMatrix*wp).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet;${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime;' : ''}${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float gr=vn(vWP*vec3(.55,.35,.55))*.6+vn(vWP*2.7)*.4; diffuseColor.rgb*=1.-${dirt.toFixed(2)}*smoothstep(.42,.85,gr);
         ${ground ? 'float pud=smoothstep(.55,.72,vn(vWP*vec3(.33,0.,.33)+3.))*uWet; diffuseColor.rgb*=1.-.38*uWet-.2*pud;' : 'diffuseColor.rgb*=1.-.18*uWet;'}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}`);
+    // puddles mirror the street, broken up by falling rain
+    if (ground) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(uMirOn>.5&&uWet>.01&&pud>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(vn(vec3(vWP.xz*9.,uTime*5.)),vn(vec3(vWP.zx*9.,uTime*5.+7.)))-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
+      #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'w' + dirt + ground; return m;
 }
@@ -46,7 +50,6 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
     asphalt: acg('Asphalt026C', 0.3), lane: pbr('worn_asphalt', {}, 0.35, true), paver: pbr('brick_pavement_02', {}, 0.3, true), dirt: pbr('dirt', {}, 0.25, true), grass: pbr('sparse_grass', {}, 0.25, true), concrete: pbr('concrete_floor_painted', {}, 0.4),
     plasterA: pbr('plastered_wall', {}, 0.34, false, 0.7), plasterB: pbr('painted_plaster_wall', {}, 0.3, false, 0.7), plasterC: pbr('blue_plaster_weathered', {}, 0.3, false, 0.8), moss: pbr('worn_mossy_plasterwall', {}, 0.3), brick: pbr('red_brick_03', {}, 0.3), shutter: pbr('painted_metal_shutter', { metalness: 0.15 }, 0.3), tin: pbr('corrugated_iron', { metalness: 0.45, side: THREE.DoubleSide }, 0.35), tile: pbr('concrete_pavement', {}, 0.25, true), wood: pbr('wood_planks_dirt', {}, 0.2),
     flat: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), 0.22), gloss: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }), 0.15), paint: weather(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 0.2),
-    water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, envMapIntensity: 0.45 }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.35, envMapIntensity: 0.7 }),
     sign: new THREE.MeshStandardMaterial({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6, vertexColors: true }), goods: new THREE.MeshStandardMaterial({ map: goods, emissiveMap: goods, emissive: 0xffddaa, emissiveIntensity: 0.22, roughness: 0.8, vertexColors: true }),
     grille: new THREE.MeshStandardMaterial({ map: grille, alphaTest: 0.45, roughness: 0.6, metalness: 0.3, vertexColors: true, side: THREE.DoubleSide }), lit: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.5 }),

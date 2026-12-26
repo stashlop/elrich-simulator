@@ -30,5 +30,9 @@ export class LocationTracker {
     const a = this.fixAt(s.at - 6), b = this.fixAt(s.at); const trail = [20, 40].map(d => this.fixAt(s.at - d)).filter(f => f.at < s.at).map(f => ({ x: Math.round(f.x), z: Math.round(f.z), at: f.at }));
     return { heading: Math.hypot(b.x - a.x, b.z - a.z) > 2 ? Math.atan2(b.x - a.x, b.z - a.z) : undefined, trail };
   }
+  /** When he last passed a place, judged only from fixes old enough to share. */
+  passed(now: number, x: number, z: number, range: number): { at: number; dx: number } | null {
+    const q = this.queue, last = now - this.delay; for (let i = q.length - 1; i >= 0; i--) { const f = q[i]; if (f.at > last || Math.hypot(f.x - x, f.z - z) > range) continue; const b = this.fixAt(Math.max(q[0].at, f.at - 8)); return { at: f.at, dx: f.x - b.x }; } return null;
+  }
   get shared() { return this.count; }
 }

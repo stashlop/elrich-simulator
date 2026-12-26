@@ -13,7 +13,11 @@ A browser game for exactly four players. Elrich gets off the train at Virar with
 | ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![Three friends with torches at an empty bus stand with street dogs](docs/images/bus-stand.jpg)<br>The three friends start at an empty bus stand. |
 | ![First-person view of a dark street lit by a hand torch](docs/images/searching.jpg)<br>Searching the streets by torchlight. | ![First-person view of the dark platform at Virar station](docs/images/platform.jpg)<br>Elrich's side: 7 km to go, 0% battery. |
 
-![The lobby, with a room code, match settings and the outfit picker](docs/images/lobby.jpg)
+| | |
+|---|---|
+| ![The main menu, styled like a railway ticket](docs/images/menu.jpg)<br>The menu. | ![The lobby, with a room code and match settings](docs/images/lobby.jpg)<br>The lobby. |
+
+![The result screen, with titles for the players and a replay of everybody's route on the map](docs/images/result.jpg)
 
 ## The town
 
@@ -21,11 +25,30 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 | | |
 |---|---|
-| ![North-up map of the route from Virar station to Agashi](docs/images/map.jpg)<br>The route, north up. | ![Agashi Road at the creek, with palms and open fields](docs/images/creek.jpg)<br>Agashi Road at the creek. |
+| ![North-up map of the route from Virar station to Agashi](docs/images/map.jpg)<br>The route, north up. | ![The creek beside Agashi Road, with the sky and palms mirrored in the water](docs/images/creek.jpg)<br>The creek beside Agashi Road. |
 
 **Explore Virar** on the main menu lets you walk the whole map alone, with no match or timer. Press `M` and click the map to jump somewhere, `N` to change the time of day.
 
-## Play on your computer
+## Install it on a PC
+
+- **Easiest, works on every PC:** open the game in Chrome or Edge and press **Install on this PC** on the menu. It gets its own icon and window, and always stays up to date.
+- **Windows .exe:** `Elrich-Simulator.exe` is a single file with the game inside, so there is no long first download. On its menu, **Game server** chooses between **Online** and **This PC**. With **This PC**, friends on the same Wi-Fi open the address it shows, and no internet server is involved.
+
+The .exe is not signed with a paid certificate. Windows SmartScreen therefore warns about it (**More info > Run anyway**), and PCs with **Smart App Control** switched on refuse to run it. Use the first way on those.
+
+To build the .exe yourself:
+
+```
+npm install
+npm run build
+cd desktop
+npm install
+npm run dist
+```
+
+It appears in `release/`. Set `ELRICH_SERVER` to point it at another online server.
+
+## Run it from the source
 
 You need [Node.js](https://nodejs.org) 20 or newer and a desktop browser with WebGL 2 (Chrome, Edge or Firefox).
 
@@ -59,10 +82,12 @@ Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-P
 
 | Role | Strength |
 |---|---|
-| Elrich | Hides, crouches, throws stones, buys chai, takes an auto. ₹50 in total. |
+| Elrich | Hides, crouches, throws stones, buys chai, takes an auto, swaps shirts, borrows power banks. ₹50 in total. |
 | Fast Runner | Sprints 14% faster |
 | Tracker | Sees the trail and heading of old locations |
 | Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
+
+Friends can also check **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, and take a short **auto ride**. After a match the result screen replays everybody's route.
 
 Location delay is 30, 90 or 180 seconds (Easy, Normal, Hard). The town is about 1.2 km long so that a match fits in 5 to 15 minutes; the distance shown is scaled to 7 km.
 
@@ -82,7 +107,15 @@ Controls are listed in the game under **How to play**. F3 shows the debug overla
 
 The simplest setup is **one Node service** that serves the game and its WebSocket from the same address. HTTPS and WSS come from the host. Rooms live in memory, so run **one instance**, and expect a restart to end running matches.
 
-### Render (recommended)
+### Fly.io (recommended for lag-free play)
+
+`fly.toml` sets up one small machine in Singapore that never sleeps. In December 2026 that size (shared CPU, 512 MB) was listed at about $3.70 a month plus traffic; check the [current prices](https://docs.fly.io/about/pricing). You need a Fly.io account with a card.
+
+1. Install [flyctl](https://fly.io/docs/flyctl/install/) and run `fly auth login`.
+2. In this folder run `fly launch --copy-config --no-deploy` and pick a free app name.
+3. Run `fly deploy --ha=false`. The last option matters: a second machine would split the rooms.
+
+### Render (free, but sleeps)
 
 1. Push this folder to a GitHub repository.
 2. In Render choose **New > Blueprint** and select the repository. `render.yaml` does the rest.
@@ -90,7 +123,7 @@ The simplest setup is **one Node service** that serves the game and its WebSocke
 
 The free plan sleeps after 15 idle minutes and takes about a minute to wake. Choose a region near the players; `render.yaml` uses Singapore.
 
-### Railway, Fly.io or your own server
+### Railway or your own server
 
 Use the `Dockerfile`. The host only has to set `PORT` and allow WebSockets.
 
@@ -106,6 +139,7 @@ Vercel cannot run the game server, because matches need one long-lived process. 
 | Name | Where | Meaning |
 |---|---|---|
 | `PORT` | server | Port to listen on. Default 8787 |
+| `HOST` | server | Address to listen on. Default: all |
 | `NODE_ENV` | server | Set to `production` when public |
 | `CLIENT_ORIGIN` | server | Allowed client addresses, comma separated. Only for a separate client host |
 | `VITE_SERVER_URL` | client build | Address of the game server. Leave empty when both share one address |
@@ -142,6 +176,7 @@ Friends' houses are invented buildings, not real addresses. The host picks A, B 
 | `client/src/multiplayer` | Socket client |
 | `server/src` | Gateway, rooms, matchmaking, match rules, location delay, events, bots |
 | `shared` | World layout, physics and rules used by both sides |
+| `desktop` | The Windows app |
 | `scripts` | Asset download, processing and credits |
 | `tests` | Unit and browser tests |
 

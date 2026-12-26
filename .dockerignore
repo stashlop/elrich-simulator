@@ -1,6 +1,9 @@
 node_modules
 dist
 test-results
+release
+desktop
+docs
 .git
 .env
 .claude
