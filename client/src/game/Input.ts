@@ -5,7 +5,7 @@ const MAP: Record<string, number> = { KeyW: BTN.fwd, ArrowUp: BTN.fwd, KeyS: BTN
 
 /** Keyboard and mouse. Movement keys become a bit mask; one-shot keys are delivered through onKey. */
 export class Input {
-  yaw = 0; pitch = 0.18; enabled = false; crouch = false; zoom = 4.3; private down = new Set<string>(); private tapped = 0;
+  yaw = 0; pitch = 0.18; enabled = false; crouch = false; private down = new Set<string>(); private tapped = 0;
   onKey: (code: string) => void = () => {}; onClick: (button: number) => void = () => {}; onLock: (locked: boolean) => void = () => {};
   constructor(private el: HTMLElement) {
     addEventListener('keydown', e => {
@@ -14,8 +14,7 @@ export class Input {
     });
     addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => this.down.clear());
     el.addEventListener('mousedown', e => { if (!this.enabled) return; if (!this.locked) { this.lock(); if (e.button === 0) return; } this.onClick(e.button); }); el.addEventListener('contextmenu', e => e.preventDefault());
-    el.addEventListener('wheel', e => { if (this.enabled) this.zoom = Math.max(2.6, Math.min(6.5, this.zoom + Math.sign(e.deltaY) * 0.4)); }, { passive: true });
-    addEventListener('mousemove', e => { if (!this.locked || !this.enabled) return; const k = 0.0022 * prefs.sens; this.yaw -= Math.max(-200, Math.min(200, e.movementX)) * k; this.pitch = Math.max(-0.55, Math.min(1.1, this.pitch + Math.max(-200, Math.min(200, e.movementY)) * k * (prefs.invertY ? -1 : 1))); });
+    addEventListener('mousemove', e => { if (!this.locked || !this.enabled) return; const k = 0.0022 * prefs.sens; this.yaw -= Math.max(-200, Math.min(200, e.movementX)) * k; this.pitch = Math.max(-1.3, Math.min(0.95, this.pitch + Math.max(-200, Math.min(200, e.movementY)) * k * (prefs.invertY ? -1 : 1))); });
     document.addEventListener('pointerlockchange', () => this.onLock(this.locked));
   }
   get locked() { return document.pointerLockElement === this.el; }

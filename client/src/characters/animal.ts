@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Assets } from '../assets/Assets';
 
+/** Skips the skeleton maths of anyone who is not being drawn. Their pose catches up as soon as they are visible again. */
+export function restful<T extends THREE.Object3D>(o: T): T { const go = o.updateMatrixWorld; o.updateMatrixWorld = function (force?: boolean) { if (this.visible) go.call(this, force); }; return o; }
+
 const sizes = new Map<string, { len: number; floor: number }>();
 
 /** Clones an animated animal `len` metres long with its feet on the ground. Its size is measured from the posed
  *  skeleton: the raw geometry is in different units, so a plain bounding box gives animals a centimetre long. */
 export function makeAnimal(a: Assets, k: string, len: number, clip: RegExp) {
   const g = a.models.get(k); if (!g) return null;
-  const o = skClone(g.scene), obj = new THREE.Group(), mix = new THREE.AnimationMixer(o); obj.add(o);
+  const o = skClone(g.scene), obj = restful(new THREE.Group()), mix = new THREE.AnimationMixer(o); obj.add(o);
   const find = (re: RegExp) => mix.clipAction(g.animations.find(c => re.test(c.name)) ?? g.animations[0]), idle = find(clip); idle.play(); mix.update(0);
   let s = sizes.get(k);
   if (!s) {

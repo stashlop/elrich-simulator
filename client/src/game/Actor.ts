@@ -18,6 +18,8 @@ export class Actor {
   sample(t: number, dt: number) {
     const b = this.buf, last = b[b.length - 1]; if (!last || t - last.t > 0.4) { this.hide(); return; } let i = b.length - 1; while (i > 0 && b[i - 1].t > t) i--; const q = b[i], p = b[Math.max(0, i - 1)], k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 1; const x = p.x + (q.x - p.x) * k, y = p.y + (q.y - p.y) * k, z = p.z + (q.z - p.z) * k; const v = q.t > p.t ? Math.hypot(q.x - p.x, q.z - p.z) / (q.t - p.t) : 0; this.spotted = !!last.spotted; this.bubble = last.bubble; this.torch = !!last.torch; if (t < b[0].t - 0.3) { this.hide(); return; } this.place(x, y, z, p.yaw + wrap(q.yaw - p.yaw) * k, q.anim, v, dt);
   }
+  /** Skips drawing someone the player cannot see. Their torch still lights whatever is in view. */
+  cull() { const r = this.av.root, p = r.position; if (r.visible && !this.s.city.sight.spot(p.x, p.z, 1, p.y - 0.4, p.y + 2.2)) r.visible = false; if (this.auto?.visible && !this.s.city.sight.spot(this.pos.x, this.pos.z, 2, this.pos.y, this.pos.y + 2)) this.auto.visible = false; }
   hide() { this.lit = this.visible = this.av.root.visible = false; if (this.auto) this.auto.visible = false; this.bubble = undefined; }
   place(x: number, y: number, z: number, yaw: number, anim: number, speed: number, dt: number, show = true) {
     if (!this.alive) return; const fresh = !this.visible; this.visible = true; const d = fresh ? 0 : Math.hypot(x - this.pos.x, z - this.pos.z); this.pos.set(x, y, z); this.yaw = fresh ? yaw : this.yaw + wrap(yaw - this.yaw) * Math.min(1, dt * 14); this.anim = anim; this.speed += (speed - this.speed) * Math.min(1, dt * 12); const r = this.av.root; r.visible = show; r.position.copy(this.pos); r.rotation.y = this.yaw;

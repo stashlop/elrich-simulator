@@ -52,6 +52,7 @@ Controls are listed in the game under **How to play**. F3 shows the debug overla
 - The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting, speed hacks and remote catches do not work.
 - `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
 - `Match.snapshotFor()` builds a separate message for each player. Elrich is included for a friend only while the server's own line-of-sight test says that friend can see him.
+- The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
 - At midnight (the default) everyone carries a torch, toggled with `L`. With his torch off, Elrich's model is only sent to friends within 26 m.
 - `tests/e2e/four-browsers.ts` records every WebSocket frame the friends receive and checks all of this.
 

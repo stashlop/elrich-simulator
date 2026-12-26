@@ -25,7 +25,7 @@ let seq = 0;
 /** One running match on this client: prediction, interpolation, camera, story beats and event handling. */
 export class GameSession {
   readonly role: RoleId; readonly hud: Hud; private me: Actor; private actors = new Map<string, Actor>(); private st: SelfState; private prev = new THREE.Vector3(); private err = new THREE.Vector3(); private pending: InputCmd[] = []; private acc = 0; private lastB = 0; private dead = false;
-  private off = NaN; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private camD = 4.3; private kick = 0; private fov = 62; private lookAt = new THREE.Vector3(); private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
+  private off = NaN; now = 0; private snap: Snapshot | null = null; private loc: LocationSnapshot | null = null; private trail: { x: number; z: number }[] = []; private marks = new Map<string, Mark>(); private strode = 0; private dim = 1; private lean = 0.1; private kick = 0; private fov = 75; private lookAt = new THREE.Vector3(); private stones: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
   private confusedUntil = 0; private callUntil = 0; private offerUntil = 0; private ringT = 0; private heartT = 0; private seenT = 0; private intro: number; private skipped = false; private cue = -1; result: MatchResult | null = null; private endT = 0; private finale: Actor | null = null; private snapCount = 0; private corr = 0; private gone = false; reconnected: boolean;
   private bed: Bedroom | null = null; private bedLen: number; private sleeper = '';
   onFinale: () => void = () => {};
@@ -33,7 +33,7 @@ export class GameSession {
   constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
     this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = m.players.find(p => p.role === 'elrich')?.look ?? mine.look;
     const sp = E ? s.world.spawns.elrich : s.world.spawns.friends[m.players.filter(p => p.role !== 'elrich').indexOf(mine)] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: E ? 0.9 : 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: !E, hidden: -1, ride: 0, anim: 0 }; this.prev.set(sp.x, this.st.y, sp.z);
-    input.reset(); input.yaw = E ? Math.PI : 1.35; this.st.yaw = sp.yaw || (E ? Math.PI : 0); input.pitch = 0.16; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
+    input.reset(); input.yaw = E ? Math.PI : 1.35; this.st.yaw = sp.yaw || (E ? Math.PI : 0); input.pitch = 0.03; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
     if (!this.skipped && m.elapsed < this.bedLen) { const i = E ? m.players.findIndex(p => p.role !== 'elrich') : m.players.indexOf(mine), q = m.players[i]; this.sleeper = q.name; this.bed = new Bedroom(s.assets, resolveLook(q.role, q.look, i), faceFor(q.role, i), s.audio); s.engine.show(this.bed, 1.25); }
     const hud = this.hud = new Hud(ui, m.role, map); hud.onMark = (x, z) => this.net.action({ a: 'mark', x, z }); hud.onChat = i => { this.net.chat(i); hud.toggleChat(false); }; hud.onAnswer = () => this.answer(); hud.onRide = () => this.ride(); hud.onCloseMap = () => this.toggleMap(false);
     hud.torchKey(m.settings.time === 'night');
@@ -78,7 +78,7 @@ export class GameSession {
 
   // ---------- player actions ----------
   key(c: string) {
-    if (this.result) return; const h = this.hud; if (this.cinematic) { if (this.isE && (c === 'Space' || c === 'Enter') && this.now > 1) this.skipped = true; return; }
+    if (this.result) return; const h = this.hud; if (this.cinematic) { if (this.isE && (c === 'Space' || c === 'Enter') && this.now > 1) { this.skipped = true; h.caption('', 0); } return; }
     if (h.chatOpen && /^Digit[1-8]$/.test(c)) { this.net.chat(+c[5] - 1); h.toggleChat(false); return; }
     switch (c) { case 'KeyL': if (this.m.settings.time === 'night') { this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); } break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else if (this.offerUntil) this.ride(); else if (!this.isE) this.grab(); break; case 'KeyG': if (this.isE) this.net.action({ a: 'throw' }); break; case 'KeyV': if (!this.isE) this.markAhead(); break; }
   }
@@ -99,20 +99,24 @@ export class GameSession {
   update(dt: number) {
     if (this.dead) return; const s = this.s, w = s.world; if (!Number.isNaN(this.off)) this.now = Math.max(this.now, performance.now() / 1000 + this.off); else this.now += dt; if (this.now - (this.snap?.t ?? this.now) > 2 && !this.result) this.now = (this.snap?.t ?? 0) + 2; // freeze gracefully when offline
     if (!this.result) { this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.tick(); } }
-    const k = this.acc / DT, st = this.st; this.err.multiplyScalar(Math.exp(-dt * 11)); const x = this.prev.x + (st.x - this.prev.x) * k + this.err.x, y = this.prev.y + (st.y - this.prev.y) * k + this.err.y, z = this.prev.z + (st.z - this.prev.z) * k + this.err.z; const hs = st.hidden >= 0 ? w.hides[st.hidden] : null;
-    this.me.torch = this.snap?.torch ?? this.m.settings.time === 'night'; this.me.aim = this.cinematic || this.result ? null : { yaw: this.input.yaw, pitch: Math.max(-0.45, Math.min(0.6, this.input.pitch * 0.8 - 0.05)) };
-    if (!this.result) this.me.place(x, y, z, hs ? Math.atan2(hs.ox - hs.x, hs.oz - hs.z) : st.yaw, this.localAnim(), Math.hypot(st.vx, st.vz), dt, !hs?.shop);
+    const k = this.acc / DT, st = this.st, fp = !this.cinematic && !this.result; this.me.av.first(fp); this.err.multiplyScalar(Math.exp(-dt * 11)); const x = this.prev.x + (st.x - this.prev.x) * k + this.err.x, y = this.prev.y + (st.y - this.prev.y) * k + this.err.y, z = this.prev.z + (st.z - this.prev.z) * k + this.err.z; const hs = st.hidden >= 0 ? w.hides[st.hidden] : null;
+    this.me.torch = this.snap?.torch ?? this.m.settings.time === 'night'; this.me.aim = this.cinematic || this.result ? null : { yaw: this.input.yaw, pitch: this.input.pitch + 0.03 };
+    const body = fp && st.ride <= 0; if (body) this.me.yaw = this.input.yaw; if (!this.result) this.me.place(x, y, z, body ? this.input.yaw : st.yaw, this.localAnim(), Math.hypot(st.vx, st.vz), dt, !hs);
     for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - 0.13, dt);
     s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
     if (this.result) this.ending(dt); else if (this.cinematic) this.opening(dt); else this.follow(dt, x, y, z, hs);
-    s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.torches(); this.mood(dt); this.drawHud(dt);
+    s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.torches(); for (const a of this.actors.values()) if (a !== this.me) a.cull(); this.mood(dt); this.drawHud(dt);
   }
-  private torches() { const e = this.s.engine; if (this.result) { const c = e.camera; c.getWorldDirection(V); e.torch(0, TP.copy(c.position).setY(c.position.y + 0.5), V, 0.55, false); return; } let i = 1; for (const a of this.actors.values()) if (a.lit) e.torch(a === this.me ? 0 : i++, a.av.tip, a.av.beam); }
+  private torches() { const e = this.s.engine; if (this.result) { const c = e.camera; c.getWorldDirection(V); e.torch(0, TP.copy(c.position).setY(c.position.y + 0.5), V, 0.55, false); return; } let i = 1; for (const a of this.actors.values()) if (a.lit) e.torch(a === this.me ? 0 : i++, a.av.tip, a.av.beam, a === this.me ? this.glare(a.av.tip, a.av.beam) : 1); }
+  /** Eyes adjust when the torch is right up against something. */
+  private glare(p: THREE.Vector3, d: THREE.Vector3) { const R = 4, w = this.s.world.raycast(p.x, p.y, p.z, p.x + d.x * R, p.y + d.y * R, p.z + d.z * R) * R, g = d.y < -0.05 ? (p.y - this.st.y) / -d.y : R, k = Math.max(0.12, Math.min(1, Math.min(w, g) / 3.2)); return this.dim += (k - this.dim) * 0.15; }
+  /** Through the player's own eyes. */
   private follow(dt: number, x: number, y: number, z: number, hs: { ox: number; oz: number } | null) {
-    this.leaveBed(); const c = this.s.engine.camera, i = this.input; this.hud.cinema(false); const yaw = i.yaw, p = i.pitch, low = this.lastB & BTN.crouch ? 1.05 : 1.55, px = hs ? hs.ox : x, pz = hs ? hs.oz : z, ty = (hs ? 1.5 : y + low), want = hs ? 5.4 : this.st.ride > 0 ? 6.4 : i.zoom, side = hs ? 0 : 0.42;
-    this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 12); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty; const rx = -Math.cos(yaw), rz = Math.sin(yaw), sideK = this.s.world.raycast(px, ty, pz, px + rx * (side + 0.25), ty, pz + rz * (side + 0.25)) >= 1 ? side : 0; this.lookAt.x = px + rx * sideK; this.lookAt.z = pz + rz * sideK;
-    const dx = -Math.sin(yaw) * Math.cos(p), dy = Math.sin(p), dz = -Math.cos(yaw) * Math.cos(p), L = want + 0.35; const hit = this.s.world.raycast(this.lookAt.x, this.lookAt.y, this.lookAt.z, this.lookAt.x + dx * L, this.lookAt.y + dy * L, this.lookAt.z + dz * L), d = Math.max(0.55, hit * L - 0.35); this.camD += (Math.min(d, want) - this.camD) * (d < this.camD ? 1 : Math.min(1, dt * 5));
-    c.position.set(this.lookAt.x + dx * this.camD, Math.max(0.25, this.lookAt.y + dy * this.camD), this.lookAt.z + dz * this.camD); if (this.kick > 0 && prefs.shake) { c.position.x += Math.sin(this.now * 61) * this.kick * 0.06; c.position.y += Math.sin(this.now * 47) * this.kick * 0.05; } V.set(this.lookAt.x - dx * 5, this.lookAt.y - dy * 5, this.lookAt.z - dz * 5); c.lookAt(V); this.me.av.root.visible = this.me.av.root.visible && this.camD > 0.9;
+    this.leaveBed(); const c = this.s.engine.camera, { yaw, pitch: p } = this.input, st = this.st, ride = st.ride > 0, v = ride || hs || !st.ground ? 0 : Math.hypot(st.vx, st.vz); this.hud.cinema(false);
+    const ty = y + (hs ? 1 : ride ? 1.3 : this.lastB & BTN.crouch ? 1.02 : 1.64); this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 14); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty;
+    this.strode += v * dt; this.lean += (0.1 + Math.min(0.12, v * 0.018) - this.lean) * Math.min(1, dt * 6); const f = hs || ride ? 0 : this.lean, bob = prefs.shake ? Math.min(0.03, v * 0.006) : 0, side = Math.cos(this.strode * 2.1) * bob * 0.7, sn = Math.sin(yaw), cs = Math.cos(yaw), bx = hs ? hs.ox : ride ? x - Math.sin(st.yaw) * 0.7 : x, bz = hs ? hs.oz : ride ? z - Math.cos(st.yaw) * 0.7 : z;
+    c.position.set(bx + sn * f - cs * side, this.lookAt.y + Math.sin(this.strode * 4.2) * bob, bz + cs * f + sn * side); if (this.kick > 0 && prefs.shake) { c.position.x += Math.sin(this.now * 61) * this.kick * 0.05; c.position.y += Math.sin(this.now * 47) * this.kick * 0.05; }
+    V.set(c.position.x + sn * Math.cos(p), c.position.y - Math.sin(p), c.position.z + cs * Math.cos(p)); c.lookAt(V); this.me.av.eye.set(c.position.x - x, c.position.y - y, c.position.z - z);
     const run = Math.hypot(this.st.vx, this.st.vz) > 5; this.fov += (prefs.fov + (run ? 7 : 0) - this.fov) * Math.min(1, dt * 6); if (Math.abs(c.fov - this.fov) > 0.05) { c.fov = this.fov; c.updateProjectionMatrix(); }
   }
   private say(i: number, t: string, secs: number) { if (this.cue < i) { this.cue = i; this.hud.caption(t, secs); } }
@@ -125,7 +129,7 @@ export class GameSession {
     else if (t < 6) { c.position.set(30 - t * 0.7, 2.2 + t * 0.12, 13 - t * 0.6); c.lookAt(6, 4.6, 1); this.say(2, 'Virar station. Elrich got off the last train and just started walking.', 5); }
     else if (t < 13) { const q = (t - 6) / 7; c.position.set(75 + q * 16, 3.4 + q, -2 + q * 2.4); c.lookAt(140, 2.2, 0); this.say(3, 'His phone is dead. His dad shares a location, but it is always out of date.', 6); }
     else { const k = Math.min(1, (t - 13) / 8.5), B = BUS_STAND; c.position.set(B.x - 3.6 + k * 2.4, 1.9 - k * 0.3, B.z + 11.6 - k * 1.6); c.lookAt(B.x + 0.6 - k * 0.6, 1.35, B.z + 1); if (t < 16.6) this.say(4, 'The bus stand is empty. No bus till morning, only street dogs.', 3.4); else this.say(5, `You are the ${ROLES[this.role].tag}. ${ROLES[this.role].ability}`, 10); }
-    c.updateProjectionMatrix(); void dt; this.camD = 3; if (this.isE && T > 1.2) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
+    c.updateProjectionMatrix(); void dt; if (this.isE && T > 1.2) this.hud.banner('', 'SPACE to skip', 0.3, 'hint');
   }
   private leaveBed() { if (!this.bed) return; this.s.engine.show(null); this.bed.dispose(); this.bed = null; }
   private ending(dt: number) {

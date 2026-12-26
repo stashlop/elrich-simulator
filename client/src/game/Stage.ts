@@ -25,14 +25,14 @@ export class Stage {
     this.engine = new Engine(canvas, assets); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
     this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
   }
-  quality() { const q = this.engine.quality; this.city.nearR = { high: 92, medium: 74, low: 52 }[q]; this.city.farR = { high: 270, medium: 220, low: 160 }[q]; this.crowd.max = { high: 22, medium: 16, low: 10 }[q]; }
-  setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = t === 'night'; return this.engine.setTime(t, this.mats); }
+  quality() { const q = this.engine.quality; this.city.nearR = { high: 92, medium: 74, low: 52 }[q]; this.city.farR = { high: 270, medium: 220, low: 160 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); this.crowd.max = { high: 22, medium: 16, low: 10 }[q]; }
+  setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = t === 'night'; this.city.sight.keep = t === 'night' ? 0 : 100; this.quality(); return this.engine.setTime(t, this.mats); }
   /** Moves the ambient world to time t and keeps detail centred on (x, z). */
   update(t: number, dt: number, x: number, z: number, budget = 1) {
-    this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170); this.crowd.update(t, dt, x, z); this.dogs.update(t, dt, x, z); this.engine.focus(this.engine.camera.position, this.lamps); this.audio.listen(this.engine.camera); this.amps.update(t, dt);
+    const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps); this.audio.listen(this.engine.camera); this.amps.update(t, dt);
   }
   /** Streams everything around a point before revealing it. */
-  async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
+  async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
   render(dt: number) { this.engine.render(dt); }
   avatar(role: RoleId | null, look: Look, slot = 0) { return new Avatar(this.assets, resolveLook(role, look, slot), { face: faceFor(role, slot) }); }
 }

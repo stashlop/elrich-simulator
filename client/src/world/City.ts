@@ -1,47 +1,64 @@
 import * as THREE from 'three';
 import { Rng } from '../../../shared/rng';
-import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, type Building, type Prop, type World } from '../../../shared/world';
+import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, type Building, type Prop, type World } from '../../../shared/world';
 import { addBuilding, WALLS, type Extras } from './buildings';
 import { col, GeoBuilder } from './GeoBuilder';
 import { averageColor, type Mat } from './materials';
 import type { PropLibrary } from './props';
 import { buildStation } from './station';
 import { board, signUV } from './signs';
+import { Sight } from './Sight';
 
 const CW = 62, X0 = -70, ZC = [-190, -113, -37, 37, 113, 190]; // sector columns (m) and rows
-interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; near: THREE.Group | null; far: THREE.Group | null }
+interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; near: THREE.Group | null; far: THREE.Group | null; box: [number, number, number, number, number] }
 interface Batch { m: Float32Array; tint: Float32Array; n: number }
-interface Pool { meshes: THREE.InstancedMesh[]; cap: number }
+interface Size { r: number; y0: number; y1: number }
+interface Pool { meshes: THREE.InstancedMesh[]; cap: number; n: number; hash: number; last: number }
 type Place = { x: number; y: number; z: number; r: number; s: number; tint?: THREE.Color };
 
-/** Streams the 1.2 km town in sectors: full detail nearby, a light version further out, nothing beyond the fog. */
+/** Streams the 1.2 km town in sectors: full detail nearby, a light version further out, nothing beyond the fog or hidden behind buildings. */
 export class City {
-  readonly root = new THREE.Group(); private sectors: Sector[] = []; private job: Sector[] = []; private hideShops = new Map<string, boolean>(); signals: { m: THREE.Mesh; x: number }[] = []; nearR = 92; farR = 270; loaded = 0; private pools = new Map<string, Pool>(); private sig = ''; private poolRoot = new THREE.Group();
+  readonly root = new THREE.Group(); private sectors: Sector[] = []; private job: Sector[] = []; private hideShops = new Map<string, boolean>(); signals: { m: THREE.Mesh; x: number }[] = []; nearR = 92; farR = 270; loaded = 0; readonly sight: Sight; private station: THREE.Group; private sizes = new Map<string, Size>(); private pools = new Map<string, Pool>(); private poolRoot = new THREE.Group();
   constructor(readonly world: World, readonly mats: Record<Mat, THREE.MeshStandardMaterial>, readonly lib: PropLibrary) {
-    const map = new Map<string, Sector>(); const at = (x: number, z: number) => { const ix = Math.floor((x - X0) / CW); let iz = 0; while (iz < ZC.length - 2 && z > ZC[iz + 1]) iz++; const k = ix + '_' + iz; let s = map.get(k); if (!s) map.set(k, s = { key: k, ix, iz, cx: X0 + (ix + 0.5) * CW, cz: (ZC[iz] + ZC[iz + 1]) / 2, buildings: [], props: [], near: null, far: null }); return s; };
+    const map = new Map<string, Sector>(); const at = (x: number, z: number) => { const ix = Math.floor((x - X0) / CW); let iz = 0; while (iz < ZC.length - 2 && z > ZC[iz + 1]) iz++; const k = ix + '_' + iz; let s = map.get(k); if (!s) map.set(k, s = { key: k, ix, iz, cx: X0 + (ix + 0.5) * CW, cz: (ZC[iz] + ZC[iz + 1]) / 2, buildings: [], props: [], near: null, far: null, box: [0, 0, 0, 0, 0] }); return s; };
     for (const b of world.buildings) at(b.x, b.z).buildings.push(b); for (const p of world.props) at(p.x, p.z).props.push(p); for (const s of world.stalls) at(s.x, s.z).props.push({ k: 'stall_' + s.kind, x: s.x, z: s.z, r: s.front * Math.PI / 2 });
-    this.sectors = [...map.values()];
+    this.sectors = [...map.values()]; this.sight = new Sight(world);
+    for (const s of this.sectors) { const B = s.box = [1e9, 1e9, -1e9, -1e9, 10] as Sector['box'], add = (x: number, z: number, hw: number, hd: number, h: number) => { B[0] = Math.min(B[0], x - hw); B[1] = Math.min(B[1], z - hd); B[2] = Math.max(B[2], x + hw); B[3] = Math.max(B[3], z + hd); B[4] = Math.max(B[4], h); }; for (const b of s.buildings) add(b.x, b.z, b.w / 2 + 2, b.d / 2 + 2, b.floors * FLOOR_H + 5); for (const p of s.props) add(p.x, p.z, p.k === 'divider' ? p.s! / 2 : 6, 6, 14); }
     for (const h of world.hides) if (h.shop) { const b = world.buildings.find(q => Math.abs(q.x - h.x) < q.w / 2 && Math.abs(q.z - h.z) < q.d / 2); if (b) this.hideShops.set(b.id + '_' + Math.floor((h.x - (b.x - b.w / 2)) / (b.w / b.shops)), true); }
-    this.root.add(this.ground(), this.walls(), this.wires(), buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns();
+    this.root.add(this.ground(), this.walls(), this.wires(), this.station = buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns();
   }
 
-  /** Call every frame. Builds at most one sector per call so streaming never stalls a frame for long. */
+  /** Call every frame, after `sight` has been aimed. Builds at most one sector per call so streaming never stalls a frame for long. */
   update(x: number, z: number, budget = 1) {
-    this.job.length = 0; this.loaded = 0;
-    for (const s of this.sectors) { const d = Math.hypot(Math.max(0, Math.abs(s.cx - x) - CW / 2), Math.max(0, Math.abs(s.cz - z) - 38)); const n = d < this.nearR, f = d < this.farR; if (s.near) s.near.visible = n; if (s.far) s.far.visible = f && !(n && s.near); if ((n && !s.near) || (f && !n && !s.far)) this.job.push(s); if (s.near || s.far) this.loaded++; if (d > this.farR + 90) this.drop(s); else if (d > this.nearR + 60 && s.near) { dispose(s.near); s.near = null; } }
-    if (!this.job.length) { this.fillPools(); return 0; } if (this.job.length % 6 === 0) this.fillPools(); const dist = (s: Sector) => Math.hypot(s.cx - x, s.cz - z); this.job.sort((a, b) => dist(a) - dist(b));
-    for (const s of this.job.slice(0, budget)) { const d = Math.hypot(Math.max(0, Math.abs(s.cx - x) - CW / 2), Math.max(0, Math.abs(s.cz - z) - 38)); if (d < this.nearR && !s.near) this.root.add(s.near = this.buildSector(s, false)); else if (!s.far) this.root.add(s.far = this.buildSector(s, true)); } return this.job.length;
-  }
-  /** Props of every visible sector share one instanced mesh per part, which keeps the draw-call count flat. */
-  private fillPools() {
-    const on: [THREE.Group, boolean][] = []; let sig = ''; for (const s of this.sectors) { if (s.near?.visible) { on.push([s.near, true]); sig += s.key + 'n'; } else if (s.far?.visible) { on.push([s.far, false]); sig += s.key + 'f'; } } if (sig === this.sig) return; this.sig = sig;
-    const want = new Map<string, Batch[]>(); for (const [g, near] of on) for (const [k, b] of g.userData.inst as Map<string, Batch>) { const key = (near && !NO_SHADOW.test(k) ? 's|' : 'f|') + k, l = want.get(key); if (l) l.push(b); else want.set(key, [b]); }
-    for (const [k, p] of this.pools) if (!want.has(k)) for (const m of p.meshes) m.count = 0;
-    for (const [key, l] of want) {
-      const n = l.reduce((q, b) => q + b.n, 0), k = key.slice(2); let p = this.pools.get(key);
-      if (!p || p.cap < n) { p?.meshes.forEach(m => { m.removeFromParent(); m.dispose(); }); const cap = Math.ceil(n * 1.4) + 4; p = { cap, meshes: this.lib.get(k).map(part => { const im = new THREE.InstancedMesh(part.geometry, part.material, cap); if (part.tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.castShadow = key[0] === 's'; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.userData.k = k; this.poolRoot.add(im); return im; }) }; this.pools.set(key, p); }
-      for (const im of p.meshes) { let o = 0; for (const b of l) { (im.instanceMatrix.array as Float32Array).set(b.m, o * 16); if (im.instanceColor) (im.instanceColor.array as Float32Array).set(b.tint, o * 3); o += b.n; } im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    this.job.length = 0; this.loaded = 0; const S = this.sight, far = (s: Sector) => Math.hypot(Math.max(0, Math.abs(s.cx - x) - CW / 2), Math.max(0, Math.abs(s.cz - z) - 38));
+    for (const s of this.sectors) {
+      const d = far(s), n = d < this.nearR, B = s.box, open = d < this.farR && (d < Math.max(24, S.keep) || S.open(B[0], B[1], B[2], B[3], B[4])), see = open && S.sees(B[0], B[1], B[2], B[3], 0, B[4]);
+      if (s.near) s.near.visible = n && see; if (s.far) s.far.visible = see && !(n && s.near); if (open && (n ? !s.near : !s.far)) this.job.push(s); if (s.near || s.far) this.loaded++;
+      if (d > this.farR + 90) this.drop(s); else if (d > this.nearR + 60 && s.near) { dispose(s.near); s.near = null; }
     }
+    this.station.visible = S.sees(-60, -125, 10, 125, 0, 16) && x < this.farR; const left = this.job.length;
+    if (left) { const cost = (s: Sector) => far(s) + (S.sees(s.box[0], s.box[1], s.box[2], s.box[3], 0, s.box[4]) ? 0 : 150); this.job.sort((a, b) => cost(a) - cost(b)); for (const s of this.job.slice(0, budget)) { const n = far(s) < this.nearR, g = this.buildSector(s, !n); if (n) { if (s.far) s.far.visible = false; s.near = g; } else s.far = g; g.visible = cost(s) < 150 || far(s) < 1; this.root.add(g); } }
+    this.fillPools(); return left;
+  }
+  private size(k: string): Size { let q = this.sizes.get(k); if (!q) { const b = new THREE.Box3(); for (const p of this.lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); } q = { r: Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)), y0: b.min.y, y1: b.max.y }; if (b.isEmpty()) q = { r: 0.1, y0: 0, y1: 0.1 }; this.sizes.set(k, q); } return q; }
+  /** Every kind of prop shares one instanced mesh per part. Each frame it is filled with only the props the player can see. */
+  private fillPools() {
+    const S = this.sight; for (const p of this.pools.values()) { p.n = 0; p.hash = 7; }
+    for (const s of this.sectors) {
+      const near = !!s.near?.visible, g = near ? s.near! : s.far?.visible ? s.far : null; if (!g) continue;
+      for (const [k, b] of g.userData.inst as Map<string, Batch>) {
+        const key = (near && !NO_SHADOW.test(k) ? 's|' : 'f|') + k, z = this.size(k), small = z.y1 < 1.3 && z.r < 1.3; let p = this.pools.get(key);
+        for (let i = 0; i < b.n; i++) {
+          const o = i * 16, x = b.m[o + 12], y = b.m[o + 13], q = b.m[o + 14], sc = b.m[o + 5]; if (small && S.away(x, q) > 60) continue; if (!S.spot(x, q, z.r * sc, y + z.y0 * sc, y + z.y1 * sc)) continue;
+          if (!p || p.n >= p.cap) p = this.grow(key, k, p); for (const im of p.meshes) { const A = im.instanceMatrix.array, w = p.n * 16; for (let j = 0; j < 16; j++) A[w + j] = b.m[o + j]; if (im.instanceColor) { const C = im.instanceColor.array, v = p.n * 3; C[v] = b.tint[i * 3]; C[v + 1] = b.tint[i * 3 + 1]; C[v + 2] = b.tint[i * 3 + 2]; } } p.n++; p.hash = (Math.imul(p.hash, 31) + ((x * 64) | 0) * 7 + ((q * 64) | 0) * 13 + ((y * 8) | 0)) | 0;
+        }
+      }
+    }
+    for (const p of this.pools.values()) { const fresh = p.hash !== p.last; p.last = p.hash; for (const im of p.meshes) { im.count = p.n; im.visible = p.n > 0; if (fresh && p.n) { const M = im.instanceMatrix, C = im.instanceColor; M.clearUpdateRanges(); M.addUpdateRange(0, p.n * 16); M.needsUpdate = true; if (C) { C.clearUpdateRanges(); C.addUpdateRange(0, p.n * 3); C.needsUpdate = true; } } } }
+  }
+  private grow(key: string, k: string, old?: Pool): Pool {
+    const cap = old ? old.cap * 2 : 24, meshes = this.lib.get(k).map((part, i) => { const im = new THREE.InstancedMesh(part.geometry, part.material, cap), was = old?.meshes[i]; if (part.tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); if (was) { (im.instanceMatrix.array as Float32Array).set(was.instanceMatrix.array); if (im.instanceColor && was.instanceColor) (im.instanceColor.array as Float32Array).set(was.instanceColor.array); was.removeFromParent(); was.dispose(); } im.castShadow = key[0] === 's'; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.userData.k = k; this.poolRoot.add(im); return im; });
+    const p: Pool = { cap, meshes, n: old?.n ?? 0, hash: old?.hash ?? 7, last: NaN }; this.pools.set(key, p); return p;
   }
   private drop(s: Sector) { if (s.near) { dispose(s.near); s.near = null; } if (s.far) { dispose(s.far); s.far = null; } }
 
@@ -64,28 +81,28 @@ export class City {
   }
 
   private ground(): THREE.Group {
-    const w = this.world, g = new GeoBuilder(), r = new Rng(3), W = col('#ffffff');
+    const w = this.world, G = new Chunks(), r = new Rng(3); let g = G.at(NaN);
     g.floor('dirt', -8, -190, 1290, 190, -0.03, col('#b9a98f'), 0.18);
     for (const q of w.roads) { const h = q.w / 2; if (q.alongX) g.floor(q.main ? 'asphalt' : 'lane', q.x0 - 4, q.z0 - h, q.x1 + 4, q.z0 + h, q.main ? 0.012 : 0.006, col(q.main ? '#c9c6c2' : '#cfcac2'), 0.16); else g.floor('lane', q.x0 - h, q.z0, q.x0 + h, q.z1, 0.0, col('#c8c4bd'), 0.16); }
     // pavements and painted kerbs around each block
-    for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) { const x0 = CROSS[i] + CROSS_W / 2, x1 = CROSS[i + 1] - CROSS_W / 2, z0 = LONG[j] + LONG_W[j] / 2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2, t = 2.2; const c = col('#cbbfae');
+    for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) { const x0 = CROSS[i] + CROSS_W / 2, x1 = CROSS[i + 1] - CROSS_W / 2, z0 = LONG[j] + LONG_W[j] / 2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2, t = 2.2; g = G.at(x0); const c = col('#cbbfae');
       for (const [a, b, d, e] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) g.floor('paver', a, b, d, e, 0.022, c, 0.4); const main = j === 1 || j === 2;
       for (const z of [z0, z1]) if (main && Math.abs(z) < 10) { for (let x = x0 + 3; x < x1 - 3; x += 1.5) g.box('flat', x, 0, z - 0.09, x + 1.5, 0.11, z + 0.09, col((x / 1.5 | 0) % 2 ? '#1b1b1b' : '#dcb21c'), 0.3); } else g.box('flat', x0 + 2, 0, z - 0.07, x1 - 2, 0.08, z + 0.07, col('#98938a')); }
-    for (const q of w.grounds) g.floor(q.kind === 'park' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'park' ? col('#a9b27a') : col('#cfc4b2'), 0.2);
+    g = G.at(NaN); for (const q of w.grounds) g.floor(q.kind === 'park' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'park' ? col('#a9b27a') : col('#cfc4b2'), 0.2);
     // markings: lane dashes, zebra crossings, stop lines
     const y = 0.02, paint = col('#d8d4c8'); for (let x = 74; x < 1250; x += 6) for (const z of [-4.65, 4.65]) if (!CROSS.some(c => Math.abs(c - x) < 7)) g.floor('flat', x, z - 0.07, x + 2.6, z + 0.07, y, paint);
-    for (const c of CROSS) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) g.floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
-    for (let k = 0; k < 420; k++) { const x = r.range(70, 1250), z = r.pick([...LONG, 0]) + r.range(-3, 3), s = r.range(0.4, 2.2); g.floor(r.chance(0.5) ? 'asphalt' : 'dirt', x, z, x + s * 1.4, z + s, 0.024, col(r.chance(0.5) ? '#77736d' : '#8f7f69'), 0.3); }
-    const out = new THREE.Group(); for (const { mat, geo } of g.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = true; out.add(m); } void W; return out;
+    for (const c of CROSS) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) G.at(c).floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
+    for (let k = 0; k < 420; k++) { const x = r.range(70, 1250), z = r.pick([...LONG, 0]) + r.range(-3, 3), s = r.range(0.4, 2.2); G.at(x).floor(r.chance(0.5) ? 'asphalt' : 'dirt', x, z, x + s * 1.4, z + s, 0.024, col(r.chance(0.5) ? '#77736d' : '#8f7f69'), 0.3); }
+    const out = new THREE.Group(); for (const { mat, geo } of G.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = true; out.add(m); } return out;
   }
   private walls(): THREE.Group {
-    const g = new GeoBuilder(), r = new Rng(21); const C = ['#d8c9ab', '#c9b18c', '#b8c2b0', '#c7a08a'];
-    for (const w of this.world.walls) { const t = 0.12, c = col(C[(Math.abs(w.x0 * 3 + w.z0) | 0) % 4]), alongX = w.z0 === w.z1; const [x0, z0, x1, z1] = alongX ? [w.x0, w.z0 - t, w.x1, w.z0 + t] : [w.x0 - t, w.z0, w.x0 + t, w.z1];
+    const G = new Chunks(), r = new Rng(21); const C = ['#d8c9ab', '#c9b18c', '#b8c2b0', '#c7a08a'];
+    for (const w of this.world.walls) { const g = G.at((w.x0 + w.x1) / 2), t = 0.12, c = col(C[(Math.abs(w.x0 * 3 + w.z0) | 0) % 4]), alongX = w.z0 === w.z1; const [x0, z0, x1, z1] = alongX ? [w.x0, w.z0 - t, w.x1, w.z0 + t] : [w.x0 - t, w.z0, w.x0 + t, w.z1];
       if (w.style === 4) { g.box('tin', x0, 0, z0, x1, w.h, z1, col('#6f93a8'), 0.5); continue; } if (w.style === 3) { g.box('plasterA', x0, 0, z0, x1, w.h, z1, col('#cbb98e'), 0.3, 'b', col('#8a7a5c')); g.box('flat', x0 - 0.04, w.h, z0 - 0.04, x1 + 0.04, w.h + 0.08, z1 + 0.04, col('#7a3f2a')); continue; }
       g.box(w.style === 2 ? 'brick' : 'moss', x0, 0, z0, x1, w.h, z1, w.style === 2 ? col('#cdb9a8') : c, 0.35, 'b', col('#7d7668')); g.box('flat', x0 - 0.05, w.h, z0 - 0.05, x1 + 0.05, w.h + 0.09, z1 + 0.05, col('#8f887b')); const L = alongX ? x1 - x0 : z1 - z0;
       for (let q = 0; q <= L; q += 3.2) { const px = alongX ? x0 + q : w.x0, pz = alongX ? w.z0 : z0 + q; g.box('flat', px - 0.17, 0, pz - 0.17, px + 0.17, w.h + 0.16, pz + 0.17, c); }
       if (r.chance(0.35) && L > 8 && alongX) { const q = signUV(r.int(0, 23)), a = x0 + r.range(1, L - 5); for (const s of [-1, 1]) { const z = w.z0 + s * 0.128; if (s > 0) g.quad('sign', [a, 0.45, z], [a + 3, 0.45, z], [a + 3, 1.55, z], [a, 1.55, z], col('#d8d0c0'), q); else g.quad('sign', [a + 3, 0.45, z], [a, 0.45, z], [a, 1.55, z], [a + 3, 1.55, z], col('#d8d0c0'), q); } } }
-    const out = new THREE.Group(); for (const { mat, geo } of g.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = m.castShadow = mat !== 'sign'; out.add(m); } return out;
+    const out = new THREE.Group(); for (const { mat, geo } of G.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = m.castShadow = mat !== 'sign'; out.add(m); } return out;
   }
   /** Sagging overhead cables between the electric poles. */
   private wires(): THREE.LineSegments {
@@ -101,6 +118,8 @@ export class City {
     for (const d of this.world.dests) { const b = this.world.buildings[d.building], f = b.front === 0 ? 1 : -1, t = board([{ t: d.name.toUpperCase(), px: 88, y: 0.38 }, { t: 'सहकारी गृहनिर्माण संस्था मर्यादित', px: 56, y: 0.74, dev: true }], 1024, 220, '#5a1f16', '#f3d9a0'); const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.position.set(d.doorX, 3.55, b.z + f * (b.d / 2 + 0.16)); m.rotation.y = f > 0 ? 0 : Math.PI; this.root.add(m); }
   }
 }
+/** Geometry split into 150 m stretches of town; at(NaN) is for pieces that run the whole length. */
+class Chunks { private m = new Map<number, GeoBuilder>(); at(x: number) { const k = Number.isNaN(x) ? -99 : Math.floor(x / 150); let g = this.m.get(k); if (!g) this.m.set(k, g = new GeoBuilder()); return g; } build() { return [...this.m.values()].flatMap(g => g.build()); } }
 const CAR_COL = ['#e6e3dc', '#9aa0a5', '#7d1f1c', '#24466e', '#303236', '#c3c5c6', '#55683a', '#cdb892'].map(c => new THREE.Color(c));
 const NO_SHADOW = /pot|gas|trash|ac$|dish|carton|pcrate/;
 export { CAR_COL };

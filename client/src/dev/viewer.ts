@@ -30,8 +30,8 @@ export async function viewer(canvas: HTMLCanvasElement) {
   };
   (window as unknown as { __v: typeof V }).__v = V; V.cam(33, 1.8, 6, 32, 1.1, 0);
   const loop = (n: number) => {
-    const dt = Math.min(0.1, (n - last) / 1000); last = n; t += dt; const c = e.camera.position, left = city.update(c.x, c.z, 3); V.ready = left === 0;
-    city.setSignal(mainGreen(t)); tr.update(t, c.x, c.z, 170); crowd.update(t, dt, c.x, c.z); avs.forEach(v => v.update(dt)); e.focus(c, lamps); e.render(dt); requestAnimationFrame(loop);
+    const dt = Math.min(0.1, (n - last) / 1000); last = n; t += dt; const c = e.camera.position; city.sight.set(e.camera); const left = city.update(c.x, c.z, 3); V.ready = left === 0;
+    city.setSignal(mainGreen(t)); tr.update(t, c.x, c.z, 170, city.sight); crowd.update(t, dt, c.x, c.z, city.sight); avs.forEach(v => v.update(dt)); e.focus(c, lamps); e.render(dt); requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }

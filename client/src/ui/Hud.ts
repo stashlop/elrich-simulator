@@ -14,7 +14,7 @@ export class Hud {
     const E = role === 'elrich', $ = this.$, r = (k: string, sel: string, ...c: (Node | string)[]): HTMLElement => ($[k] = h(sel, null, ...c)); const bar = (k: string, name: string) => h('div.bar.' + k, { 'aria-label': name }, h('span', null, name), h('i', null, r(k, 'b')));
     const top = E ? h('div.route', null, h('span.stn', null, h('em', { lang: 'mr' }, 'विरार'), 'VIRAR'), h('div.rail', null, r('done', 'u'), r('pos', 's')), h('span.stn.home', null, h('em', { lang: 'mr' }, 'घर'), 'HOME'), h('div.km', null, r('km', 'strong', '7.0'), h('small', null, 'KM LEFT')))
       : h('div.route.led', null, h('div', null, h('small', null, 'LAST KNOWN LOCATION'), r('area', 'strong', 'WAITING FOR DAD')), h('div.age', null, r('age', 'strong', '--'), h('small', null, 'SECONDS OLD')));
-    this.root.append(top, h('div.clock', null, r('clock', 'strong', '15:00'), r('clockL', 'small', E ? 'BEFORE SUNRISE' : 'SEARCH TIME LEFT')),
+    this.root.append(h('i.aim'), top, h('div.clock', null, r('clock', 'strong', '15:00'), r('clockL', 'small', E ? 'BEFORE SUNRISE' : 'SEARCH TIME LEFT')),
       E ? r('alert', 'div.alert', h('div.eye', null, h('i')), h('div.meter', null, r('alertB', 'b')), r('alertT', 'small', 'UNSEEN')) : r('team', 'div.team'),
       h('div.corner', null, h('div.disc', null, this.mini, r('north', 'div.north', 'N')), h('div.vitals', null, E ? bar('health', 'HEALTH') : null, bar('stamina', 'STAMINA'), E ? h('div.cash', null, h('small', null, 'CASH'), r('cash', 'strong', '₹50')) : null, r('stance', 'small.stance'))),
       E ? h('div.phone', null, h('div.scr', null, h('div.bat', null, h('i')), h('b', null, '0%'), h('small', null, 'Connect charger'))) : '',
