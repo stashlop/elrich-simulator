@@ -4,6 +4,17 @@
 
 A browser game for exactly four players. Elrich gets off the train at Virar with a dead phone and walks to a friend's house. Three friends hunt for him using a location that his dad shares, which is always out of date.
 
+**Play it now: https://elrich-simulator.onrender.com** (the first load can take a minute while the free server wakes up)
+
+![The five playable characters: Fringe, Crop, Curls, Cap and Swept](docs/images/characters.jpg)
+
+| | |
+|---|---|
+| ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![Three friends with torches at an empty bus stand with street dogs](docs/images/bus-stand.jpg)<br>The three friends start at an empty bus stand. |
+| ![First-person view of a dark street lit by a hand torch](docs/images/searching.jpg)<br>Searching the streets by torchlight. | ![First-person view of the dark platform at Virar station](docs/images/platform.jpg)<br>Elrich's side: 7 km to go, 0% battery. |
+
+![The lobby, with a room code, match settings and the outfit picker](docs/images/lobby.jpg)
+
 ## Play on your computer
 
 You need [Node.js](https://nodejs.org) 20 or newer and a desktop browser with WebGL 2 (Chrome, Edge or Firefox).
