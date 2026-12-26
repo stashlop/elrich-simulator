@@ -7,7 +7,7 @@ import type { Assets } from '../assets/Assets';
 import { Rng } from '../../../shared/rng';
 import type { Sight } from '../world/Sight';
 import { Avatar } from './Avatar';
-import { npcLook, ROLE_FACE, ROLE_LOOK } from './looks';
+import { FACES, npcLook, ROLE_LOOK } from './looks';
 
 /** Shows the nearest pedestrians of the shared deterministic crowd, plus dogs, cats and one unbothered cow. */
 export class Crowd {
@@ -24,7 +24,7 @@ export class Crowd {
     if (this.tick++ % 12 === 0) { this.order = []; for (const n of this.amb.people(this.night)) { this.amb.npcAt(n, t, this.o); const d = Math.hypot(this.o.x - x, this.o.z - z); if (d < this.range) this.order.push({ n, d }); } this.order.sort((p, q) => p.d - q.d); this.order.length = Math.min(this.order.length, this.max); const keep = new Set(this.order.map(q => q.n.id)); for (const [id, av] of this.live) if (!keep.has(id)) { av.dispose(); this.live.delete(id); } }
     let made = 0; this.tag.visible = false;
     for (const { n, d } of this.order) {
-      let av = this.live.get(n.id); if (!av) { if (made++ > 0) continue; const l = npcLook(n.look, n.female); av = n.twin && !n.female ? new Avatar(this.a, this.elrichLook, { lod: true, face: ROLE_FACE.elrich + 1 }) : new Avatar(this.a, l.look, { female: n.female, lod: true, face: l.face, saree: l.saree }); this.live.set(n.id, av); this.root.add(av.root); av.play(n.loop >= 0 ? (n.id % 3 ? ANIM.walk : 22) : { walk: ANIM.walk, idle: ANIM.idle, talk: ANIM.talk, folded: ANIM.folded, phone: ANIM.phone, vendor: n.id % 2 ? ANIM.idle : ANIM.talk }[n.pose], n.sp, 0); }
+      let av = this.live.get(n.id); if (!av) { if (made++ > 0) continue; const l = npcLook(n.look, n.female); av = n.twin && !n.female ? new Avatar(this.a, this.elrichLook, { lod: true, face: FACES[this.elrichLook.who] + 1 }) : new Avatar(this.a, l.look, { female: n.female, lod: true, face: l.face, saree: l.saree }); this.live.set(n.id, av); this.root.add(av.root); av.play(n.loop >= 0 ? (n.id % 3 ? ANIM.walk : 22) : { walk: ANIM.walk, idle: ANIM.idle, talk: ANIM.talk, folded: ANIM.folded, phone: ANIM.phone, vendor: n.id % 2 ? ANIM.idle : ANIM.talk }[n.pose], n.sp, 0); }
       this.amb.npcAt(n, t, this.o); const r = av.root; r.position.set(this.o.x, n.y, this.o.z); let dy = this.o.yaw - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 6); r.visible = sight.spot(this.o.x, this.o.z, 0.7, n.y, n.y + 2.1); if (!r.visible) continue; if (d < 30 || (this.tick + n.id) % 2 === 0) av.update(d < 30 ? dt : dt * 2); av.detail(d < 16); const sh = d < 26; if (av.meshes[0]?.castShadow !== sh) av.meshes.forEach(m => { m.castShadow = sh; });
       if (n.id === this.highlight && performance.now() < this.hiUntil) { this.tag.visible = true; this.tag.position.set(this.o.x, 2.2 + n.y, this.o.z); }
     }

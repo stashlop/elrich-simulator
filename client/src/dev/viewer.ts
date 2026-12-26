@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Ambient, mainGreen } from '../../../shared/ambient';
 import { World } from '../../../shared/world';
-import { ANIM, type RoleId } from '../../../shared/constants';
+import { ANIM } from '../../../shared/constants';
 import type { TimeOfDay } from '../../../shared/types';
 import { Assets } from '../assets/Assets';
 import { Engine } from '../game/Engine';
@@ -12,14 +12,14 @@ import { City } from '../world/City';
 import { Traffic } from '../world/Traffic';
 import { Crowd } from '../characters/Crowd';
 import { Avatar } from '../characters/Avatar';
-import { ROLE_FACE, ROLE_LOOK } from '../characters/looks';
+import { FACES, PEOPLE } from '../characters/looks';
 
 export async function viewer(canvas: HTMLCanvasElement) {
   const a = new Assets(); await a.loadAll();
   const e = new Engine(canvas, a), mats = makeMaterials(a), lib = new PropLibrary(a, mats), w = new World(), amb = new Ambient(w);
   const city = new City(w, mats, lib), tr = new Traffic(amb, lib, mats as unknown as Record<string, THREE.Material>, a), crowd = new Crowd(a, amb);
   e.scene.add(city.root, tr.root, crowd.root); await e.setTime('evening', mats);
-  const avs = (Object.keys(ROLE_LOOK) as RoleId[]).map((r, i) => { const v = new Avatar(a, ROLE_LOOK[r], { face: ROLE_FACE[r] }); v.root.position.set(30 + i * 1.1, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.jog, ANIM.folded, ANIM.crouchWalk][i], 2); return v; });
+  const avs = PEOPLE.map((l, i) => { const v = new Avatar(a, l, { face: FACES[l.who] }); v.root.position.set(30 + i * 1.1, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.jog, ANIM.folded, ANIM.crouchWalk, ANIM.idle][i], 2); return v; });
   const lamps = w.props.filter(p => p.k === 'lamp'); let last = performance.now(), t = 40; const target = new THREE.Vector3();
   const V = {
     e, w, a, avs, city, lib, ready: false,

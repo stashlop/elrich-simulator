@@ -7,7 +7,7 @@ import type { Assets } from '../assets/Assets';
 import type { AudioEngine, Loop } from '../audio/AudioEngine';
 import { Avatar } from '../characters/Avatar';
 import { Crowd } from '../characters/Crowd';
-import { resolveLook, ROLE_FACE, ROLE_LOOK } from '../characters/looks';
+import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
 import { makeMaterials } from '../world/materials';
 import { PropLibrary } from '../world/props';
@@ -16,7 +16,6 @@ import { Traffic } from '../world/Traffic';
 import { Engine } from './Engine';
 import { prefs } from './prefs';
 
-export const faceFor = (role: RoleId | null, slot = 0) => ROLE_FACE[role ?? (['elrich', 'runner', 'tracker', 'expert'] as RoleId[])[slot % 4]];
 
 /** The one persistent 3D world. Menu, lobby and match are just different cameras and actors on it. */
 export class Stage {
@@ -34,7 +33,7 @@ export class Stage {
   /** Streams everything around a point before revealing it. */
   async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
   render(dt: number) { this.engine.render(dt); }
-  avatar(role: RoleId | null, look: Look, slot = 0) { return new Avatar(this.assets, resolveLook(role, look, slot), { face: faceFor(role, slot) }); }
+  avatar(role: RoleId | null, look: Look, slot = 0) { const l = resolveLook(role, look, slot); return new Avatar(this.assets, l, { face: FACES[l.who] }); }
 }
 
 /** City sound bed: nearest vehicles, station crowd, train, rain, dogs and impatient horns. */

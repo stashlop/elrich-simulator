@@ -74,6 +74,7 @@ kbd{display:inline-block;min-width:24px;padding:2px 6px 0;border-radius:3px;back
 .line{display:flex;justify-content:space-between;align-items:center}.line .st{font-weight:600;color:#c9bea6}.ready .st{color:#6fdc9a}.line button{padding:5px 12px;font-size:15px}
 .lobby footer{padding-top:8px}.foot{display:flex;align-items:center;gap:16px}.foot .hint{margin-left:auto;font:500 21px var(--disp);text-shadow:0 1px 6px #000}
 .wardrobe{position:absolute;right:clamp(14px,3vw,44px);top:120px;bottom:88px;width:300px;overflow:auto;background:var(--coal);border-top:5px solid var(--board);border-radius:3px;padding:16px;display:grid;gap:10px;align-content:start;z-index:5}.wardrobe h3{font:700 25px/1 var(--disp)}.wardrobe p{font-size:14px;color:#b9ae97}
+.people{display:flex;flex-wrap:wrap;gap:5px}.people button{flex:1;padding:6px 8px}.people button[aria-pressed=true]{outline:2px solid var(--board);outline-offset:1px}
 .pick{display:grid;grid-template-columns:1fr 32px 96px 32px;align-items:center;text-align:center}.pick span{text-align:left}.pick button{padding:3px 0}.sw div{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}.sw button{width:26px;height:26px;padding:0;border:2px solid #0005}.sw button[aria-pressed=true]{outline:2px solid var(--board);outline-offset:1px}.tick{display:flex;gap:10px;align-items:center}
 
 /* results */

@@ -5,7 +5,7 @@ import { Match } from '../gameplay/Match';
 export interface Member extends LobbyPlayer { token: string; leftAt: number }
 export type Emit = (playerId: string, ev: string, data: unknown) => void;
 const ALL: RoleId[] = ['elrich', ...FRIEND_ROLES];
-const BOT_LOOK: Look = { skin: 1, hair: 0, hairColor: '#14100d', top: 0, topColor: '#5b6b7a', topAccent: '#e8e2d5', pattern: 1, bottom: 0, bottomColor: '#30343c', shoeColor: '#d9d4c8', beard: false, glasses: false, bag: false, build: 0 };
+const BOT_LOOK: Look = { skin: 1, hair: 0, hairColor: '#14100d', top: 0, topColor: '#5b6b7a', topAccent: '#e8e2d5', pattern: 1, bottom: 0, bottomColor: '#30343c', shoeColor: '#d9d4c8', beard: 0, glasses: 0, bag: false, build: 0, who: 0 };
 
 /** Allowlist of what other players may learn about a member. Session tokens never leave the server. */
 const publicPlayer = (m: Member) => ({ id: m.id, name: m.name, role: m.role, ready: m.ready, host: m.host, connected: m.connected, bot: m.bot, look: m.look });
@@ -45,7 +45,7 @@ export class Room {
     this.members = this.members.filter(p => p.bot || p.connected); const h = this.humans;
     if (h.length < 4 && !this.settings.bots) return { ok: false, error: `Needs 4 players (${h.length} here). Turn on practice bots to test with fewer.` };
     const waiting = h.filter(p => !p.ready && !p.host); if (id !== null && waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
-    this.members = [...h]; while (this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK, topColor: ['#5b6b7a', '#7a4b3a', '#3f6b4f', '#6b5a8a'][n], hair: n % 2, beard: n === 2, skin: n % 3 } }); }
+    this.members = [...h]; while (this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK } }); }
     const free = ALL.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
     for (const p of this.members) if (!p.role) p.role = free.splice(Math.floor(Math.random() * free.length), 1)[0];
     this.phase = 'playing'; this.sync();

@@ -7,7 +7,7 @@ import { Queue } from '../matchmaking/Queue';
 interface Session { id: string; token: string; name: string; look: Look; socket: Socket<ClientToServer, ServerToClient>; room: string | null }
 const cleanName = (n: unknown) => String(n ?? '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 16) || 'Player';
 const hex = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d); const int = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : 0);
-const cleanLook = (l: Partial<Look> = {}): Look => ({ skin: int(l.skin, 3), hair: int(l.hair, 3), hairColor: hex(l.hairColor, '#14100d'), top: int(l.top, 3), topColor: hex(l.topColor, '#c98a2b'), topAccent: hex(l.topAccent, '#f2e8d5'), pattern: int(l.pattern, 4), bottom: int(l.bottom, 2), bottomColor: hex(l.bottomColor, '#2f3f5c'), shoeColor: hex(l.shoeColor, '#e8e4da'), beard: !!l.beard, glasses: !!l.glasses, bag: !!l.bag, build: int(l.build, 2) });
+const cleanLook = (l: Partial<Look> = {}): Look => ({ skin: int(l.skin, 3), hair: int(l.hair, 7), hairColor: hex(l.hairColor, '#14100d'), top: int(l.top, 4), topColor: hex(l.topColor, '#c98a2b'), topAccent: hex(l.topAccent, '#f2e8d5'), pattern: int(l.pattern, 8), bottom: int(l.bottom, 2), bottomColor: hex(l.bottomColor, '#2f3f5c'), shoeColor: hex(l.shoeColor, '#e8e4da'), beard: int(l.beard, 4), glasses: int(l.glasses, 2), bag: !!l.bag, build: int(l.build, 2), who: int(l.who, 5) });
 
 export function attachGateway(io: Server<ClientToServer, ServerToClient>) {
   const byId = new Map<string, Session>();

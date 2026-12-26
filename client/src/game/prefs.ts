@@ -6,7 +6,7 @@ export interface Prefs { name: string; look: Look; quality: Quality; autoQuality
 const DEF: Prefs = { name: '', look: { ...DEFAULT_LOOK }, quality: 'high', autoQuality: true, master: 0.8, music: 0.45, sfx: 0.9, voice: true, sens: 1, invertY: false, fov: 75, shake: true, debug: false, fpp: true };
 const KEY = 'elrich.prefs.v1';
 
-function load(): Prefs { try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!p.fpp) delete p.fov; /* saved for the old over-the-shoulder camera */ return { ...DEF, ...p, look: { ...DEF.look, ...(p.look || {}) }, fpp: true }; } catch { return { ...DEF, look: { ...DEF.look } }; } }
+function load(): Prefs { try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!p.fpp) delete p.fov; /* saved for the old over-the-shoulder camera */ if (p.look?.who === undefined) delete p.look; /* saved for the old characters */ return { ...DEF, ...p, look: { ...DEF.look, ...(p.look || {}) }, fpp: true }; } catch { return { ...DEF, look: { ...DEF.look } }; } }
 export const prefs = load();
 const subs = new Set<() => void>();
 export function savePrefs(patch: Partial<Prefs> = {}) { Object.assign(prefs, patch); try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* private browsing */ } subs.forEach(f => f()); }

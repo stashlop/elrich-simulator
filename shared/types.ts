@@ -1,6 +1,6 @@
 import type { Difficulty, RoleId } from './constants';
 
-export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: boolean; glasses: boolean; bag: boolean; build: number }
+export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the five characters this is based on; 0 follows the role. */ who: number }
 export type TimeOfDay = 'evening' | 'afternoon' | 'night' | 'monsoon';
 export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean }
 export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look }

@@ -12,7 +12,7 @@ import { npcLook } from '../characters/looks';
 
 /** A seated rider or driver frozen into static geometry, hips on the seat, facing +x like every vehicle. */
 export function seated(a: Assets, seat: [number, number], opt: { shirt: string; helmet?: string; seed: number }): THREE.BufferGeometry {
-  const { look, face } = npcLook(opt.seed, false), v = new Avatar(a, { ...look, top: 1, topColor: opt.shirt, bottom: 0, bag: false, glasses: false, build: 1 }, { lod: true, face }); let g = v.bake(21, 0.4);
+  const { look, face } = npcLook(opt.seed, false), v = new Avatar(a, { ...look, top: 1, topColor: opt.shirt, bottom: 0, bag: false, glasses: 0, build: 1 }, { lod: true, face }); let g = v.bake(21, 0.4);
   const pel = v.bones.get('pelvis')!.getWorldPosition(new THREE.Vector3()), head = v.bones.get('Head')!.getWorldPosition(new THREE.Vector3());
   if (opt.helmet) {
     const h = new THREE.SphereGeometry(0.155, 14, 10).toNonIndexed(); h.deleteAttribute('uv'); h.scale(0.95, 1.05, 1.1); h.translate(head.x, head.y + 0.1, head.z);

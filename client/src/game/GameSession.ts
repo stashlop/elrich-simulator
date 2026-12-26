@@ -7,8 +7,8 @@ import type { GameEvent, InputCmd, LocationSnapshot, MatchResult, MatchStart, Se
 import type { Net } from '../multiplayer/Net';
 import type { Input } from './Input';
 import { prefs } from './prefs';
-import { faceFor, type Stage } from './Stage';
-import { resolveLook } from '../characters/looks';
+import type { Stage } from './Stage';
+import { FACES, resolveLook } from '../characters/looks';
 import { Actor } from './Actor';
 import { Bedroom } from './Bedroom';
 import { Hud, type Label } from '../ui/Hud';
@@ -31,10 +31,10 @@ export class GameSession {
   onFinale: () => void = () => {};
 
   constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
-    this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = m.players.find(p => p.role === 'elrich')?.look ?? mine.look;
+    this.role = m.role; const E = this.isE; const mine = m.players.find(p => p.id === m.you)!; m.players.forEach((p, i) => { const a = new Actor(s, p.id, s.avatar(p.role, p.look, i)); this.actors.set(p.id, a); }); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = resolveLook('elrich', (m.players.find(p => p.role === 'elrich') ?? mine).look);
     const sp = E ? s.world.spawns.elrich : s.world.spawns.friends[m.players.filter(p => p.role !== 'elrich').indexOf(mine)] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: E ? 0.9 : 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: !E, hidden: -1, ride: 0, anim: 0 }; this.prev.set(sp.x, this.st.y, sp.z);
     input.reset(); input.yaw = E ? Math.PI : 1.35; this.st.yaw = sp.yaw || (E ? Math.PI : 0); input.pitch = 0.03; this.reconnected = m.elapsed > 3; this.bedLen = E ? 6 : 8.5; this.intro = E ? 11.5 : HEAD_START; this.skipped = this.reconnected && (E || m.elapsed > HEAD_START); this.now = m.elapsed;
-    if (!this.skipped && m.elapsed < this.bedLen) { const i = E ? m.players.findIndex(p => p.role !== 'elrich') : m.players.indexOf(mine), q = m.players[i]; this.sleeper = q.name; this.bed = new Bedroom(s.assets, resolveLook(q.role, q.look, i), faceFor(q.role, i), s.audio); s.engine.show(this.bed, 1.25); }
+    if (!this.skipped && m.elapsed < this.bedLen) { const i = E ? m.players.findIndex(p => p.role !== 'elrich') : m.players.indexOf(mine), q = m.players[i]; this.sleeper = q.name; const l = resolveLook(q.role, q.look, i); this.bed = new Bedroom(s.assets, l, FACES[l.who], s.audio); s.engine.show(this.bed, 1.25); }
     const hud = this.hud = new Hud(ui, m.role, map); hud.onMark = (x, z) => this.net.action({ a: 'mark', x, z }); hud.onChat = i => { this.net.chat(i); hud.toggleChat(false); }; hud.onAnswer = () => this.answer(); hud.onRide = () => this.ride(); hud.onCloseMap = () => this.toggleMap(false);
     hud.torchKey(m.settings.time === 'night');
     if (this.reconnected) hud.toast('WELCOME BACK', 'Your seat was kept. Carry on.', 'good');
