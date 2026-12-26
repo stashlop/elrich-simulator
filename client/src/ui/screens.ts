@@ -6,7 +6,7 @@ import type { NetStatus } from '../multiplayer/Net';
 import { h, mmss } from './dom';
 import { CREDITS } from './credits';
 
-export interface MenuActions { play(): void; create(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; credits(): void; name(v: string): void }
+export interface MenuActions { play(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; credits(): void; name(v: string): void }
 
 export function loadingScreen() {
   const bar = h('i'), what = h('small', null, 'Finding a seat near the window'), root = h('div.screen.loading', null, h('div.board', null, h('span', { lang: 'mr' }, 'विरार'), h('strong', null, 'VIRAR'), h('small', null, 'NEXT STATION: 7 KM ON FOOT')), h('div.track', null, bar), what);
@@ -23,7 +23,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
     h('div.name-board', null, h('span', { lang: 'mr' }, 'एलरिच सिम्युलेटर'), h('h1', null, 'ELRICH SIMULATOR'), h('p', null, 'THE 7 KM ESCAPE')),
     h('p.tagline', null, '3 friends. 1 lost guy. 7 kilometres. 0% battery.'),
     h('nav.led-board', { 'aria-label': 'Main menu' }, h('div.dep.head', null, h('span', null, 'PF'), h('b', null, 'DEPARTURES'), h('em', null, 'REMARK')),
-      row('1', 'PLAY ONLINE', '4 PLAYERS', a.play), row('2', 'CREATE ROOM', 'WITH FRIENDS', a.create), row('3', 'JOIN ROOM', 'HAVE A CODE', () => { joinForm.hidden = !joinForm.hidden; if (!joinForm.hidden) code.focus(); }), joinForm, err, row('4', 'HOW TO PLAY', '2 MIN READ', a.how), row('5', 'SETTINGS', '', a.settings), row('6', 'CREDITS', '', a.credits)),
+      row('1', 'PLAY ONLINE', '4 PLAYERS', a.play), row('2', 'CREATE ROOM', 'WITH FRIENDS', a.create), row('3', 'JOIN ROOM', 'HAVE A CODE', () => { joinForm.hidden = !joinForm.hidden; if (!joinForm.hidden) code.focus(); }), joinForm, err, row('4', 'EXPLORE VIRAR', 'ALONE, NO MATCH', a.explore), row('5', 'HOW TO PLAY', '2 MIN READ', a.how), row('6', 'SETTINGS', '', a.settings), row('7', 'CREDITS', '', a.credits)),
     h('label.who', null, 'Travelling as', name), status);
   return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected to game server' : s === 'connecting' ? 'Connecting to game server…' : 'Game server unreachable. Retrying…'; } };
 }
@@ -77,4 +77,4 @@ export function settingsScreen(close: () => void, apply: () => void) {
   return panel('Settings', close, h('section', null, h('h3', null, 'Picture'), h('div.opt', null, h('span', null, 'Quality'), q), tick('Lower quality automatically when slow', 'autoQuality'), range('Field of view', 'fov', 60, 95, 1, v => v + '°'), tick('Camera shake', 'shake')), h('section', null, h('h3', null, 'Sound'), range('Overall', 'master', 0, 1, 0.05), range('Music', 'music', 0, 1, 0.05), range('Effects', 'sfx', 0, 1, 0.05), tick('Spoken announcements', 'voice')), h('section', null, h('h3', null, 'Controls'), range('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), tick('Invert vertical look', 'invertY'), tick('Debug overlay (F3)', 'debug')));
 }
 export const creditsScreen = (close: () => void) => panel('Credits', close, h('p', null, 'All downloaded assets are stored with the game and used under the licences below. Rickshaws, stalls, station, signs, clothing and the town itself were made for this game. Full list with links: ASSET_CREDITS.md in the source.'), ...CREDITS.map(([t, l]) => h('section', null, h('h3', null, t), h('ul', null, l.map(x => h('li', null, x))))));
-export function pauseScreen(a: { resume(): void; settings(): void; how(): void; leave(): void }) { return h('div.screen.pause', null, h('div.sheet', null, h('h2', null, 'Paused for you'), h('p', null, 'The match keeps running for everyone else.'), h('button.primary.big', { onclick: a.resume }, 'Continue'), h('button', { onclick: a.settings }, 'Settings'), h('button', { onclick: a.how }, 'How to play'), h('button.danger', { onclick: a.leave }, 'Leave match'))); }
+export function pauseScreen(a: { resume(): void; settings(): void; how(): void; leave(): void }, solo = false) { return h('div.screen.pause', null, h('div.sheet', null, h('h2', null, solo ? 'Paused' : 'Paused for you'), h('p', null, solo ? 'You are exploring on your own.' : 'The match keeps running for everyone else.'), h('button.primary.big', { onclick: a.resume }, 'Continue'), h('button', { onclick: a.settings }, 'Settings'), h('button', { onclick: a.how }, 'How to play'), h('button.danger', { onclick: a.leave }, solo ? 'Back to menu' : 'Leave match'))); }

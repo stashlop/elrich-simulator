@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Assets } from '../assets/Assets';
 import { makeGoodsAtlas, makeGrille, makeSignAtlas } from './signs';
 
-export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'tile' | 'wood' | 'flat' | 'gloss' | 'glass' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint';
+export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'tile' | 'wood' | 'flat' | 'gloss' | 'glass' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint' | 'water';
 
 const NOISE = /* glsl */`
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -46,6 +46,7 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
     asphalt: acg('Asphalt026C', 0.3), lane: pbr('worn_asphalt', {}, 0.35, true), paver: pbr('brick_pavement_02', {}, 0.3, true), dirt: pbr('dirt', {}, 0.25, true), grass: pbr('sparse_grass', {}, 0.25, true), concrete: pbr('concrete_floor_painted', {}, 0.4),
     plasterA: pbr('plastered_wall', {}, 0.34, false, 0.7), plasterB: pbr('painted_plaster_wall', {}, 0.3, false, 0.7), plasterC: pbr('blue_plaster_weathered', {}, 0.3, false, 0.8), moss: pbr('worn_mossy_plasterwall', {}, 0.3), brick: pbr('red_brick_03', {}, 0.3), shutter: pbr('painted_metal_shutter', { metalness: 0.15 }, 0.3), tin: pbr('corrugated_iron', { metalness: 0.45, side: THREE.DoubleSide }, 0.35), tile: pbr('concrete_pavement', {}, 0.25, true), wood: pbr('wood_planks_dirt', {}, 0.2),
     flat: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), 0.22), gloss: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }), 0.15), paint: weather(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 0.2),
+    water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, envMapIntensity: 0.45 }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.35, envMapIntensity: 0.7 }),
     sign: new THREE.MeshStandardMaterial({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6, vertexColors: true }), goods: new THREE.MeshStandardMaterial({ map: goods, emissiveMap: goods, emissive: 0xffddaa, emissiveIntensity: 0.22, roughness: 0.8, vertexColors: true }),
     grille: new THREE.MeshStandardMaterial({ map: grille, alphaTest: 0.45, roughness: 0.6, metalness: 0.3, vertexColors: true, side: THREE.DoubleSide }), lit: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.5 }),

@@ -15,6 +15,16 @@ A browser game for exactly four players. Elrich gets off the train at Virar with
 
 ![The lobby, with a room code, match settings and the outfit picker](docs/images/lobby.jpg)
 
+## The town
+
+The walk follows the real road out of Virar West: Agashi Road from the station, Chhatrapati Shivaji Road, Bolinj Naka, the creek, then the long straight of Agashi Road through open fields to the village. Places come in their real order and on their real side of the road. The 3.9 km are shortened to 1.2 km, streets are straight on foot while the map shows the real bends, and the buildings themselves are invented.
+
+| | |
+|---|---|
+| ![North-up map of the route from Virar station to Agashi](docs/images/map.jpg)<br>The route, north up. | ![Agashi Road at the creek, with palms and open fields](docs/images/creek.jpg)<br>Agashi Road at the creek. |
+
+**Explore Virar** on the main menu lets you walk the whole map alone, with no match or timer. Press `M` and click the map to jump somewhere, `N` to change the time of day.
+
 ## Play on your computer
 
 You need [Node.js](https://nodejs.org) 20 or newer and a desktop browser with WebGL 2 (Chrome, Edge or Firefox).
@@ -121,7 +131,7 @@ The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pa
 
 ## Move the destination
 
-Friends' houses are places in the invented town, not real addresses. The host picks A, B or C in the lobby. To change them, edit the destinations in `shared/world.ts`.
+Friends' houses are invented buildings, not real addresses. The host picks A, B or C in the lobby. To change them, edit the destinations in `shared/world.ts`.
 
 ## Project layout
 
@@ -137,4 +147,4 @@ Friends' houses are places in the invented town, not real addresses. The host pi
 
 `/?view` opens a free camera for inspecting the town without a server.
 
-Asset licences: [ASSET_CREDITS.md](ASSET_CREDITS.md).
+Asset licences: [ASSET_CREDITS.md](ASSET_CREDITS.md). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).

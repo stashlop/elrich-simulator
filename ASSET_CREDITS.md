@@ -108,6 +108,10 @@ Models marked CC BY 3.0 require attribution. It is given here and on the Credits
 
 The town layout, buildings, railway station, trains, auto-rickshaws, food stalls, shop signs, clothing patterns, caps, glasses, backpacks, dead phone, map, interface, horn, heartbeat, rain, whoosh and thump sounds were created in code for this project. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
 
+## Map data
+
+The route, its bends, the order of places and most road and locality names are based on [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL). Distances are shortened and buildings are invented.
+
 ## Sources that could not be used
 
 Mixamo and Sketchfab need a personal login to download, so Quaternius' CC0 characters and animations are used instead. Kenney's site refused automated downloads; the same CC0 sound pack came from OpenGameArt. No GTA or other commercial game assets are included.

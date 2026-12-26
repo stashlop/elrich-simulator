@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../../../shared/rng';
-import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, type Building, type Prop, type World } from '../../../shared/world';
+import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, RURAL_X, type Building, type Prop, type World } from '../../../shared/world';
 import { addBuilding, WALLS, type Extras } from './buildings';
 import { col, GeoBuilder } from './GeoBuilder';
 import { averageColor, type Mat } from './materials';
@@ -67,7 +67,7 @@ export class City {
     const put = (k: string, x: number, y: number, z: number, r: number, sc = 1, tint?: THREE.Color) => { const l = inst.get(k), p = { x, y, z, r, s: sc, tint }; if (l) l.push(p); else inst.set(k, [p]); };
     const ex: Extras = { prop: (k, x, y, z, r, sc) => { if (!far || k === 'tank') put(k, x, y, z, r, sc); }, openShop: (b, i) => this.hideShops.has(b.id + '_' + i) };
     for (const b of s.buildings) addBuilding(g, b, ex, far);
-    const SMALL = new Set(['pot', 'gas', 'trash', 'boxes', 'chairs', 'planter', 'bricks', 'drum', 'bin', 'bench', 'crates', 'stumps', 'pipe']);
+    const SMALL = new Set(['pot', 'gas', 'trash', 'boxes', 'chairs', 'planter', 'bricks', 'drum', 'bin', 'bench', 'crates', 'stumps', 'pipe', 'reeds', 'swings', 'slide']);
     for (const p of s.props) {
       if (p.k === 'divider') { const L = p.s!, a = p.x - L / 2; g.box('flat', a, 0, -0.35, a + L, 0.22, 0.35, col('#8d8a83')); const n = Math.max(1, Math.round(L / 1.6)); for (let i = 0; i < n; i++) g.box('flat', a + i * L / n, 0.22, -0.13, a + (i + 1) * L / n, 0.62, 0.13, col(i % 2 ? '#17181a' : '#e3b516')); continue; }
       if (far && (SMALL.has(p.k) || p.k.startsWith('stall_'))) continue; const k = p.k === 'tree' ? 'tree' + (p.v ?? 0) : p.k; const r = new Rng((p.x * 31 + p.z * 17) | 0);
@@ -82,16 +82,16 @@ export class City {
 
   private ground(): THREE.Group {
     const w = this.world, G = new Chunks(), r = new Rng(3); let g = G.at(NaN);
-    g.floor('dirt', -8, -190, 1290, 190, -0.03, col('#b9a98f'), 0.18);
+    g.floor('dirt', -8, -190, 1290, 190, -0.03, col('#b9a98f'), 0.18); g.floor('grass', RURAL_X, 153, 1160, 420, -0.01, MARSH, 0.2); g.floor('grass', RURAL_X, -190, 1290, -153, -0.01, LAWN, 0.2); g.floor('grass', 1160, 153, 1290, 190, -0.01, LAWN, 0.2);
     for (const q of w.roads) { const h = q.w / 2; if (q.alongX) g.floor(q.main ? 'asphalt' : 'lane', q.x0 - 4, q.z0 - h, q.x1 + 4, q.z0 + h, q.main ? 0.012 : 0.006, col(q.main ? '#c9c6c2' : '#cfcac2'), 0.16); else g.floor('lane', q.x0 - h, q.z0, q.x0 + h, q.z1, 0.0, col('#c8c4bd'), 0.16); }
     // pavements and painted kerbs around each block
-    for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) { const x0 = CROSS[i] + CROSS_W / 2, x1 = CROSS[i + 1] - CROSS_W / 2, z0 = LONG[j] + LONG_W[j] / 2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2, t = 2.2; g = G.at(x0); const c = col('#cbbfae');
+    for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) { const x0 = CROSS[i] + CROSS_W / 2, x1 = CROSS[i + 1] - CROSS_W / 2, z0 = LONG[j] + LONG_W[j] / 2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2, t = 2.2; g = G.at(x0); const c = col('#cbbfae'); if (x0 > RURAL_X) { for (const [a, b, d, e] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) g.floor('dirt', a, b, d, e, 0.014, col('#a8987c'), 0.3); continue; }
       for (const [a, b, d, e] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) g.floor('paver', a, b, d, e, 0.022, c, 0.4); const main = j === 1 || j === 2;
       for (const z of [z0, z1]) if (main && Math.abs(z) < 10) { for (let x = x0 + 3; x < x1 - 3; x += 1.5) g.box('flat', x, 0, z - 0.09, x + 1.5, 0.11, z + 0.09, col((x / 1.5 | 0) % 2 ? '#1b1b1b' : '#dcb21c'), 0.3); } else g.box('flat', x0 + 2, 0, z - 0.07, x1 - 2, 0.08, z + 0.07, col('#98938a')); }
-    g = G.at(NaN); for (const q of w.grounds) g.floor(q.kind === 'park' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'park' ? col('#a9b27a') : col('#cfc4b2'), 0.2);
+    g = G.at(NaN); for (const q of w.grounds) if (q.kind === 'water') g.floor('water', q.x0, q.z0, q.x1, q.z1, 0.03, col('#35504d')); else g.floor(q.kind === 'park' || q.kind === 'marsh' ? 'grass' : q.kind === 'dirt' ? 'dirt' : 'tile', q.x0, q.z0, q.x1, q.z1, 0.016, q.kind === 'marsh' ? MARSH : q.kind === 'park' ? LAWN : col('#cfc4b2'), 0.2);
     // markings: lane dashes, zebra crossings, stop lines
-    const y = 0.02, paint = col('#d8d4c8'); for (let x = 74; x < 1250; x += 6) for (const z of [-4.65, 4.65]) if (!CROSS.some(c => Math.abs(c - x) < 7)) g.floor('flat', x, z - 0.07, x + 2.6, z + 0.07, y, paint);
-    for (const c of CROSS) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) G.at(c).floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
+    const y = 0.02, paint = col('#d8d4c8'); for (let x = 74; x < 1250; x += 6) for (const z of x > RURAL_X ? [-4.65, 0, 4.65] : [-4.65, 4.65]) if (!CROSS.some(c => Math.abs(c - x) < 7)) g.floor('flat', x, z - 0.07, x + 2.6, z + 0.07, y, paint);
+    for (const c of CROSS) if (c <= RURAL_X || c >= 1150) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) G.at(c).floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
     for (let k = 0; k < 420; k++) { const x = r.range(70, 1250), z = r.pick([...LONG, 0]) + r.range(-3, 3), s = r.range(0.4, 2.2); G.at(x).floor(r.chance(0.5) ? 'asphalt' : 'dirt', x, z, x + s * 1.4, z + s, 0.024, col(r.chance(0.5) ? '#77736d' : '#8f7f69'), 0.3); }
     const out = new THREE.Group(); for (const { mat, geo } of G.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = true; out.add(m); } return out;
   }
@@ -102,6 +102,7 @@ export class City {
       g.box(w.style === 2 ? 'brick' : 'moss', x0, 0, z0, x1, w.h, z1, w.style === 2 ? col('#cdb9a8') : c, 0.35, 'b', col('#7d7668')); g.box('flat', x0 - 0.05, w.h, z0 - 0.05, x1 + 0.05, w.h + 0.09, z1 + 0.05, col('#8f887b')); const L = alongX ? x1 - x0 : z1 - z0;
       for (let q = 0; q <= L; q += 3.2) { const px = alongX ? x0 + q : w.x0, pz = alongX ? w.z0 : z0 + q; g.box('flat', px - 0.17, 0, pz - 0.17, px + 0.17, w.h + 0.16, pz + 0.17, c); }
       if (r.chance(0.35) && L > 8 && alongX) { const q = signUV(r.int(0, 23)), a = x0 + r.range(1, L - 5); for (const s of [-1, 1]) { const z = w.z0 + s * 0.128; if (s > 0) g.quad('sign', [a, 0.45, z], [a + 3, 0.45, z], [a + 3, 1.55, z], [a, 1.55, z], col('#d8d0c0'), q); else g.quad('sign', [a + 3, 0.45, z], [a, 0.45, z], [a, 1.55, z], [a + 3, 1.55, z], col('#d8d0c0'), q); } } }
+    for (const s of this.world.signs) { const g = G.at(s.x), x = s.face & 1, hw = s.w / 2, y0 = s.y - s.h / 2, y1 = s.y + s.h / 2; g.box('flat', s.x - (x ? 0.05 : hw), y0, s.z - (x ? hw : 0.05), s.x + (x ? 0.05 : hw), y1, s.z + (x ? hw : 0.05), col('#2b2d30'), 0.3, ''); if (s.posts) for (const q of [-hw, hw]) { const a = s.x + (x ? 0 : q), b = s.z + (x ? q : 0); g.box('flat', a - 0.12, 0, b - 0.12, a + 0.12, y1 + 0.1, b + 0.12, col(x ? '#8d9296' : '#c9b48a')); } }
     const out = new THREE.Group(); for (const { mat, geo } of G.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = m.castShadow = mat !== 'sign'; out.add(m); } return out;
   }
   /** Sagging overhead cables between the electric poles. */
@@ -112,6 +113,7 @@ export class City {
   private makeSignals() { const g = new THREE.CircleGeometry(0.115, 16); for (const x of SIGNALS) for (const [dx, dz, rr] of [[-5.4, -9.2, 0], [5.4, 9.2, Math.PI]]) for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ['#ff2a1c', '#ffb01f', '#22e06a'][i] })); m.position.set(x + dx, 4.32 - i * 0.31, dz + Math.cos(rr) * 0.29); m.rotation.y = rr; m.userData.i = i; this.root.add(m); this.signals.push({ m, x }); } }
   setSignal(state: string) { const n = state === 'red' ? 0 : state === 'amber' ? 1 : 2; for (const s of this.signals) s.m.visible = s.m.userData.i === n; }
   private makeSigns() {
+    for (const s of this.world.signs) { const w = 1024, h = Math.max(100, Math.round(w * s.h / s.w)), t = board([{ t: s.mr, px: h * 0.42, y: 0.33, dev: true }, { t: s.en, px: h * 0.4, y: 0.74, dev: s.w > 15 }], w, h, s.bg, s.fg), m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: s.posts ? 0.1 : 0.3, roughness: 0.55 })); m.rotation.y = s.face * Math.PI / 2; m.position.set(s.x + [0, 1, 0, -1][s.face] * 0.06, s.y, s.z + [1, 0, -1, 0][s.face] * 0.06); this.root.add(m); }
     // direction boards at junctions, plus the society name over each possible home
     for (const p of this.world.props) if (p.k === 'busstand') { const t = board([{ t: 'बस थांबा  ·  BUS STAND', px: 96, y: 0.34 }, { t: 'FIRST BUS 5:40 AM', px: 52, y: 0.76 }], 1024, 220, '#a7362b', '#fff3dc'), m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.6), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 })); m.position.set(p.x, 2.78, p.z + 1.205); this.root.add(m); }
     for (const p of this.world.props) if (p.k === 'signboard') { const nx = this.world.areaName(p.x + 90, 0), t = board([{ t: '↑ ' + nx, px: 74, y: 0.3 }, { t: `घर ${(7 * (1 - (p.x - 60) / 1200)).toFixed(1)} KM`, px: 78, y: 0.7, dev: true }], 768, 300, '#0f6a40', '#ffffff'); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 0.94), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); m.position.set(p.x, 2.5, p.z + 0.045); this.root.add(m); const n = m.clone(); n.rotation.y = Math.PI; n.position.z = p.z - 0.035; this.root.add(n); }
@@ -120,6 +122,7 @@ export class City {
 }
 /** Geometry split into 150 m stretches of town; at(NaN) is for pieces that run the whole length. */
 class Chunks { private m = new Map<number, GeoBuilder>(); at(x: number) { const k = Number.isNaN(x) ? -99 : Math.floor(x / 150); let g = this.m.get(k); if (!g) this.m.set(k, g = new GeoBuilder()); return g; } build() { return [...this.m.values()].flatMap(g => g.build()); } }
+const MARSH = new THREE.Color(0.62, 0.95, 0.3), LAWN = new THREE.Color(0.6, 1.0, 0.36);
 const CAR_COL = ['#e6e3dc', '#9aa0a5', '#7d1f1c', '#24466e', '#303236', '#c3c5c6', '#55683a', '#cdb892'].map(c => new THREE.Color(c));
 const NO_SHADOW = /pot|gas|trash|ac$|dish|carton|pcrate/;
 export { CAR_COL };

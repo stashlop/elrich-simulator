@@ -14,8 +14,10 @@ export interface Wall { x0: number; z0: number; x1: number; z1: number; h: numbe
 export interface Stall { kind: 'chai' | 'panipuri' | 'juice' | 'vadapav' | 'fruit' | 'paan'; x: number; z: number; front: Face }
 export interface Dest { id: number; name: string; doorX: number; doorZ: number; gateX: number; gateZ: number; building: number }
 export interface Road { x0: number; z0: number; x1: number; z1: number; w: number; main: boolean; alongX: boolean }
-export interface Ground { kind: 'park' | 'dirt' | 'paved'; x0: number; z0: number; x1: number; z1: number }
+export interface Ground { kind: 'park' | 'dirt' | 'paved' | 'marsh' | 'water'; x0: number; z0: number; x1: number; z1: number }
 export interface Area { name: string; x: number; z: number }
+/** A lettered board. On posts it is a gate or a road gantry, otherwise it hangs on a building. */
+export interface Sign { mr: string; en: string; x: number; y: number; z: number; face: Face; w: number; h: number; bg: string; fg: string; posts?: boolean }
 
 export const CROSS = [70, 165, 250, 355, 450, 560, 645, 750, 850, 955, 1045, 1150, 1250];
 export const LONG = [-150, -75, 0, 75, 150];
@@ -26,32 +28,61 @@ export const FLOOR_H = 3.1;
 export const PLATFORM_Y = 0.9;
 export const MAIN_LANES = [{ z: -3.1, dir: 1 }, { z: -6.2, dir: 1 }, { z: 3.1, dir: -1 }, { z: 6.2, dir: -1 }];
 export const MAIN_X0 = 66, MAIN_X1 = 1254;
-export const SIGNALS = [250, 560, 850, 1150];
+export const SIGNALS = [165, 355, 560, 750];
+/** From here on the town is behind you: no kerbs, no divider, few lamps. */
+export const RURAL_X = 850;
+/** The stream that Agashi Road crosses just before the open fields. */
+export const CREEK = { x0: 861, x1: 875 };
+
+/** The walk follows the real road out of Virar West: Agashi Road, Chhatrapati Shivaji Road, Bolinj Naka, then Agashi Road
+ *  through open fields. Its 3.87 km are squeezed to 1.2 km here, keeping every place in its real order and on its real side
+ *  (-z is left of the walk). Collision needs a straight grid, so the bends live in `bend`, which the maps use. */
+export const ROUTE_M = 3870, ROUTE_SCALE = 1190 / ROUTE_M;
+export const routeKm = (x: number) => Math.max(0, Math.min(ROUTE_M, (x - 66) / ROUTE_SCALE)) / 1000;
+const TURNS: [number, number, number][] = [[580, 750, 0.813], [830, 1000, 0.717]], HEAD0 = 2.48; // [from x, to x, radians to the right]
+/** Direction of the road on a north-up map at x: 0 is east, positive turns clockwise. */
+export const bend = (x: number) => TURNS.reduce((a, [p, q, t]) => a + t * Math.max(0, Math.min(1, (x - p) / (q - p))), HEAD0);
 
 /** The empty bus stand on the forecourt where the three friends begin. It opens towards +z. */
 export const BUS_STAND = { x: 50, z: -31.2 };
 
-export const AREA_NAMES = [
-  ['Lotus Lake Road', 'Old Post Lane', 'Station Road (East)', 'Bazaar Gully', 'Bhaji Market'],
-  ['Neem Tree Lane', 'Tailor Gully', 'Panipuri Corner', 'Mobile Repair Gully', 'Municipal School Road'],
-  ['Coconut Lane', 'Water Tank Road', 'Vada Pav Junction', 'Cinema Gully', 'Cricket Maidan'],
-  ['Mango Tree Lane', 'Rickshaw Stand Road', 'Highway Naka', 'Hardware Lane', 'Sunday Market'],
-  ['Hilltop Road', 'Chawl No. 7', 'Tea Stall Circle', 'Garden Society Road', 'Talao Road'],
-  ['Farm Side Road', 'Bungalow Lane', 'Big Banyan Stop', 'Sai Colony Road', 'Creek Road'],
+/** Road and locality names at each distance along the walk, one per long road from left to right. Most are real (OpenStreetMap). */
+export const AREA_NAMES: [number, string[]][] = [
+  [120, ['Virar ST Stand', 'ST Stand Road', 'Agashi Road, Station End', 'Viva College Road', 'Ram Mandir Road']],
+  [290, ['Virat Nagar', 'Virat Nagar Road', 'Agashi Road, Science Garden', 'Tirupati Nagar Road', 'Mangalwar Bazaar']],
+  [420, ['Yashwant Nagar Road', 'MHADA Ground', 'Chhatrapati Shivaji Road', 'Premium Park Road', 'Central Park Ground']],
+  [545, ['Virar Garden Road South', 'Virar Garden Road', 'Shivaji Road, Gokul Township', 'Gokul Township', 'Gokul Township North']],
+  [650, ['Chawlapath Ali', 'Christian Ali Road', 'Shivaji Road, Bolinj', 'Bolinj Village', 'Bolinj North']],
+  [755, ['Bolinj Nanbhat Road', 'Bolinj Sopara Road', 'Bolinj Naka', 'Padmavati Nagar Road', 'Padmavati Nagar']],
+  [870, ['Navapur Umbergothan Road', 'Creek Lane', 'Agashi Road, Creek Bridge', 'Creek Track', 'Creek Fields']],
+  [980, ['Nandakhal', 'Nandakhal Road', 'Agashi Road, Open Fields', 'Marsh Track', 'The Marsh']],
+  [1095, ['Coconut Wadi', 'Coconut Wadi Lane', 'Agashi Road, Long Straight', 'Field Track', 'The Far Marsh']],
+  [1205, ['Chalpeth Road', 'Agashi Wadi', 'Agashi', 'Agashi Village Lane', 'Agashi North']],
 ];
+/** What stands in each block, station to Agashi, left (-z) to right (+z). */
+type Plot = 'depot' | 'mixed' | 'low' | 'chawl' | 'society' | 'tall' | 'ground' | 'garden' | 'construction' | 'market' | 'wadi' | 'marsh' | 'home0' | 'home1' | 'home2';
+const PLAN: [Plot, Plot, Plot, Plot][] = [
+  ['depot', 'mixed', 'mixed', 'ground'], ['chawl', 'mixed', 'mixed', 'chawl'], ['ground', 'mixed', 'garden', 'market'], ['society', 'ground', 'mixed', 'ground'],
+  ['society', 'mixed', 'tall', 'tall'], ['chawl', 'mixed', 'tall', 'construction'], ['construction', 'low', 'low', 'chawl'], ['wadi', 'low', 'society', 'society'],
+  ['wadi', 'wadi', 'marsh', 'marsh'], ['home0', 'wadi', 'marsh', 'marsh'], ['wadi', 'home1', 'marsh', 'marsh'], ['wadi', 'low', 'wadi', 'home2'],
+];
+/** Public grounds and parks, by column_row of PLAN. */
+const GROUNDS: Record<string, [string, string]> = { '0_3': ['बाबा मैदान', 'BABA GROUND'], '2_0': ['विराट नगर उद्यान', 'VIRAT NAGAR PARK'], '3_1': ['म्हाडा मैदान', 'MHADA GROUND'], '3_3': ['सेंट्रल पार्क मैदान', 'CENTRAL PARK GROUND'] };
+/** The hospitals that really line this road, by kind only: [x, side, Marathi, English]. */
+const CLINICS: [number, number, string, string][] = [[139, -1, 'बाल रुग्णालय', "CHILDREN'S HOSPITAL"], [150, 1, 'कान नाक घसा रुग्णालय', 'ENT HOSPITAL'], [206, -1, 'नेत्रालय', 'EYE HOSPITAL'], [230, 1, 'प्रसूतिगृह', 'MATERNITY HOME'], [270, -1, 'रुग्णालय व आय.सी.यू.', 'HOSPITAL & ICU'], [292, -1, 'अस्थिरोग रुग्णालय', 'ORTHOPAEDIC HOSPITAL'], [418, 1, 'बाल रुग्णालय', "CHILDREN'S HOSPITAL"], [522, -1, 'रुग्णालय', 'HOSPITAL'], [590, -1, 'नर्सिंग होम', 'NURSING HOME'], [738, -1, 'मेडिकल स्टोअर्स', '24 HOUR MEDICAL STORE']];
 
 export const PROP_BOX: Record<string, [number, number, number]> = { // length(x at r=0), width(z), height
   car_hatch: [4.0, 1.8, 1.45], car_sedan: [4.4, 1.8, 1.4], car_suv: [4.5, 1.9, 1.75], car_taxi: [4.4, 1.8, 1.5], covered_car: [4.4, 1.85, 1.4], truck: [6.4, 2.3, 2.7], bus: [9.5, 2.5, 3.0],
   auto: [2.7, 1.35, 1.72], scooter: [1.8, 0.65, 1.05], scooter_b: [1.8, 0.65, 1.05], motorcycle: [2.0, 0.7, 1.05],
   crates: [1.6, 1.1, 1.05], drum: [1.3, 1.3, 1.5], bin: [1.9, 0.75, 1.0], lamp: [0.24, 0.24, 6], pole: [0.34, 0.34, 8], tree: [0.6, 0.6, 5], palm: [0.44, 0.44, 7], barrier: [1.5, 0.6, 0.85],
-  bench: [1.3, 0.55, 0.48], utility: [0.9, 0.55, 1.4], bricks: [1.8, 1.0, 0.95], pipe: [2.6, 1.3, 1.25], handcart: [2.2, 1.2, 0.95], signal: [0.26, 0.26, 4.5], bushes: [2.4, 1.3, 1.1], chairs: [0.6, 0.6, 0.8], signboard: [2.4, 0.2, 3], pot: [0.4, 0.4, 0.5],
+  bench: [1.3, 0.55, 0.48], utility: [0.9, 0.55, 1.4], bricks: [1.8, 1.0, 0.95], pipe: [2.6, 1.3, 1.25], handcart: [2.2, 1.2, 0.95], signal: [0.26, 0.26, 4.5], bushes: [2.4, 1.3, 1.1], chairs: [0.6, 0.6, 0.8], signboard: [2.4, 0.2, 3], swings: [3.4, 1.6, 2.3], slide: [3.6, 0.9, 1.9], pot: [0.4, 0.4, 0.5],
 };
-const SEE_THROUGH = new Set(['lamp', 'pole', 'tree', 'palm', 'bench', 'scooter', 'scooter_b', 'motorcycle', 'signal', 'chairs', 'signboard', 'pot', 'handcart']);
+const SEE_THROUGH = new Set(['lamp', 'pole', 'tree', 'palm', 'bench', 'scooter', 'scooter_b', 'motorcycle', 'signal', 'chairs', 'signboard', 'pot', 'handcart', 'swings', 'slide']);
 const NO_COLLIDE = new Set(['chairs', 'pot', 'trash', 'boxes', 'bushes_deco', 'gas', 'planter']);
 
 export class World {
   boxes: Box[] = []; buildings: Building[] = []; props: Prop[] = []; hides: HideSpot[] = []; walls: Wall[] = []; stalls: Stall[] = []; dests: Dest[] = [];
-  roads: Road[] = []; grounds: Ground[] = []; areas: Area[] = []; autos: { x: number; z: number }[] = [];
+  roads: Road[] = []; grounds: Ground[] = []; areas: Area[] = []; signs: Sign[] = []; autos: { x: number; z: number }[] = [];
   /** pedestrian circuits (rectangular sidewalk loops) */
   loops: { x0: number; z0: number; x1: number; z1: number }[] = [];
   spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }] };
@@ -130,7 +161,7 @@ export class World {
   private makeRoads() {
     LONG.forEach((z, i) => this.roads.push({ x0: 66, z0: z, x1: 1254, z1: z, w: LONG_W[i], main: i === 2, alongX: true }));
     CROSS.forEach(x => this.roads.push({ x0: x, z0: -153.5, x1: x, z1: 153.5, w: CROSS_W, main: false, alongX: false }));
-    AREA_NAMES.forEach((col, i) => col.forEach((name, j) => this.areas.push({ name, x: 165 + i * 200, z: LONG[j] })));
+    for (const [x, col] of AREA_NAMES) col.forEach((name, j) => this.areas.push({ name, x, z: LONG[j] }));
   }
 
   private makeStation() {
@@ -178,23 +209,32 @@ export class World {
   }
 
   private makeBlocks() {
-    const r = this.rng; const destCols = [9, 10, 11], destRow: Record<number, number> = { 9: 3, 10: 0, 11: 1 }; // three possible homes
+    const r = this.rng;
     for (let i = 0; i < CROSS.length - 1; i++) for (let j = 0; j < LONG.length - 1; j++) {
-      const x0 = CROSS[i] + CROSS_W / 2 + 2.2, x1 = CROSS[i + 1] - CROSS_W / 2 - 2.2, z0 = LONG[j] + LONG_W[j] / 2 + 2.2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2 - 2.2;
+      let x0 = CROSS[i] + CROSS_W / 2 + 2.2; const x1 = CROSS[i + 1] - CROSS_W / 2 - 2.2, z0 = LONG[j] + LONG_W[j] / 2 + 2.2, z1 = LONG[j + 1] - LONG_W[j + 1] / 2 - 2.2;
       this.loops.push({ x0: x0 - 1.1, z0: z0 - 1.1, x1: x1 + 1.1, z1: z1 + 1.1 });
-      const inner = j === 1 || j === 2;
-      if (destCols.includes(i) && destRow[i] === j) { this.society(x0, z0, x1, z1, destCols.indexOf(i)); continue; }
-      const roll = r.next();
-      if (inner) this.mixed(x0, z0, x1, z1, j === 1 ? 'z1' : 'z0');
-      else if (roll < 0.36) this.chawl(x0, z0, x1, z1);
-      else if (roll < 0.68) this.society(x0, z0, x1, z1);
-      else if (roll < 0.82) this.maidan(x0, z0, x1, z1);
-      else if (roll < 0.91) this.construction(x0, z0, x1, z1);
-      else this.market(x0, z0, x1, z1);
+      if (x0 < CREEK.x0 && x1 > CREEK.x1) { this.water(CREEK.x0, z0, CREEK.x1, z1); for (const z of [z0 - 0.3, z1 + 0.3]) this.wall(CREEK.x0 - 1.5, z, CREEK.x1 + 1.5, z, 1.05, 0); for (const z of [z0 + 8, z1 - 8]) this.prop('palm', x0 + 1.5, z); x0 = CREEK.x1 + 3; }
+      const side = j < 2 ? 'z1' : 'z0', k = PLAN[i][j];
+      switch (k) {
+        case 'mixed': this.mixed(x0, z0, x1, z1, side); break; case 'low': this.mixed(x0, z0, x1, z1, side, [1, i > 8 ? 2 : 3], i > 8 ? 0.6 : 0.92); break;
+        case 'chawl': this.chawl(x0, z0, x1, z1); break; case 'society': this.society(x0, z0, x1, z1); break; case 'tall': this.society(x0, z0, x1, z1, undefined, [6, 8]); break;
+        case 'home0': case 'home1': case 'home2': this.society(x0, z0, x1, z1, +k[4], [3, 4]); break;
+        case 'ground': this.maidan(x0, z0, x1, z1, i === 2 ? 'park' : 'dirt', GROUNDS[i + '_' + j], side); break;
+        case 'garden': { const m = x0 + 50; this.maidan(x0, z0, m, z1, 'park', ['सायन्स गार्डन', 'SCIENCE GARDEN'], side); this.maidan(m + 3, z0, x1, z1, 'dirt', ['विवा मैदान', 'VIVA GROUND'], side); break; }
+        case 'construction': this.construction(x0, z0, x1, z1); break; case 'market': this.market(x0, z0, x1, z1); this.gate((x0 + x1) / 2, z0 - 0.6, 2, 'मंगळवार बाजार', 'MANGALWAR BAZAAR', '#7a2b1c'); break;
+        case 'depot': this.depot(x0, z0, x1, z1); break; case 'wadi': this.wadi(x0, z0, x1, z1); break; case 'marsh': this.marsh(x0, z0, x1, z1); break;
+      }
     }
+    for (const [x, s, mr, en] of CLINICS) { // each board goes on the nearest shopfront that has none yet
+      const f: Face = s < 0 ? 0 : 2; let b: Building | null = null; for (const q of this.buildings) if (q.front === f && q.z * s > 0 && Math.abs(q.z) < 26 && Math.abs(q.x - x) < 24 && !this.signs.some(o => Math.abs(o.x - q.x) < 1 && o.z * s > 0) && (!b || Math.abs(q.x - x) < Math.abs(b.x - x))) b = q;
+      if (b) this.signs.push({ mr, en, x: b.x, y: 3.78, z: b.z - s * (b.d / 2 + 1.34), face: f, w: Math.min(7.5, b.w - 1), h: 0.95, bg: '#f4f7f5', fg: '#0b6b52' });
+    }
+    this.gantry(337, 'बोळींज ↑    आगाशी ↑', 'BOLINJ ↑    AGASHI ↑'); this.gantry(735, 'सोपारा ←    आगाशी ↑', 'SOPARA ←    AGASHI ↑'); this.gantry(1010, 'आगाशी ↑', 'AGASHI ↑');
     // outer rows close the world without a visible edge
-    for (const s of [-1, 1]) { let x = 66; while (x < 1262) { const w = r.range(12, 20); this.building(x, s > 0 ? 158 : -174, x + w - 0.6, s > 0 ? 174 : -158, r.int(2, 6), s > 0 ? 2 : 0, r.chance(0.5) ? 2 : 0, { outer: true }); x += w; } }
-    { let z = -174; while (z < 170) { const w = r.range(12, 18); this.building(1258, z, 1276, z + w - 0.6, r.int(3, 6), 3, 1, { outer: true }); z += w; } }
+    for (const s of [-1, 1]) { this.grounds.push({ kind: 'water', x0: CREEK.x0, x1: CREEK.x1, z0: s > 0 ? 156 : -190, z1: s > 0 ? 420 : -156 }); this.box(CREEK.x0, s * 154, CREEK.x1, s * 160, 0, 3, true); let x = 66; while (x < 1262) { const w = r.range(12, 20);
+      if (x + w > CREEK.x0 - 3) { const open = s > 0 && x < 1150; if (x > CREEK.x1 + 2 && !open && x + w < 1257) this.building(x + 2, s > 0 ? 160 : -170, x + w - 2, s > 0 ? 170 : -160, r.int(1, 2), s > 0 ? 2 : 0, 0, { outer: true, style: 4 }); if (x > CREEK.x1 || x + w < CREEK.x0) for (let k = 0; k < (open ? 5 : 2); k++) this.props.push({ k: r.chance(0.6) ? 'palm' : 'tree', x: x + r.range(0, w), z: s * r.range(open ? 162 : 173, open ? 225 : 186), r: 0, v: r.int(0, 3), s: r.range(0.9, 1.4) }); x += w; continue; }
+      this.building(x, s > 0 ? 158 : -174, x + w - 0.6, s > 0 ? 174 : -158, r.int(2, 6), s > 0 ? 2 : 0, r.chance(0.5) ? 2 : 0, { outer: true }); x += w; } }
+    { let z = -174; while (z < 170) { const w = r.range(12, 18); this.building(1259, z + 1, 1269, z + w - 2, r.int(1, 2), 3, 0, { outer: true, style: 4 }); for (let k = 0; k < 2; k++) this.props.push({ k: 'palm', x: r.range(1271, 1284), z: z + r.range(0, w), r: 0, s: r.range(0.9, 1.3) }); z += w; } }
   }
 
   /** A row of adjoining buildings along x with narrow walkable gaps every few plots. */
@@ -207,13 +247,13 @@ export class World {
       x += w; if (x < x1 - 6) x += r.chance(gapP) ? r.range(1.7, 3) : 0.02;
     }
   }
-  private mixed(x0: number, z0: number, x1: number, z1: number, mainSide: 'z0' | 'z1') {
+  private mixed(x0: number, z0: number, x1: number, z1: number, mainSide: 'z0' | 'z1', F: [number, number] = [2, 5], shopP = 0.92) {
     const r = this.rng, dep = 13, back = 11, m = mainSide === 'z0';
     const a0 = m ? z0 : z1 - dep, b0 = m ? z1 - back : z0;
     const mid = r.range(x0 + 25, x1 - 25); // a guaranteed cut-through alley
-    this.row(x0, mid - 1.6, a0, a0 + dep, m ? 2 : 0, [2, 5], 0.92, [9, 15]); this.row(mid + 1.6, x1, a0, a0 + dep, m ? 2 : 0, [2, 5], 0.92, [9, 15]);
+    this.row(x0, mid - 1.6, a0, a0 + dep, m ? 2 : 0, F, shopP, [9, 15]); this.row(mid + 1.6, x1, a0, a0 + dep, m ? 2 : 0, F, shopP, [9, 15]);
     const mid2 = r.range(x0 + 20, x1 - 20);
-    this.row(x0, mid2 - 1.4, b0, b0 + back, m ? 0 : 2, [1, 4], 0.35, [8, 13]); this.row(mid2 + 1.4, x1, b0, b0 + back, m ? 0 : 2, [1, 4], 0.35, [8, 13]);
+    const B: [number, number] = [1, Math.min(4, F[1])]; this.row(x0, mid2 - 1.4, b0, b0 + back, m ? 0 : 2, B, 0.35, [8, 13]); this.row(mid2 + 1.4, x1, b0, b0 + back, m ? 0 : 2, B, 0.35, [8, 13]);
     const c0 = m ? z0 + dep : z0 + back, c1 = m ? z1 - back : z1 - dep; // service courtyard between the two rows
     let x = x0 + 5; while (x < x1 - 12) { const w = r.range(8, 15); if (r.chance(0.62)) this.building(x, c0 + 4, x + w, c1 - 4, r.int(1, 3), r.pick([0, 2] as Face[]), 0); x += w + r.range(3, 5); }
     this.clutter(x0, c0 + 0.4, x1, c1 - 0.4, 9); this.spots(x0, c0 + 1, x1, c1 - 1, 2);
@@ -223,22 +263,52 @@ export class World {
     for (let k = 0; k < rows; k++) { const z = z0 + k * (h + 3), mid = r.range(x0 + 15, x1 - 15); this.row(x0, mid - 1.4, z, z + h, k % 2 ? 0 : 2, [1, 3], 0.22, [6, 10], 0.35); this.row(mid + 1.4, x1, z, z + h, k % 2 ? 0 : 2, [1, 3], 0.22, [6, 10], 0.35); if (k < rows - 1) this.clutter(x0, z + h + 0.2, x1, z + h + 2.8, 4, true); }
     this.spots(x0, z0, x1, z1, 3);
   }
-  private society(x0: number, z0: number, x1: number, z1: number, dest?: number) {
+  private society(x0: number, z0: number, x1: number, z1: number, dest?: number, F: [number, number] = [4, 7]) {
     const r = this.rng, g = 3.2, gx = r.range(x0 + 22, x1 - 22), gx2 = r.range(x0 + 22, x1 - 22), gz = (z0 + z1) / 2;
     for (const [z, c] of [[z0, gx], [z1, gx2]] as const) { this.wall(x0, z, c - g, z, 1.9, 1); this.wall(c + g, z, x1, z, 1.9, 1); }
     for (const x of [x0, x1]) { this.wall(x, z0, x, gz - 2, 1.9, 1); this.wall(x, gz + 2, x, z1, 1.9, 1); }
     const W = x1 - x0, bw = 20, bd = 15; const towers: Building[] = [];
-    for (const [cx, cz, f] of [[x0 + 5, z0 + 6, 0], [x1 - 5 - bw, z0 + 6, 0], [x0 + 5, z1 - 6 - bd, 2], [x1 - 5 - bw, z1 - 6 - bd, 2]] as [number, number, Face][]) if (towers.length < 3 || W > 80) towers.push(this.building(cx, cz, cx + bw, cz + bd, r.int(4, 7), f, 0, { style: 2 }));
-    if (W > 88) { const cx = (x0 + x1) / 2; this.building(cx - 8, z0 + 8, cx + 8, z0 + 20, r.int(3, 5), 0, 0, { style: 2 }); }
+    for (const [cx, cz, f] of [[x0 + 5, z0 + 6, 0], [x1 - 5 - bw, z0 + 6, 0], [x0 + 5, z1 - 6 - bd, 2], [x1 - 5 - bw, z1 - 6 - bd, 2]] as [number, number, Face][]) if (towers.length < 3 || W > 80) towers.push(this.building(cx, cz, cx + bw, cz + bd, r.int(F[0], F[1]), f, 0, { style: 2 }));
+    if (W > 88) { const cx = (x0 + x1) / 2; this.building(cx - 8, z0 + 8, cx + 8, z0 + 20, r.int(3, F[1] < 5 ? 3 : 5), 0, 0, { style: 2 }); }
     for (let k = 0; k < 6; k++) this.prop(r.pick(['car_hatch', 'car_sedan', 'car_suv', 'scooter', 'covered_car']), x0 + 30 + k * (W - 60) / 5, gz + r.pick([-5.5, 5.5]), 0, false, { v: r.int(0, 5) });
     for (let k = 0; k < 8; k++) this.prop(r.chance(0.7) ? 'tree' : 'palm', r.range(x0 + 2, x1 - 2), r.pick([z0 + 2.2, z1 - 2.2, gz + 9, gz - 9]), 0, false, { v: r.int(0, 3), s: r.range(0.85, 1.2) });
     this.clutter(x0 + 2, z0 + 2, x1 - 2, z1 - 2, 8); this.spots(x0 + 2, z0 + 2, x1 - 2, z1 - 2, 3);
-    if (dest !== undefined) { const b = towers[dest === 1 ? 1 : 0]; b.dest = dest; b.floors = 6; const doorZ = b.front === 0 ? b.z + b.d / 2 + 0.9 : b.z - b.d / 2 - 0.9; this.dests.push({ id: dest, name: ['Garden Society, Wing A', 'Neem Tree CHS, Wing B', 'Bungalow Lane Apartments'][dest], doorX: b.x, doorZ, gateX: x0, gateZ: gz, building: b.id }); this.dests.sort((p, q) => p.id - q.id); }
+    if (dest !== undefined) { const b = towers[dest === 1 ? 1 : 0]; b.dest = dest; const doorZ = b.front === 0 ? b.z + b.d / 2 + 0.9 : b.z - b.d / 2 - 0.9; this.dests.push({ id: dest, name: ['Garden Society, Wing A', 'Neem Tree CHS, Wing B', 'Bungalow Lane Apartments'][dest], doorX: b.x, doorZ, gateX: x0, gateZ: gz, building: b.id }); this.dests.sort((p, q) => p.id - q.id); }
   }
-  private maidan(x0: number, z0: number, x1: number, z1: number) {
-    const r = this.rng, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; this.grounds.push({ kind: r.chance(0.5) ? 'park' : 'dirt', x0, z0, x1, z1 });
+  private water(x0: number, z0: number, x1: number, z1: number) { this.grounds.push({ kind: 'water', x0, z0, x1, z1 }); this.box(x0, z0, x1, z1, 0, 3, true); }
+  /** Name arch over an entrance in a wall that runs along x. */
+  private gate(x: number, z: number, face: Face, mr: string, en: string, bg = '#1d5c3a', w = 7.4) { this.signs.push({ mr, en, x, y: 3.5, z, face, w, h: 1.1, bg, fg: '#fff6dc', posts: true }); for (const s of [-1, 1]) this.box(x + s * w / 2 - 0.12, z - 0.12, x + s * w / 2 + 0.12, z + 0.12, 0, 3, true); }
+  /** Green direction board across the main road, for people walking away from the station. */
+  private gantry(x: number, mr: string, en: string) { this.signs.push({ mr, en, x, y: 6, z: 0, face: 3, w: 17.6, h: 1.7, bg: '#0f6a40', fg: '#ffffff', posts: true }); for (const s of [-1, 1]) this.box(x - 0.12, s * 8.8 - 0.12, x + 0.12, s * 8.8 + 0.12, 0, 5, true); }
+  /** The state bus stand next to the station: a long shed and a yard of parked buses. */
+  private depot(x0: number, z0: number, x1: number, z1: number) {
+    const r = this.rng, cx = (x0 + x1) / 2; this.grounds.push({ kind: 'paved', x0, z0, x1, z1 }); this.wall(x0, z0, x1, z0, 1.9, 1); for (const x of [x0, x1]) { this.wall(x, z0, x, z0 + 22, 1.9, 1); this.wall(x, z0 + 27, x, z1, 0.8, 2); } this.wall(x0, z1, cx - 7, z1, 0.8, 2); this.wall(cx + 7, z1, x1, z1, 0.8, 2);
+    const b = this.building(x0 + 12, z0 + 5, x1 - 12, z0 + 15, 1, 0, 5); this.signs.push({ mr: 'विरार बस स्थानक', en: 'VIRAR ST BUS STAND', x: b.x, y: 4.3, z: z0 + 15.4, face: 0, w: 14, h: 1.6, bg: '#a7281f', fg: '#fff3dc' });
+    for (let k = 0; k < 7; k++) if (r.chance(0.75)) this.prop('bus', x0 + 8 + k * (x1 - x0 - 16) / 6, z0 + 29, Math.PI / 2); for (const s of [-1, 1]) this.prop('lamp', cx + s * 22, z1 - 6); for (let k = 0; k < 4; k++) this.prop('bench', x0 + 18 + k * 12, z0 + 16.6, 0); this.spots(x0 + 2, z0 + 17, x1 - 2, z1 - 4, 3, ['crates', 'drum', 'bin']);
+  }
+  /** Village houses with tiled roofs, each in its own plot of palms, around a pond as in the old wadis here. */
+  private wadi(x0: number, z0: number, x1: number, z1: number) {
+    const r = this.rng, n = Math.max(2, Math.floor((x1 - x0) / 23)), W = (x1 - x0) / n, cz = (z0 + z1) / 2; this.grounds.push({ kind: 'park', x0, z0, x1, z1 });
+    { const px = r.range(x0 + 12, x1 - 24); this.water(px, cz - 3, px + r.range(8, 12), cz + 3.5); }
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+      const a = x0 + i * W, w = Math.min(W - 7, r.range(9, 13)), d = r.range(8, 10), hx = a + r.range(3, W - w - 3), edge = s < 0 ? z0 : z1, hz = edge - s * r.range(6, 8), lo = s < 0 ? hz : hz - d; this.building(hx, lo, hx + w, lo + d, r.int(1, 2), s < 0 ? 2 : 0, 0, { style: 4 });
+      this.wall(a + 0.6, edge, a + W / 2 - 1.8, edge, 0.8, 0); this.wall(a + W / 2 + 1.8, edge, a + W - 0.6, edge, 0.8, 0); for (let k = 0; k < 5; k++) this.prop(r.chance(0.68) ? 'palm' : 'tree', r.range(a + 1, a + W - 1), edge - s * r.pick([r.range(1.5, 5), r.range(18, 26)]), 0, false, { v: r.int(0, 3), s: r.range(0.9, 1.35) });
+    }
+    this.clutter(x0 + 2, z0 + 2, x1 - 2, z1 - 2, 7); this.spots(x0 + 3, z0 + 3, x1 - 3, z1 - 3, 4, ['bushes', 'bushes', 'drum', 'handcart']);
+  }
+  /** The open wetland beside Agashi Road: pools, reeds, a few palms and nowhere much to hide. */
+  private marsh(x0: number, z0: number, x1: number, z1: number) {
+    const r = this.rng; this.grounds.push({ kind: 'marsh', x0, z0, x1, z1 }); const pools: Ground[] = [];
+    for (let k = 0; k < 14 && pools.length < 5; k++) { const w = r.range(10, 24), d = r.range(6, 14), x = r.range(x0 + 5, x1 - 5 - w), z = r.range(z0 + 6, z1 - 6 - d); if (!this.free(x + w / 2, z + d / 2, w / 2, d / 2, 3.5)) continue; this.water(x, z, x + w, z + d); pools.push(this.grounds[this.grounds.length - 1]); }
+    for (const p of pools) for (let k = 0; k < 16; k++) { const q = r.chance(0.6), x = q ? r.range(p.x0, p.x1) : r.pick([p.x0 - 0.5, p.x1 + 0.5]), z = q ? r.pick([p.z0 - 0.5, p.z1 + 0.5]) : r.range(p.z0, p.z1); this.props.push({ k: 'reeds', x, z, r: r.range(0, 6), s: r.range(0.7, 1.3) }); }
+    for (let k = 0; k < 26; k++) { const x = r.range(x0, x1), z = r.range(z0, z1); if (this.free(x, z, 0.4, 0.4)) this.props.push({ k: 'reeds', x, z, r: r.range(0, 6), s: r.range(0.5, 1) }); }
+    for (let k = 0; k < 7; k++) this.prop(r.chance(0.7) ? 'palm' : 'tree', r.range(x0 + 1, x1 - 1), r.pick([z0 + 1.5, z1 - 1.5, r.range(z0, z1)]), 0, false, { v: r.int(0, 3), s: r.range(0.8, 1.3) });
+    this.spots(x0 + 3, z0 + 2, x1 - 3, z1 - 3, 5, ['bushes', 'bushes', 'bushes', 'pipe']);
+  }
+  private maidan(x0: number, z0: number, x1: number, z1: number, kind: 'park' | 'dirt', name: [string, string], side: 'z0' | 'z1') {
+    const r = this.rng, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; this.grounds.push({ kind, x0, z0, x1, z1 }); this.gate(cx, side === 'z0' ? z0 : z1, side === 'z0' ? 2 : 0, name[0], name[1]);
     for (const z of [z0, z1]) { this.wall(x0, z, cx - 4, z, 0.8, 2); this.wall(cx + 4, z, x1, z, 0.8, 2); } for (const x of [x0, x1]) { this.wall(x, z0, x, cz - 4, 0.8, 2); this.wall(x, cz + 4, x, z1, 0.8, 2); }
-    this.props.push({ k: 'stumps', x: cx - 9, z: cz, r: 0 }, { k: 'stumps', x: cx + 9, z: cz, r: 0 }, { k: 'pitch', x: cx, z: cz, r: 0 });
+    if (kind === 'park') { this.prop('swings', cx - 9, cz + 6, 0); this.prop('slide', cx + 8, cz + 8, 0); this.prop('swings', cx + 6, cz - 9, 0); } else this.props.push({ k: 'stumps', x: cx - 9, z: cz, r: 0 }, { k: 'stumps', x: cx + 9, z: cz, r: 0 }, { k: 'pitch', x: cx, z: cz, r: 0 });
     for (let k = 0; k < 20; k++) { const e = r.chance(0.5); this.prop('tree', e ? r.range(x0 + 2, x1 - 2) : r.pick([x0 + 3, x1 - 3, x0 + 9]), e ? r.pick([z0 + 3, z1 - 3, z0 + 8, z1 - 8]) : r.range(z0 + 3, z1 - 3), 0, false, { v: r.int(0, 3), s: r.range(0.95, 1.5) }); }
     for (let k = 0; k < 5; k++) this.prop('bench', r.range(x0 + 6, x1 - 6), r.pick([z0 + 1.6, z1 - 1.6]), 0);
     this.spots(x0 + 4, z0 + 3, x1 - 4, z1 - 3, 5, ['bushes', 'bushes', 'pipe', 'drum']);
@@ -268,17 +338,17 @@ export class World {
   private makeStreetFurniture() {
     const r = this.rng;
     // main-road divider with gaps at every junction
-    for (let i = 0; i < CROSS.length - 1; i++) { const a = CROSS[i] + 9, b = CROSS[i + 1] - 9, m = (a + b) / 2; for (const [p, q] of [[a, m - 2.5], [m + 2.5, b]]) { this.box(p, -0.35, q, 0.35, 0, 0.62, true); this.props.push({ k: 'divider', x: (p + q) / 2, z: 0, r: 0, s: q - p }); } }
+    for (let i = 0; i < CROSS.length - 1; i++) { if (CROSS[i] >= RURAL_X) break; const a = CROSS[i] + 9, b = CROSS[i + 1] - 9, m = (a + b) / 2; for (const [p, q] of [[a, m - 2.5], [m + 2.5, b]]) { this.box(p, -0.35, q, 0.35, 0, 0.62, true); this.props.push({ k: 'divider', x: (p + q) / 2, z: 0, r: 0, s: q - p }); } }
     for (const x of SIGNALS) for (const [dx, dz, rr] of [[-5.4, -9.2, 0], [5.4, 9.2, Math.PI]]) this.prop('signal', x + dx, dz, rr);
     // lamps, poles, trees and stalls on the kerb line (pedestrian loops run closer to the buildings)
-    for (let x = 84; x < 1245; x += 27) for (const s of [-1, 1]) if (!CROSS.some(c => Math.abs(c - x) < 7)) this.prop('lamp', x, s * 8.5, s > 0 ? Math.PI : 0);
+    for (let x = 84; x < 1245; x += 27) for (const s of [-1, 1]) if (!CROSS.some(c => Math.abs(c - x) < 7) && (x < RURAL_X || x > 1150 || (s < 0 && Math.round((x - 84) / 27) % 2))) this.prop('lamp', x, s * 8.5, s > 0 ? Math.PI : 0);
     LONG.forEach((lz, j) => { if (j === 2) return; const h = LONG_W[j] / 2 + 0.35; for (let x = 80; x < 1245; x += 31) if (!CROSS.some(c => Math.abs(c - x) < 7)) this.prop('pole', x, lz + h, 0); });
     const kinds: Stall['kind'][] = ['chai', 'panipuri', 'vadapav', 'juice', 'fruit', 'paan'];
-    for (let i = 0; i < CROSS.length - 1; i++) {
-      for (const s of [-1, 1]) { const x = r.range(CROSS[i] + 14, CROSS[i + 1] - 14); this.stall(r.pick(kinds), x, s * 9.0, s > 0 ? 2 : 0) && this.prop('chairs', x + 1.8, s * 9.2, 0, false); }
+    for (let i = 0; i < CROSS.length - 1; i++) { const wild = CROSS[i] >= RURAL_X && i < 11;
+      for (const s of [-1, 1]) { if (wild && (s > 0 || i % 2)) continue; const x = r.range(CROSS[i] + 14, CROSS[i + 1] - 14); this.stall(r.pick(kinds), x, s * 9.0, s > 0 ? 2 : 0) && this.prop('chairs', x + 1.8, s * 9.2, 0, false); }
       // parked vehicles along the kerbs of the side roads
-      for (const j of [0, 1, 3, 4]) for (let k = 0; k < 4; k++) { const s = r.pick([-1, 1]); this.prop(r.pick(['car_hatch', 'car_sedan', 'auto', 'scooter', 'motorcycle', 'car_suv', 'covered_car', 'truck', 'scooter_b']), r.range(CROSS[i] + 10, CROSS[i + 1] - 10), LONG[j] + s * (LONG_W[j] / 2 - 1.05), s > 0 ? Math.PI : 0, false, { v: r.int(0, 5) }); }
-      if (i % 3 === 1) { const x = CROSS[i] + 12; for (let k = 0; k < 3; k++) this.prop('auto', x + k * 3.4, 7.1 + 1.9, 0); this.autos.push({ x: x + 3, z: 7.4 }); }
+      for (const j of [0, 1, 3, 4]) for (let k = 0; k < (wild ? (j < 2 ? 1 : 0) : 4); k++) { const s = r.pick([-1, 1]); this.prop(r.pick(['car_hatch', 'car_sedan', 'auto', 'scooter', 'motorcycle', 'car_suv', 'covered_car', 'truck', 'scooter_b']), r.range(CROSS[i] + 10, CROSS[i + 1] - 10), LONG[j] + s * (LONG_W[j] / 2 - 1.05), s > 0 ? Math.PI : 0, false, { v: r.int(0, 5) }); }
+      if (i % 3 === 1 && !wild || i === 11) { const x = CROSS[i] + 12; for (let k = 0; k < 3; k++) this.prop('auto', x + k * 3.4, 7.1 + 1.9, 0); this.autos.push({ x: x + 3, z: 7.4 }); }
       for (const j of [1, 3]) if (r.chance(0.6)) this.prop(r.chance(0.5) ? 'tree' : 'palm', r.range(CROSS[i] + 9, CROSS[i + 1] - 9), LONG[j] - (LONG_W[j] / 2 + 0.4), 0, false, { v: r.int(0, 3) });
       if (r.chance(0.5)) this.prop('signboard', CROSS[i] + 6, 9.0, 0, false, { v: i });
     }
