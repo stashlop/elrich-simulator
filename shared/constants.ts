@@ -28,6 +28,9 @@ export const GATE_RADIUS = 34; // the watchman does not let the friends wait at 
 
 export const DELAYS = { easy: 30, normal: 90, hard: 180 } as const;
 export type Difficulty = keyof typeof DELAYS;
+/** How good the practice bots are. */
+export const LEVELS = ['easy', 'normal', 'hard'] as const;
+export type Level = (typeof LEVELS)[number];
 export const LOCATION_INTERVAL = 32;
 /** Elrich: a borrowed power bank wakes his phone long enough to see his friends' shared locations. */
 export const BANK = { uses: 2, secs: 15, pause: 70 };

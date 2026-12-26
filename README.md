@@ -76,7 +76,9 @@ Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-P
 
 **Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
 
-**Practice bots** is a separate host option for testing alone. Bots are always named `[BOT]`.
+**Play solo** is a match for one person. Pick Elrich or one of the friends, a difficulty and the time of day, and bots play everybody else.
+
+**Practice bots** is a host option that fills the empty seats of a private room, with their skill next to it. Bots are always named `[BOT]`.
 
 ## Roles
 
@@ -161,6 +163,7 @@ npm test
 npm run test:e2e -- caught
 npm run test:e2e -- home
 npx tsx tests/e2e/reconnect.ts
+npx tsx tests/e2e/solo.ts elrich http://127.0.0.1:8787
 ```
 
 The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` walks the full route and takes about six minutes.

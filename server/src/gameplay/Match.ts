@@ -13,7 +13,7 @@ import { botThink, newBrain, type BotBrain } from './bots';
 
 // The map is identical for every match, so share it across rooms.
 let shared: { world: World; nav: NavGrid; ambient: Ambient; fields: Map<number, Float32Array> } | null = null;
-export function sharedWorld() { if (!shared) { const world = new World(); shared = { world, nav: new NavGrid(world), ambient: new Ambient(world), fields: new Map() }; } return shared; }
+export function sharedWorld() { if (!shared) { const world = new World(); const nav = new NavGrid(world); shared = { world, nav, ambient: new Ambient(world), fields: new Map(world.dests.map(d => [d.id, nav.field(d.doorX, d.doorZ)])) }; } return shared; }
 
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
@@ -35,6 +35,7 @@ export class Match {
   readonly stats: MatchStats = { time: 0, distanceKm: 0, locationUpdates: 0, wrongTurns: 0, hides: 0, sightings: 0, misses: 0, searches: 0, whiffs: 0, events: 0 };
   bank: { x: number; z: number } | null = null; private banks = BANK.uses; private bankAt = HEAD_START; phoneUntil = 0; guise = 0; guiseUntil = 0; private fixes: MatchResult['fixes'] = []; private spotLog: MatchResult['spots'] = [];
   decoy: Decoy | null = null; private clones = CLONE.uses; private cloneCd = 0; private fakeUntil = -99; /** Which of the two ids Elrich himself is using. */ private twin = false; private fooled = 0;
+  /** Where a bot last recognised somebody as Elrich. The bots tell each other, as friends on a call would. */ lead: { x: number; z: number; vx: number; vz: number; t: number } | null = null;
   readonly director: EventDirector; result: MatchResult | null = null;
 
   constructor(lobby: LobbyPlayer[], readonly settings: RoomSettings, private send: Send, private onEnd: (r: MatchResult) => void) {
@@ -43,7 +44,7 @@ export class Match {
     if (!s.fields.has(this.dest.id)) s.fields.set(this.dest.id, this.nav.field(this.dest.doorX, this.dest.doorZ)); this.field = s.fields.get(this.dest.id)!;
     let fi = 0;
     this.players = lobby.map(p => { const sp = p.role === 'elrich' ? this.world.spawns.elrich : this.world.spawns.friends[fi++]; const y = p.role === 'elrich' ? 0.9 : 0;
-      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: 0, hold: { anim: -1, until: 0 }, slowUntil: 0, slow: 1, catchCd: 0, chaiCd: 0, searching: null, seesUntil: -1, near: false, missed: false, bubble: null, chatCd: 0, markCd: 0, gate: false, rideCd: 0, camCd: 0, far: 0, searches: 0, whiffs: 0, spots: 0, path: [], torch: settings.time === 'night', brain: p.bot ? newBrain() : undefined,
+      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: 0, hold: { anim: -1, until: 0 }, slowUntil: 0, slow: 1, catchCd: 0, chaiCd: 0, searching: null, seesUntil: -1, near: false, missed: false, bubble: null, chatCd: 0, markCd: 0, gate: false, rideCd: 0, camCd: 0, far: 0, searches: 0, whiffs: 0, spots: 0, path: [], torch: settings.time === 'night', brain: p.bot ? newBrain(settings.level) : undefined,
         st: { x: sp.x, y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: p.role === 'elrich' ? Math.PI : sp.yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: p.role !== 'elrich', hidden: -1, ride: 0, anim: 0 } }; });
     this.elrich = this.players.find(p => p.role === 'elrich')!; this.friends = this.players.filter(p => p !== this.elrich);
     this.D0 = this.nav.distAt(this.field, this.elrich.st.x, this.elrich.st.z); this.minDist = this.D0;
@@ -140,7 +141,7 @@ export class Match {
     s.speedMul = 1; p.b = b; p.camYaw = yaw; stepPlayer(s, b, yaw, DT, this.world, 'elrich');
   }
   private vanish(by?: MPlayer) {
-    const d = this.decoy; if (!d) return; this.decoy = null; this.cloneCd = this.t + CLONE.pause; const s = d.p.st, e = this.elrich;
+    const d = this.decoy; if (!d) return; this.decoy = null; if (this.lead && Math.hypot(this.lead.x - d.p.st.x, this.lead.z - d.p.st.z) < 12) this.lead = null; this.cloneCd = this.t + CLONE.pause; const s = d.p.st, e = this.elrich;
     for (const q of this.players) if (q === e || (d.sees.get(q.id) ?? -1) > this.t) { this.ev(q, { k: 'poof', x: s.x, y: s.y, z: s.z }); if (!by && q !== e) this.ev(q, { k: 'toast', title: 'HE VANISHED!', text: 'That was only a clone. The real one is somewhere else.', tone: 'funny' }); }
     if (by) { this.fooled++; this.toFriends({ k: 'toast', title: 'IT WAS A CLONE!', text: `${by.name} grabbed thin air. The real Elrich is still out there.`, tone: 'funny' }); }
     this.ev(e, { k: 'toast', title: by ? 'THEY GRABBED YOUR CLONE' : undefined, text: by ? `${by.name} is holding nothing. Keep going!` : 'Your clone is gone.', tone: by ? 'good' : 'info' });

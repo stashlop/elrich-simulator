@@ -4,8 +4,10 @@ import type { EntityState } from '../../../shared/types';
 import { Avatar } from '../characters/Avatar';
 import { npcLook } from '../characters/looks';
 import type { Stage } from './Stage';
+import type { Engine } from './Engine';
 
 type Sample = EntityState & { t: number };
+const TIP = new THREE.Vector3();
 /** Hands are busy: the torch is put away. */
 const AWAY = new Set<number>([ANIM.hide, ANIM.sitting, ANIM.caught, ANIM.celebrate, ANIM.stumble]);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,6 +27,12 @@ export class Actor {
   wear(n: number) { if (n === this.worn) return; this.worn = n; const old = this.av; if (this.usual) { this.av = this.usual; this.usual = null; old.dispose(); } if (n) { const l = npcLook(n, false); this.usual = this.av; this.usual.root.visible = false; this.av = new Avatar(this.s.assets, l.look, { face: l.face }); this.s.engine.scene.add(this.av.root); } this.av.root.visible = false; }
   /** Gone at once, instead of fading out with the last snapshots. */
   drop() { this.buf = []; this.hide(); }
+  /** The player's own torch. Right up against a wall the light starts at the eyes instead of inside the wall, and eyes adjust to the glare. */
+  shine(e: Engine) {
+    const w = this.s.world, c = e.camera.position, p = TIP.copy(this.av.tip), d = this.av.beam, R = 4; p.lerp(c, 1 - Math.max(0, Math.min(1, w.raycast(c.x, c.y, c.z, p.x + (p.x - c.x) * 0.3, p.y + (p.y - c.y) * 0.3, p.z + (p.z - c.z) * 0.3) * 1.3 - 0.3)));
+    const far = w.raycast(p.x, p.y, p.z, p.x + d.x * R, p.y + d.y * R, p.z + d.z * R) * R, g = d.y < -0.05 ? (p.y - this.pos.y) / -d.y : R, k = Math.max(0.12, Math.min(1, Math.min(far, g) / 3.2)); this.dim += (k - this.dim) * 0.15; e.torch(0, p, d, this.dim, far > 1);
+  }
+  private dim = 1;
   hide() { this.lit = this.visible = this.av.root.visible = false; if (this.auto) this.auto.visible = false; this.bubble = undefined; }
   place(x: number, y: number, z: number, yaw: number, anim: number, speed: number, dt: number, show = true) {
     if (!this.alive) return; const fresh = !this.visible; this.visible = true; const d = fresh ? 0 : Math.hypot(x - this.pos.x, z - this.pos.z); this.pos.set(x, y, z); this.yaw = fresh ? yaw : this.yaw + wrap(yaw - this.yaw) * Math.min(1, dt * 14); this.anim = anim; this.speed += (speed - this.speed) * Math.min(1, dt * 12); const r = this.av.root; r.visible = show; r.position.copy(this.pos); r.rotation.y = this.yaw;

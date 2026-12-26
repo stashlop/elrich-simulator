@@ -16,7 +16,7 @@ button.danger{background:#5c2018}button.danger:hover{background:#7a2a1f}
 :focus-visible{outline:3px solid var(--board);outline-offset:2px}
 input,select{background:#0f0d09;border:1px solid #5a4f3c;border-radius:4px;padding:8px 10px}
 kbd{display:inline-block;min-width:24px;padding:2px 6px 0;border-radius:3px;background:var(--paper);color:var(--ink);font:600 14px/20px var(--disp);text-align:center;box-shadow:0 2px 0 #a59a80}
-.screen{position:absolute;inset:0;pointer-events:auto;display:flex}
+.screen{position:absolute;inset:0;z-index:5;pointer-events:auto;display:flex}
 .err{color:#ffb3a1;min-height:1.4em;font-weight:600}
 
 /* enamel nameboard */
@@ -60,6 +60,7 @@ kbd{display:inline-block;min-width:24px;padding:2px 6px 0;border-radius:3px;back
 .sheet h2{font:700 34px/1.05 var(--disp)}.sheet p{color:#d8cdb5;max-width:62ch}
 .queue,.pause,.panel{align-items:center;justify-content:center;background:rgba(16,13,9,.55)}.pause,.panel{z-index:30}.panel{background:rgba(16,13,9,.78)}
 .pause .sheet{display:grid;gap:10px;max-width:380px}
+.solo{display:grid;gap:8px;margin-top:14px}.solo fieldset{margin-top:8px}.solo legend{font:600 17px/1.3 var(--disp);color:#dccfae;margin-bottom:4px}.solo p{font-size:15px;color:#cbbfa6;min-height:2.6em}
 .acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .seats{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:20px 0 14px}.seats li{position:relative;height:104px;border-radius:12px 12px 3px 3px;background:#2d281f;border-bottom:9px solid #433a2c;display:grid;align-items:end;justify-items:center;padding-bottom:5px;transition:background-color .3s,border-color .3s;color:#a89d86}.seats span{font:600 17px/1 var(--disp)}.seats i{position:absolute;top:17px;width:25px;height:25px;border-radius:50%;background:currentColor;opacity:0;transition:opacity .3s}.seats i::after{content:"";position:absolute;top:28px;left:-9px;width:43px;height:21px;border-radius:21px 21px 0 0;background:currentColor}.seats .on{background:var(--board);border-color:#b48c06;color:var(--ink)}.seats .on i{opacity:1}
 .queue .tip{text-align:left;margin-top:18px;padding-top:14px;border-top:1px solid #3a3328;color:#cbbfa6}

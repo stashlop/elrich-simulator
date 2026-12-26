@@ -1,4 +1,4 @@
-import { FRIEND_ROLES, type RoleId } from '../../../shared/constants';
+import { FRIEND_ROLES, LEVELS, type RoleId } from '../../../shared/constants';
 import type { Ack, LobbyPlayer, LobbyState, Look, RoomSettings } from '../../../shared/types';
 import { Match } from '../gameplay/Match';
 
@@ -39,7 +39,7 @@ export class Room {
   apply(id: string, s: Partial<RoomSettings>) {
     const m = this.members.find(p => p.id === id); if (!m?.host || this.phase !== 'lobby' || !s) return; const o = this.settings;
     if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty; if (s.time && ['evening', 'afternoon', 'night', 'monsoon'].includes(s.time)) o.time = s.time;
-    if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean' && !this.isPublic) o.bots = s.bots; this.sync();
+    if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean' && !this.isPublic) o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; this.sync();
   }
   start(id: string | null): Ack {
     const m = this.members.find(p => p.id === id); if (id !== null && !m?.host) return { ok: false, error: 'Only the host can start the game.' };
