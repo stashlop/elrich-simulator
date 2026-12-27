@@ -1,0 +1,8 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
+import { coast, Land, SEA_Y } from '../../client/src/world/land'; import { CLOUD0 } from '../../client/src/world/clouds'; import { BOUNDS } from '../../shared/world';
+const t0 = performance.now(), land = new Land(), took = performance.now() - t0;
+test('the land around the town never comes up through its streets', () => { for (let x = BOUNDS.x0 - 20; x <= BOUNDS.x1 + 20; x += 7) for (let z = -188; z <= 188; z += 7) { const h = land.height(x, z); assert.ok(h < -0.04, `${h.toFixed(2)} m at ${x}, ${z}`); } });
+test('there are real hills in the east, all below the clouds', () => { let top = -99; for (let x = -2600; x < -300; x += 20) for (let z = -2200; z < 2200; z += 20) top = Math.max(top, land.height(x, z)); assert.ok(top > 120, `highest hill ${top.toFixed(0)} m`); assert.ok(top < CLOUD0 - 10, `highest hill ${top.toFixed(0)} m`); });
+test('the shore meets the sea where the waves expect it', () => { for (let z = -2000; z < 2000; z += 90) { const c = coast(z); assert.ok(land.height(c - 40, z) > SEA_Y); assert.ok(land.height(c + 60, z) < SEA_Y); } });
+test('every slope gets a sensible amount of light', () => { land.light(new THREE.Vector3(0.4, 0.1, 0.9).normalize()); const m = land.root.children[0] as THREE.Mesh, v = m.geometry.attributes.aVis.array as Float32Array; let dark = 0; for (let i = 0; i < v.length; i += 2) { assert.ok(v[i] >= 0 && v[i] <= 1 && v[i + 1] > 0.3); if (v[i] < 0.2) dark++; } assert.ok(dark > 500, 'a low sun leaves some slopes in shadow'); });
+test('and it is made quickly', () => { assert.ok(took < 4000, `${took.toFixed(0)} ms`); console.log(`land made in ${took.toFixed(0)} ms`); });

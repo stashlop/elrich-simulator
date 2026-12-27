@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import type { TimeOfDay } from '../../../shared/types';
+
+const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+/** Colour grade: tinted shadows and highlights, a soft film curve, vignette and fine grain, plus the red edge of danger. Never lifts the dark, so midnight hides the same things on every setting. */
+export const Grade = { uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uV: { value: 0.32 }, uDanger: { value: 0 }, uT: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uShadow: { value: new THREE.Color(1, 1, 1) }, uLight: { value: new THREE.Color(1, 1, 1) }, uSat: { value: 1.08 }, uGrain: { value: 0.02 } }, vertexShader: VS,
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float uV,uDanger,uT,uSat,uGrain;uniform vec3 uTint,uShadow,uLight;varying vec2 vUv;
+    float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 q=vUv-.5;float d=dot(q,q),l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb=mix(vec3(l),c.rgb,uSat);c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.22);c.rgb*=mix(uShadow,uLight,smoothstep(.08,.72,l))*uTint;
+      c.rgb*=1.-uV*smoothstep(.12,.62,d);float g=h(gl_FragCoord.xy+fract(uT)*vec2(311.,173.))-.5;c.rgb+=g*uGrain*(.25+sqrt(max(l,0.)))*(1.-l*.6);c.rgb=mix(c.rgb,vec3(.62,.06,.03),uDanger*smoothstep(.1,.5,d)*(.32+.12*sin(uT*7.)));gl_FragColor=c;}` };
+const LOOK: Record<TimeOfDay, [string, string, number, number]> = { evening: ['#dfeaff', '#fff0dc', 1.14, 0.022], afternoon: ['#eef6ff', '#fff9ec', 1.1, 0.014], night: ['#f2f8ff', '#fff6e8', 1.08, 0.022], monsoon: ['#eafaf6', '#f8fbf4', 0.92, 0.024] };
+export function look(p: ShaderPass, t: TimeOfDay) { const [s, l, sat, g] = LOOK[t], u = p.uniforms; u.uShadow.value.set(s).convertLinearToSRGB(); u.uLight.value.set(l).convertLinearToSRGB(); u.uSat.value = sat; u.uGrain.value = g; }
+
+/** Smears the picture along the way each point moved since the last frame, like a camera shutter that stays open for half of it. */
+export class MotionBlur extends ShaderPass {
+  private last = new THREE.Matrix4(); private at = new THREE.Vector3(); private ready = false;
+  constructor(private cam: THREE.PerspectiveCamera, depth: THREE.Texture) {
+    super({ uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uMove: { value: new THREE.Matrix4() }, uK: { value: 0 } }, vertexShader: VS, fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform mat4 uMove;uniform float uK;varying vec2 vUv;
+      void main(){float z=texture2D(tDepth,vUv).r;vec4 c=texture2D(tDiffuse,vUv);if(z<.081){gl_FragColor=c;return;} /* the player's own hands move with the camera */
+        vec4 p=uMove*vec4(vec3(vUv,z)*2.-1.,1.);if(p.w<=0.){gl_FragColor=c;return;}vec2 v=(vUv-(p.xy/p.w*.5+.5))*uK;float l=length(v);if(l<.0004){gl_FragColor=c;return;}v*=min(1.,.03/l);float n=1.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+        for(int i=0;i<8;i++){vec2 u=vUv+v*((float(i)+.5+j)/8.-.5);float s=step(.081,textureLod(tDepth,u,0.).r);c+=textureLod(tDiffuse,u,0.)*s;n+=s;}gl_FragColor=c/n;}` }); this.uniforms.tDepth.value = depth;
+  }
+  /** Call before rendering. Cuts and teleports are not motion. */
+  step(dt: number) {
+    const c = this.cam, u = this.uniforms; c.updateMatrixWorld(); const vp = new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), jump = this.at.distanceTo(c.position) > 14; u.uMove.value.copy(vp).invert().premultiply(this.last); /* worked out here, in double precision, so that a still camera gives a still picture */ u.uK.value = 0.5 * Math.min(1.5, 0.0167 / Math.max(0.004, dt)); this.enabled = this.ready && !jump; this.last.copy(vp); this.at.copy(c.position); this.ready = true;
+  }
+}
