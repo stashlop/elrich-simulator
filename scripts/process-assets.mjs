@@ -1,5 +1,5 @@
 // Converts the raw download cache into optimised, game-ready assets in public/assets.
-// usage: node scripts/process-assets.mjs [chars|anims|props|pizza|textures|audio]
+// usage: node scripts/process-assets.mjs [anims|props|pizza|textures|audio]
 import fs from 'node:fs'; import path from 'node:path';
 import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -7,63 +7,11 @@ import { dedup, prune, resample, weld, simplify, textureCompress, meshopt, join,
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { CACHE, POLY_HAVEN_MODELS, POLY_HAVEN_TEXTURES, POLY_PIZZA, AMBIENTCG, HDRIS } from './fetch-assets.mjs';
-import { readMesh, makeWardrobe } from './tailor.mjs';
 
 const OUT = path.resolve('public/assets');
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-const CH = path.join(CACHE, 'chars/Universal_Base_Characters_Standard_');
 const size = f => (fs.statSync(f).size / 1024 | 0) + 'KB';
-
-/** Load a gltf while ignoring its textures (the pack has inconsistent file names; we rebind our own). */
-async function loadBare(file) {
-  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-  delete j.images; delete j.textures; delete j.samplers; j.materials = j.materials.map(m => ({ name: m.name }));
-  const res = {}; for (const b of j.buffers) res[b.uri] = new Uint8Array(fs.readFileSync(path.join(path.dirname(file), decodeURIComponent(b.uri))));
-  return io.readJSON({ json: j, resources: res });
-}
-
-async function chars() {
-  for (const sex of ['Male', 'Female']) {
-    const doc = await loadBare(path.join(CH, `Base_Characters/Godot_-_UE/Superhero_${sex}_FullBody.gltf`));
-    const root = doc.getRoot(), skin = root.listSkins()[0], buf = root.listBuffers()[0];
-    const names = skin.listJoints().map(j => j.getName()), jx = Object.fromEntries(names.map((n, i) => [n, i]));
-    const parentOf = root.listNodes().find(n => n.getMesh() && /SuperHero_|Superhero_/i.test(n.getName())), host = parentOf.getParentNode() || root.listScenes()[0];
-    const bodyPrim = parentOf.getMesh().listPrimitives()[0];
-    const wardrobe = makeWardrobe(readMesh(bodyPrim), jx, sex === 'Female');
-    const mats = {}; const mat = n => mats[n] ||= doc.createMaterial(n);
-    const add = (name, mesh, material) => {
-      const acc = (type, arr) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buf);
-      const f = k => new Float32Array(mesh.verts.flatMap(v => v[k]));
-      const prim = doc.createPrimitive().setAttribute('POSITION', acc('VEC3', f('p'))).setAttribute('NORMAL', acc('VEC3', f('n'))).setAttribute('TEXCOORD_0', acc('VEC2', f('uv')))
-        .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(mesh.verts.flatMap(v => v.j)))).setAttribute('WEIGHTS_0', acc('VEC4', f('w')))
-        .setIndices(acc('SCALAR', new Uint16Array(mesh.tris.flat()))).setMaterial(mat(material));
-      host.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin));
-      return mesh.tris.length;
-    };
-    const rep = Object.entries(wardrobe).map(([n, m]) => n + ':' + add(n, m, n.startsWith('Skin') ? 'Skin' : n));
-    parentOf.dispose();
-    for (const n of root.listNodes()) if (n.getMesh()) { if (/^Eyebrows/.test(n.getName())) n.getMesh().listPrimitives()[0].setMaterial(mat('Hair')); if (/^Eyes/.test(n.getName())) n.getMesh().listPrimitives()[0].setMaterial(mat('Eyes')); }
-    // hairstyles share the same joint order
-    const HD = path.join(CH, 'Hairstyles/Rigged_to_Head_Bone/glTF_(Godot_-Unreal)');
-    for (const h of sex === 'Male' ? ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Beard', 'Hair_Long'] : ['Hair_Long', 'Hair_Buns']) {
-      const hd = await loadBare(path.join(HD, h + '.gltf')), hs = hd.getRoot().listSkins()[0], hn = hs.listJoints().map(j => j.getName());
-      const m = readMesh(hd.getRoot().listMeshes()[0].listPrimitives()[0]);
-      m.verts.forEach(v => { v.j = v.j.map(j => jx[hn[j]] ?? 0); if (h === 'Hair_Long' && sex === 'Male') for (let k = 0; k < 3; k++) v.p[k] += v.n[k] * 0.012 + (k === 1 ? 0.012 : 0); }); rep.push(h + ':' + add(h, m, 'Hair'));
-    }
-    for (const p of root.listMeshes().flatMap(m => m.listPrimitives())) for (const s of p.listSemantics()) if (/COLOR|TEXCOORD_[1-9]|TANGENT/.test(s)) p.setAttribute(s, null);
-    await doc.transform(prune({ keepAttributes: true, keepLeaves: true }), dedup());
-    const f = `${OUT}/models/char_${sex.toLowerCase()}.glb`; await io.write(f, doc); console.log(f, size(f), rep.join(' '));
-    // light version for pedestrians
-    await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.28, error: 0.012 }), prune({ keepAttributes: true, keepLeaves: true }));
-    const g = `${OUT}/models/char_${sex.toLowerCase()}_lod.glb`; await io.write(g, doc); console.log(g, size(g));
-  }
-  const T = path.join(CH, 'Base_Characters/Textures'), TT = `${OUT}/textures/`;
-  const H = fs.readdirSync(path.join(CH, 'Hairstyles'), { recursive: true }).map(String).filter(x => /Textures.*T_Hair_[12]_(BaseColor|Normal)\.png$/.test(x));
-  for (const [src, dst, w] of [['T_Superhero_Male_Ligh.png', 'skin_male', 1024], ['T_Superhero_Male_Dark.png', 'skin_male_dark', 1024], ['T_Superhero_Male_Normal.png', 'skin_male_nor', 1024], ['T_Superhero_Female_Dark_BaseColor.png', 'skin_female', 1024], ['T_Superhero_Female_Normal.png', 'skin_female_nor', 1024], ['T_Eye_Brown.png', 'eye', 256]])
-    await sharp(path.join(T, src)).resize(w).webp({ quality: 86 }).toFile(TT + dst + '.webp');
-  for (const h of H) await sharp(path.join(CH, 'Hairstyles', h)).resize(512).webp({ quality: 84 }).toFile(TT + 'hair_' + h.match(/Hair_(\d)_(\w+)/).slice(1).join('_').toLowerCase() + '.webp');
-}
 
 const CLIPS = { UAL1: 'Idle_Loop Walk_Loop Walk_Formal_Loop Jog_Fwd_Loop Sprint_Loop Crouch_Idle_Loop Crouch_Fwd_Loop Jump_Start Jump_Loop Jump_Land Interact Dance_Loop Idle_Talking_Loop Sitting_Idle_Loop Sitting_Talking_Loop Hit_Chest Driving_Loop Fixing_Kneeling Death01 PickUp_Table Push_Loop'.split(' '),
   UAL2: 'Hit_Knockback Idle_FoldArms_Loop Idle_No_Loop Idle_TalkingPhone_Loop Melee_Hook OverhandThrow Walk_Carry_Loop Yes Zombie_Walk_Fwd_Loop Idle_Rail_Loop Consume'.split(' ') };
@@ -121,7 +69,7 @@ async function audio() {
   shrinkWav(find('dogbark', /mono\.wav$/)[0], D + 'dog.wav', 3); shrinkWav(find('victory', /\.wav$/)[0], D + 'victory.wav', 9, 32000); shrinkWav(find('trainhorn', /\.wav$/)[0], D + 'trainhorn.wav', 4); shrinkWav(find('ring', /\.wav$/)[0], D + 'chirp.wav', 4); shrinkWav(find('engine0', /\.wav$/)[0], D + 'engine.wav', 5);
   console.log(fs.readdirSync(D).map(f => f + ' ' + size(D + f)).join('  '));
 }
-const all = { chars, anims, props, pizza, textures, audio }; const pick = process.argv.slice(2);
+const all = { anims, props, pizza, textures, audio }; const pick = process.argv.slice(2);
 for (const d of ['models', 'textures', 'audio', 'animations']) fs.mkdirSync(`${OUT}/${d}`, { recursive: true });
 for (const [k, f] of Object.entries(all)) if (!pick.length || pick.includes(k)) { try { await f(); } catch (e) { console.log(k, 'ERROR', e.stack); process.exitCode = 1; } }
 if (fs.existsSync(path.join(CACHE, 'manifest.json'))) fs.copyFileSync(path.join(CACHE, 'manifest.json'), 'docs/asset-manifest.json');

@@ -120,8 +120,10 @@ export class GameSession {
     for (const a of this.actors.values()) if (a !== this.me) a.sample(this.now - this.delay, dt, this.snap?.t ?? 0);
     s.crowd.setDog(this.snap?.dog, dt); this.flyStones(dt); this.flyPuffs(dt); this.kick = Math.max(0, this.kick - dt * 2.2);
     if (this.result) this.ending(dt); else if (this.cinematic) this.opening(dt); else this.follow(dt, x, y, z, hs);
-    s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.torches(); for (const a of this.actors.values()) if (a !== this.me) a.cull(); this.mood(dt); this.drawHud(dt);
+    s.update(this.now, dt, this.result || (this.cinematic && !this.bed) ? s.engine.camera.position.x : x, this.result || this.cinematic ? s.engine.camera.position.z : z, 1); this.torches(); for (const a of this.actors.values()) if (a !== this.me) a.cull(); this.faces(); this.mood(dt); this.drawHud(dt);
   }
+  /** People look at whoever stands closest, move their lips when they say something, and show what is going on. */
+  private faces() { const L = [...this.actors.values()].filter(a => a.visible), E = new Set(this.elrichs()); for (const a of L) { const f = a.av.face; let d = 9, n: Actor | null = null; for (const b of L) if (b !== a) { const q = a.pos.distanceTo(b.pos); if (q < d) { d = q; n = b; } } f.target = n ? n.av.gaze : null; f.talking = !!a.bubble; f.mood = a.bubble ? 'smile' : this.result || a.anim === ANIM.stumble ? null : E.has(a) && (a.spotted || d < 6) ? 'fear' : a === this.me && this.now < this.confusedUntil ? 'confused' : null; } }
   private torches() { const e = this.s.engine; if (this.result) { const c = e.camera; c.getWorldDirection(V); e.torch(0, TP.copy(c.position).setY(c.position.y + 0.5), V, 0.55, false); return; } let i = 1; for (const a of this.actors.values()) if (a.lit) { if (a === this.me && !this.cinematic) a.shine(e); else e.torch(a === this.me ? 0 : i++, a.av.tip, a.av.beam); } }
   /** Through the player's own eyes. */
   private follow(dt: number, x: number, y: number, z: number, hs: { ox: number; oz: number } | null) {

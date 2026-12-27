@@ -20,9 +20,9 @@ export class Assets {
 
   async loadAll() {
     const model = async (n: string) => { try { this.models.set(n, await this.gl.loadAsync(BASE + 'models/' + n + '.glb')); } catch (e) { console.error('[assets] model', n, e); } };
-    await Promise.all([...PROPS, 'char_male', 'char_female', 'char_male_lod', 'char_female_lod'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; })]));
-    if (!this.models.has('char_male') || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
-    relaxStance(this.clips, this.models.get('char_male')!.scene);
+    await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; })]));
+    if (!['people_m', 'people_f', 'people_m_lod', 'people_f_lod'].every(n => this.models.has(n)) || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
+    relaxStance(this.clips, this.models.get('people_m')!.scene);
   }
   texture(file: string, opts: { srgb?: boolean; repeat?: boolean } = {}): THREE.Texture {
     const k = file + (opts.srgb ? 's' : ''); let t = this.tex.get(k);

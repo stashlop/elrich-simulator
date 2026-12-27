@@ -7,30 +7,26 @@ import type { PropLibrary } from './props';
 import { scootyRider } from './scooty';
 import type { Sight } from './Sight';
 import { coachParts } from './station';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Assets } from '../assets/Assets';
 import { Avatar } from '../characters/Avatar';
 import { npcLook } from '../characters/looks';
 
-/** A seated rider or driver frozen into static geometry, hips on the seat, facing +x like every vehicle. */
-export function seated(a: Assets, seat: [number, number], opt: { shirt: string; helmet?: string; seed: number }): THREE.BufferGeometry {
-  const { look, face } = npcLook(opt.seed, false), v = new Avatar(a, { ...look, top: 1, topColor: opt.shirt, bottom: 0, bag: false, glasses: 0, build: 1 }, { lod: true, face }); let g = v.bake(21, 0.4);
-  const pel = v.bones.get('pelvis')!.getWorldPosition(new THREE.Vector3()), head = v.bones.get('Head')!.getWorldPosition(new THREE.Vector3());
-  if (opt.helmet) {
-    const h = new THREE.SphereGeometry(0.155, 14, 10).toNonIndexed(); h.deleteAttribute('uv'); h.scale(0.95, 1.05, 1.1); h.translate(head.x, head.y + 0.1, head.z);
-    const p = h.attributes.position, q = new Float32Array(p.count * 3), shell = new THREE.Color(opt.helmet), visor = new THREE.Color('#14181b');
-    for (let i = 0; i < p.count; i++) (p.getZ(i) - head.z > 0.09 && Math.abs(p.getY(i) - head.y - 0.1) < 0.07 ? visor : shell).toArray(q, i * 3); h.setAttribute('color', new THREE.BufferAttribute(q, 3)); g = mergeGeometries([g, h])!;
-  }
-  g.translate(-pel.x, seat[1] - pel.y + 0.09, -pel.z); g.rotateY(Math.PI / 2); g.translate(seat[0], 0, 0); v.dispose(); return g;
+/** A seated rider or driver frozen into still geometry, hips on the seat, facing +x like every vehicle. */
+export function seated(a: Assets, seat: [number, number], opt: { shirt: string; helmet?: string; seed: number }, cloth: THREE.Material): Part[] {
+  const { look, face } = npcLook(opt.seed, false), v = new Avatar(a, { ...look, top: 1, topColor: opt.shirt, bottom: 0, bag: false, glasses: 0, hair: opt.helmet ? 1 : 0 }, { lod: true, face }); for (const m of v.meshes) if (/^(Eyes|Brow)/.test(m.name)) m.visible = false;
+  if (opt.helmet) { const h = new THREE.SphereGeometry(0.155, 14, 10).scale(0.95, 1.05, 1.12).translate(0, v.brow.y + 0.02, v.brow.z - 0.075), p = h.attributes.position, q = new Float32Array(p.count * 3), shell = new THREE.Color(opt.helmet), visor = new THREE.Color('#14181b'); for (let i = 0; i < p.count; i++) (p.getZ(i) > v.brow.z + 0.02 && Math.abs(p.getY(i) - v.brow.y) < 0.07 ? visor : shell).toArray(q, i * 3); h.setAttribute('color', new THREE.BufferAttribute(q, 3)); v.attach('Head', [{ geometry: h, material: cloth }]); }
+  return onSeat(v, v.still(21, 0.4), seat);
 }
+/** Moves a frozen person so that the hips rest on the seat. */
+export function onSeat(v: Avatar, parts: Part[], seat: [number, number]): Part[] { const hip = v.bones.get('pelvis')!.getWorldPosition(new THREE.Vector3()); for (const p of parts) p.geometry.translate(-hip.x, seat[1] - hip.y + 0.09, -hip.z).rotateY(Math.PI / 2).translate(seat[0], 0, 0); v.dispose(); return parts; }
 
 const CAP = 26;
 /** Renders the deterministic traffic streams and the local train with instancing. */
 export class Traffic {
   readonly root = new THREE.Group(); private pools = new Map<string, { im: THREE.InstancedMesh; part: Part }[]>(); private n = new Map<string, number>(); list: Vehicle[] = []; private train: THREE.InstancedMesh[]; private parked: THREE.InstancedMesh[]; night = false; trainState: { z: number; moving: number } | null = null;
   constructor(private amb: Ambient, lib: PropLibrary, mats: Record<string, THREE.Material>, a: Assets) {
-    const crew: Record<string, THREE.BufferGeometry> = { auto: seated(a, [0.08, 0.78], { shirt: '#b08a4a', seed: 4 }), scooter: seated(a, [-0.2, 0.74], { shirt: '#5d7d96', helmet: '#8a1f1b', seed: 11 }), motorcycle: seated(a, [-0.15, 0.78], { shirt: '#3e4a5e', helmet: '#d8d5cc', seed: 23 }) };
-    for (const k of ['auto', 'car_hatch', 'car_sedan', 'car_suv', 'car_taxi', 'truck', 'bus', 'motorcycle', 'scooter', 'scooter_star']) this.pools.set(k, [...lib.get(k === 'scooter_star' ? 'scooter' : k), ...(k === 'scooter_star' ? scootyRider(a, [-0.2, 0.74], mats.flat) : crew[k] ? [{ geometry: crew[k], material: mats.flat } as Part] : [])].map(part => { const im = new THREE.InstancedMesh(part.geometry, part.material, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (part.tint) im.setColorAt(0, CAR_COL[0]); this.root.add(im); return { im, part }; }));
+    const crew: Record<string, Part[]> = { auto: seated(a, [0.08, 0.78], { shirt: '#b08a4a', seed: 4 }, mats.flat), scooter: seated(a, [-0.2, 0.74], { shirt: '#5d7d96', helmet: '#8a1f1b', seed: 11 }, mats.flat), motorcycle: seated(a, [-0.15, 0.78], { shirt: '#3e4a5e', helmet: '#d8d5cc', seed: 23 }, mats.flat) };
+    for (const k of ['auto', 'car_hatch', 'car_sedan', 'car_suv', 'car_taxi', 'truck', 'bus', 'motorcycle', 'scooter', 'scooter_star']) this.pools.set(k, [...lib.get(k === 'scooter_star' ? 'scooter' : k), ...(k === 'scooter_star' ? scootyRider(a, [-0.2, 0.74]) : crew[k] ?? [])].map(part => { const im = new THREE.InstancedMesh(part.geometry, part.material, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (part.tint) im.setColorAt(0, CAR_COL[0]); this.root.add(im); return { im, part }; }));
     const parts = coachParts(mats); const mk = () => parts.map(p => { const im = new THREE.InstancedMesh(p.geometry, p.material, 9); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.root.add(im); return im; }); this.train = mk(); this.parked = mk(); const M = new THREE.Matrix4(); for (const im of this.parked) for (let i = 0; i < 9; i++) im.setMatrixAt(i, M.makeTranslation(-51.5, -0.2, (i - 4) * 20));
   }
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private R = new THREE.Quaternion(); private Z = new THREE.Vector3(0, 0, 1); private U = new THREE.Vector3(0, 1, 0); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1);

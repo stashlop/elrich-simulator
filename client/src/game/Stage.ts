@@ -74,7 +74,7 @@ export class LobbyScene {
   }
   update(dt: number, clock: number, centres: number[]) {
     this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, y = innerHeight > innerWidth ? 1.5 : 0.98; cam.fov = 27; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
-    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
+    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.face.target = this.s.engine.camera.position; q.av.face.mood = 'smile'; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
   }
   dispose() { for (const q of this.slots) q.av?.dispose(); }
 }

@@ -1,5 +1,75 @@
 [
  {
+  "file": "models/people_*.glb",
+  "title": "MakeHuman base mesh, targets, rig and system assets",
+  "by": "MakeHuman community",
+  "licence": "CC0 1.0",
+  "url": "https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.ASSETS.md"
+ },
+ {
+  "file": "models/people_m (running shoes)",
+  "title": "Running shoes 01",
+  "by": "punkduck",
+  "licence": "CC BY 3.0",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shoes02.html"
+ },
+ {
+  "file": "models/people_m (high tops)",
+  "title": "Sneakers",
+  "by": "culturalibre",
+  "licence": "CC BY",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shoes02.html"
+ },
+ {
+  "file": "models/people_m (flip-flops)",
+  "title": "Male flip flop sandals 1",
+  "by": "Elvaerwyn",
+  "licence": "CC BY",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shoes02.html"
+ },
+ {
+  "file": "models/people_m (hoodie)",
+  "title": "Hooded sweat jacket 1",
+  "by": "Elvaerwyn",
+  "licence": "CC BY",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html"
+ },
+ {
+  "file": "models/people_m (sleeveless top)",
+  "title": "Male tankshirt 1",
+  "by": "Elvaerwyn",
+  "licence": "CC BY",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shirts03.html"
+ },
+ {
+  "file": "models/people_m (cargo trousers)",
+  "title": "Cargo pants",
+  "by": "Cortu Johnstone",
+  "licence": "CC0 1.0",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/pants01.html"
+ },
+ {
+  "file": "models/people_m (glasses)",
+  "title": "TBM glasses frames 01",
+  "by": "spamrakuen",
+  "licence": "CC0 1.0",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/glasses01.html"
+ },
+ {
+  "file": "models/people_m (ballet flats)",
+  "title": "Ballet flats",
+  "by": "MRT",
+  "licence": "CC0 1.0",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/shoes01.html"
+ },
+ {
+  "file": "models/people_m (skin relief)",
+  "title": "Skin male african middleage",
+  "by": "Mindfront",
+  "licence": "CC0 1.0",
+  "url": "https://static.makehumancommunity.org/assets/assetpacks/skins02.html"
+ },
+ {
   "file": "models/plastic_monobloc_chair_01.glb",
   "title": "plastic_monobloc_chair_01",
   "by": "Poly Haven",
@@ -299,13 +369,6 @@
   "by": "domasx2 / qubodup",
   "licence": "CC0 1.0",
   "url": "https://opengameart.org/content/racing-car-engine-sound-loops"
- },
- {
-  "file": "models/char_*.glb",
-  "title": "Universal Base Characters [Standard]",
-  "by": "Quaternius",
-  "licence": "CC0 1.0",
-  "url": "https://quaternius.com/packs/universalbasecharacters.html"
  },
  {
   "file": "animations/humanoid.glb",

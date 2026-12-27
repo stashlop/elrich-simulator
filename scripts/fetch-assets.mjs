@@ -1,8 +1,11 @@
 // Downloads every third-party asset into a cache (outside the project), recording URL/creator/licence.
 // Run: npm run assets:fetch   then   node scripts/process-assets.mjs
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+/** Packs from the MakeHuman community and the licence in their file names. */
+const MAKEHUMAN = [['makehuman_system_assets', 'cc0'], ['skins02', 'cc0'], ['pants01', 'cc0'], ['shoes01', 'cc0'], ['glasses01', 'cc0'], ['shirts02', 'ccby'], ['shirts03', 'ccby'], ['shoes02', 'ccby']];
 export const CACHE = process.env.ASSET_CACHE || path.join(os.tmpdir(), 'elrich-asset-cache');
 
 // ---- Poly Pizza (direct GLB CDN; page id -> creator/licence are read from the site's own metadata)
@@ -104,11 +107,20 @@ const tasks = {
   },
   async characters() {
     const t = JSON.parse(await get(`https://api.github.com/repos/${REPO}/git/trees/HEAD?recursive=1`));
-    const want = t.tree.filter(x => x.type === 'blob' && (/Base Characters\/Godot - UE\//.test(x.path) || /Rigged to Head Bone\/glTF/.test(x.path) || /UAL[12]_Standard\.glb$/.test(x.path) || /License\.txt$/i.test(x.path) || (/Universal Base Characters/.test(x.path) && /\.(png|jpg)$/.test(x.path) && !/Origin at 0/.test(x.path))));
+    const want = t.tree.filter(x => x.type === 'blob' && (/UAL[12]_Standard\.glb$/.test(x.path) || /License\.txt$/i.test(x.path)));
     console.log('character files', want.map(x => x.path.split('/').slice(-2).join('/') + ' ' + x.size));
     await pool(want, 6, x => save('chars/' + x.path.split('/').map(s => s.replace(/[\[\] ]/g, '_')).slice(1).join('/'), `https://raw.githubusercontent.com/${REPO}/HEAD/` + x.path.split('/').map(encodeURIComponent).join('/')));
-    manifest.push({ file: 'models/char_*.glb', title: 'Universal Base Characters [Standard]', by: 'Quaternius', licence: 'CC0 1.0', url: 'https://quaternius.com/packs/universalbasecharacters.html' });
     manifest.push({ file: 'animations/humanoid.glb', title: 'Universal Animation Library 1 & 2 [Standard]', by: 'Quaternius', licence: 'CC0 1.0', url: 'https://quaternius.com/packs/universalanimationlibrary.html' });
+  },
+  /** Bodies, faces, hair and clothes from the MakeHuman community, unpacked for scripts/people.mjs (about 700 MB). */
+  async people() {
+    const M = 'makehuman/', D = 'mpfb2-master/src/mpfb/data/', tar = (z, ...a) => execFileSync('tar', ['-xf', path.join(CACHE, z), ...a]), dir = async d => { d = path.join(CACHE, M, d); await fs.mkdir(d, { recursive: true }); return d; };
+    await save(M + 'mpfb2.zip', 'https://codeload.github.com/makehumancommunity/mpfb2/zip/refs/heads/master'); const all = await dir('source'), base = await dir('base'), to = await dir('mpfb'); tar(M + 'mpfb2.zip', '-C', all, D + '3dobjs', D + 'targets', D + 'rigs/standard'); await fs.cp(path.join(all, D, 'targets'), to, { recursive: true }); for (const [a, b] of [['3dobjs/base.obj', 'base.obj'], ['rigs/standard/rig.game_engine.json', 'rig.json'], ['rigs/standard/weights.game_engine.json', 'weights.json']]) await fs.copyFile(path.join(all, D, a), path.join(base, b));
+    await pool(MAKEHUMAN, 3, async ([p, l]) => { const z = M + p + '.zip'; await save(z, `https://files.makehumancommunity.org/asset_packs/${p}/${p}_${l}.zip`); tar(z, '-C', await dir('packs/' + p)); });
+    const site = 'https://static.makehumancommunity.org/assets/assetpacks/', by = (file, title, who, pack) => manifest.push({ file, title, by: who, licence: who === 'punkduck' ? 'CC BY 3.0' : 'CC BY', url: site + pack + '.html' });
+    manifest.push({ file: 'models/people_*.glb', title: 'MakeHuman base mesh, targets, rig and system assets', by: 'MakeHuman community', licence: 'CC0 1.0', url: 'https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.ASSETS.md' });
+    by('models/people_m (running shoes)', 'Running shoes 01', 'punkduck', 'shoes02'); by('models/people_m (high tops)', 'Sneakers', 'culturalibre', 'shoes02'); by('models/people_m (flip-flops)', 'Male flip flop sandals 1', 'Elvaerwyn', 'shoes02'); by('models/people_m (hoodie)', 'Hooded sweat jacket 1', 'Elvaerwyn', 'shirts02'); by('models/people_m (sleeveless top)', 'Male tankshirt 1', 'Elvaerwyn', 'shirts03');
+    for (const [q, title, who, pack] of [['cargo trousers', 'Cargo pants', 'Cortu Johnstone', 'pants01'], ['glasses', 'TBM glasses frames 01', 'spamrakuen', 'glasses01'], ['ballet flats', 'Ballet flats', 'MRT', 'shoes01'], ['skin relief', 'Skin male african middleage', 'Mindfront', 'skins02']]) manifest.push({ file: `models/people_m (${q})`, title, by: who, licence: 'CC0 1.0', url: site + pack + '.html' });
   },
 };
 if (process.argv[1]?.endsWith('fetch-assets.mjs')) {

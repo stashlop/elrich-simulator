@@ -3,7 +3,11 @@ import { ANIM } from '../../../shared/constants';
 
 /** The library's standing clips use a wide fighting stance. Blend legs and hips towards the rest pose so people just stand there. */
 export function relaxStance(clips: THREE.AnimationClip[], rest: THREE.Object3D, k = 0.72) {
+  // arms hang by the sides instead of standing off like a wrestler's
+  rest.updateMatrixWorld(true); for (const c of clips) { const drop = /^Idle_Loop/.test(c.name) ? 0.24 : /^(Walk_Loop|Walk_Formal)/.test(c.name) ? 0.1 : 0; if (drop) for (const t of c.tracks) { const g = /^upperarm_([lr])\.quaternion$/.exec(t.name), b = g && rest.getObjectByName('upperarm_' + g[1]); if (!b) continue; const P = b.parent!.getWorldQuaternion(new THREE.Quaternion()), turn = P.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), g![1] === 'l' ? -drop : drop)).multiply(P), v = new THREE.Quaternion(); for (let i = 0; i < t.values.length; i += 4) v.fromArray(t.values, i).premultiply(turn).toArray(t.values, i); } }
   const q = new THREE.Quaternion(), r = new THREE.Quaternion();
+  // the same clips hunch the shoulders and clench the fists: straighten the back, drop the shoulders, open the hands
+  for (const c of clips) { const idle = /^Idle_(Loop|Talking|FoldArms|No|TalkingPhone)|^Yes/.test(c.name), walk = /^(Walk|Sitting|Dance)/.test(c.name); if (idle || walk) for (const t of c.tracks) { const [bone, prop] = t.name.split('.'), b = rest.getObjectByName(bone); if (!b || prop !== 'quaternion') continue; const f = /^(index|middle|ring|pinky|thumb)_/.test(bone) ? 0.72 : !idle ? (/^(Walk_Loop|Walk_Formal)/.test(c.name) && /^(spine|neck|Head|clavicle)/.test(bone) ? 0.55 : 0) : /^clavicle/.test(bone) ? 0.75 : /^(spine|neck|Head)/.test(bone) ? 0.8 : bone === 'pelvis' ? 0.8 : 0; if (!f) continue; r.copy(b.quaternion); for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i).slerp(r, f); q.toArray(t.values, i); } } }
   for (const c of clips) if (/^Idle_(Loop|Talking|FoldArms|No|TalkingPhone)/.test(c.name)) for (const t of c.tracks) {
     const [bone, prop] = t.name.split('.'), b = rest.getObjectByName(bone); if (!b) continue;
     if (prop === 'quaternion' && /^(thigh|calf|foot|ball)_[lr]$/i.test(bone)) { r.copy(b.quaternion); for (let i = 0; i < t.values.length; i += 4) { q.fromArray(t.values, i).slerp(r, k); q.toArray(t.values, i); } }
