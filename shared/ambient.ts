@@ -14,7 +14,14 @@ export const mainGreen = (t: number) => { const u = (t + CYCLE * 4) % CYCLE; ret
 
 export interface Vehicle { x: number; z: number; yaw: number; v: number; kind: string; color: number; id: number }
 const KINDS = ['auto', 'car_hatch', 'auto', 'motorcycle', 'car_sedan', 'scooter', 'auto', 'car_suv', 'truck', 'motorcycle', 'bus', 'car_taxi', 'auto', 'scooter'];
-export const VEH_LEN: Record<string, number> = { auto: 2.7, car_hatch: 4, car_sedan: 4.4, car_suv: 4.5, car_taxi: 4.4, truck: 6.4, bus: 9.5, motorcycle: 2, scooter: 1.8 };
+export const VEH_LEN: Record<string, number> = { auto: 2.7, car_hatch: 4, car_sedan: 4.4, car_suv: 4.5, car_taxi: 4.4, truck: 6.4, bus: 9.5, motorcycle: 2, scooter: 1.8, scooter_star: 1.8 };
+/** The rider in the pink helmet: up and down the whole main road all match long, on the line between the lanes, stopping for nobody. */
+const STAR = { v: 8.5, r: 4.65, a: MAIN_X0 + 8, b: MAIN_X1 - 10 };
+export function star(t: number): Vehicle {
+  const { v, r, a, b } = STAR, L = b - a, arc = Math.PI * r; let s = ((t + 100) * v) % (2 * (L + arc)); if (s < 0) s += 2 * (L + arc); const o = { v, kind: 'scooter_star', color: 0, id: 2000 };
+  if (s < L) return { ...o, x: a + s, z: -r, yaw: Math.PI / 2 }; s -= L; if (s < arc) { const q = s / r; return { ...o, x: b + Math.sin(q) * r, z: -Math.cos(q) * r, yaw: Math.PI / 2 - q }; } s -= arc;
+  if (s < L) return { ...o, x: b - s, z: r, yaw: -Math.PI / 2 }; const q = (s - L) / r; return { ...o, x: a - Math.sin(q) * r, z: Math.cos(q) * r, yaw: -Math.PI / 2 - q };
+}
 interface Slot { lane: number; s0: number; kind: string; color: number }
 
 export class Ambient {
@@ -38,6 +45,7 @@ export class Ambient {
   vehiclesNear(t: number, x: number, z: number, rad: number, night = false, out: Vehicle[] = []): Vehicle[] {
     out.length = 0;
     if (Math.abs(z) < rad + 8) { const f = flow(t); this.main.forEach((m, i) => { if (night && i % 4) return; const l = MAIN_LANES[m.lane], s = (m.s0 + f.s) % this.L, px = l.dir > 0 ? MAIN_X0 + s : MAIN_X1 - s; if (Math.abs(px - x) < rad) out.push({ x: px, z: l.z, yaw: l.dir > 0 ? Math.PI / 2 : -Math.PI / 2, v: f.v, kind: m.kind, color: m.color, id: i }); }); }
+    const st = star(t); if (Math.abs(st.x - x) < rad && Math.abs(st.z - z) < rad) out.push(st);
     const g = flow(t, 11); this.cross.forEach((c, i) => { if (night && i % 3) return; const cx = CROSS[c.road] + c.dir * 2; if (Math.abs(cx - x) > rad) return; const s = (c.s0 + g.s * 0.8) % 300, pz = c.dir > 0 ? -150 + s : 150 - s; if (Math.abs(pz - z) < rad) out.push({ x: cx, z: pz, yaw: c.dir > 0 ? 0 : Math.PI, v: g.v * 0.8, kind: c.kind, color: c.color, id: 1000 + i }); });
     return out;
   }

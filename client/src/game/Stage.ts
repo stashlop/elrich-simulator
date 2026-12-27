@@ -9,6 +9,7 @@ import { Avatar } from '../characters/Avatar';
 import { Crowd } from '../characters/Crowd';
 import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
+import { Dust } from '../world/dust';
 import { makeMaterials } from '../world/materials';
 import { PropLibrary } from '../world/props';
 import { StandDogs } from '../world/StandDogs';
@@ -19,13 +20,13 @@ import { prefs } from './prefs';
 
 /** The one persistent 3D world. Menu, lobby and match are just different cameras and actors on it. */
 export class Stage {
-  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly amps: Ambience; private lamps; left = 1;
+  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly amps: Ambience; private lamps; left = 1;
   constructor(canvas: HTMLCanvasElement, readonly assets: Assets, readonly audio: AudioEngine) {
     this.engine = new Engine(canvas, assets); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
-    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
+    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
   }
   /** Looking down from the air, the whole town has to be there. */ high = false;
-  quality() { const q = this.engine.quality; this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10 }[q]; }
+  quality() { const q = this.engine.quality; this.dust.detail(q === 'low'); this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10 }[q]; }
   setTime(t: TimeOfDay, snow = false) { this.crowd.night = this.traffic.night = t === 'night'; this.city.sight.keep = t === 'night' ? 0 : 100; this.quality(); return this.engine.setTime(t, this.mats, snow); }
   /** Moves the ambient world to time t and keeps detail centred on (x, z). */
   update(t: number, dt: number, x: number, z: number, budget = 1) {
@@ -33,7 +34,7 @@ export class Stage {
   }
   /** Streams everything around a point before revealing it. */
   async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
-  render(dt: number) { this.engine.render(dt); }
+  render(dt: number) { const e = this.engine; this.dust.update(dt, e.camera, this.traffic.list, e.time, e.hand, e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360))); e.render(dt); }
   avatar(role: RoleId | null, look: Look, slot = 0) { const l = resolveLook(role, look, slot); return new Avatar(this.assets, l, { face: FACES[l.who] }); }
 }
 

@@ -1,3 +1,4 @@
+import { sunk } from '../world/holes';
 import * as THREE from 'three';
 import { ANIM, BTN, DT, HEAD_START, ROLES, type RoleId } from '../../../shared/constants';
 import { stepPlayer } from '../../../shared/physics';
@@ -125,7 +126,7 @@ export class GameSession {
   /** Through the player's own eyes. */
   private follow(dt: number, x: number, y: number, z: number, hs: { ox: number; oz: number } | null) {
     this.leaveBed(); const c = this.s.engine.camera, { yaw, pitch: p } = this.input, st = this.st, ride = st.ride > 0, v = ride || hs || !st.ground ? 0 : Math.hypot(st.vx, st.vz); this.hud.cinema(false);
-    const ty = y + (hs ? 1 : ride ? 1.3 : this.lastB & BTN.crouch ? 1.02 : 1.64); this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 14); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty;
+    const ty = y + (hs ? 1 : ride ? 1.3 : this.lastB & BTN.crouch ? 1.02 : 1.64) - (prefs.shake && st.ground && !hs ? 0.09 * sunk(x, z) : 0); this.lookAt.y += (ty - this.lookAt.y) * Math.min(1, dt * 14); if (Math.abs(this.lookAt.y - ty) > 2) this.lookAt.y = ty;
     this.strode += v * dt; this.lean += (0.1 + Math.min(0.12, v * 0.018) - this.lean) * Math.min(1, dt * 6); const f = hs || ride ? 0 : this.lean, bob = prefs.shake ? Math.min(0.03, v * 0.006) : 0, side = Math.cos(this.strode * 2.1) * bob * 0.7, sn = Math.sin(yaw), cs = Math.cos(yaw), bx = hs ? hs.ox : ride ? x - Math.sin(st.yaw) * 0.7 : x, bz = hs ? hs.oz : ride ? z - Math.cos(st.yaw) * 0.7 : z;
     c.position.set(bx + sn * f - cs * side, this.lookAt.y + Math.sin(this.strode * 4.2) * bob, bz + cs * f + sn * side); if (this.kick > 0 && prefs.shake) { c.position.x += Math.sin(this.now * 61) * this.kick * 0.05; c.position.y += Math.sin(this.now * 47) * this.kick * 0.05; }
     V.set(c.position.x + sn * Math.cos(p), c.position.y - Math.sin(p), c.position.z + cs * Math.cos(p)); c.lookAt(V); this.me.av.eye.set(c.position.x - x, c.position.y - y, c.position.z - z); this.me.av.grip(dt, this.strode * 2.1, bob);

@@ -3,12 +3,12 @@ import type { TimeOfDay } from '../../../shared/types';
 
 /** Atmosphere shared by everything beyond the town: sky, hills, sea and clouds all look up the same scattered light. */
 export const air = {
-  uSun: { value: new THREE.Vector3(0.4, 0.2, 0.9) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.0006 }, uSky: { value: null as THREE.Texture | null }, uSnow: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 },
+  uSun: { value: new THREE.Vector3(0.4, 0.2, 0.9) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.0006 }, uSky: { value: null as THREE.Texture | null }, uSnow: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 }, uDustK: { value: 0 }, uDustC: { value: new THREE.Color() },
 };
 interface Day { elev?: number; sun: string; power: number; amb: string; haze: number; dust: number; gain: number; disc: number; flat?: [string, string] }
 const DAY: Record<TimeOfDay, Day> = {
-  evening: { elev: 0.1, sun: '#ff9a4e', power: 3.4, amb: '#8f8698', haze: 0.0006, dust: 1.5, gain: 12, disc: 1 },
-  afternoon: { sun: '#fff0d8', power: 3.6, amb: '#93a9c4', haze: 0.0004, dust: 1.1, gain: 11, disc: 1 },
+  evening: { elev: 0.1, sun: '#ff9a4e', power: 3.4, amb: '#8f8698', haze: 0.0008, dust: 1.9, gain: 12, disc: 1 },
+  afternoon: { sun: '#fff0d8', power: 3.6, amb: '#93a9c4', haze: 0.0006, dust: 1.9, gain: 11, disc: 1 },
   night: { sun: '#8fa9e0', power: 0.1, amb: '#0a0e18', haze: 0.0011, dust: 1, gain: 0, disc: 0, flat: ['#05070c', '#020308'] },
   monsoon: { sun: '#cfd8df', power: 0.7, amb: '#77828a', haze: 0.0028, dust: 1, gain: 0, disc: 0, flat: ['#8f9a9f', '#7d888e'] },
 };
@@ -40,7 +40,7 @@ export class Air {
   constructor() {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uS: { value: new THREE.Vector3() }, uF0: { value: new THREE.Color() }, uF1: { value: new THREE.Color() }, uDust: { value: 1 }, uGain: { value: 1 }, uFlat: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: SCATTER, depthTest: false, depthWrite: false })); this.quad.frustumCulled = false; air.uSky.value = this.rt.texture;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({ uniforms: air, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',
-      fragmentShader: `${AIR}\nuniform float uDisc;varying vec3 vD;void main(){vec3 d=normalize(vD),c=skyAt(d);float m=dot(d,uSun);if(uDisc>0.&&d.y>-.01)c+=uSunCol*uDisc*(smoothstep(.99985,.99994,m)*3.2+pow(max(m,0.),900.)*.22);gl_FragColor=vec4(c,1.);}` })); this.dome.frustumCulled = false; this.dome.renderOrder = 4; this.dome.visible = false;
+      fragmentShader: `${AIR}\nuniform float uDisc,uDustK;uniform vec3 uDustC;varying vec3 vD;void main(){vec3 d=normalize(vD),c=skyAt(d);float m=dot(d,uSun);if(uDisc>0.&&d.y>-.01)c+=uSunCol*uDisc*(smoothstep(.99985,.99994,m)*3.2+pow(max(m,0.),900.)*.22);c=mix(c,uDustC*(1.+.35*pow(max(m,0.),5.)),uDustK*exp(-max(d.y,0.)*5.5-max(cameraPosition.y-10.,0.)/70.));gl_FragColor=vec4(c,1.);}` })); this.dome.frustumCulled = false; this.dome.renderOrder = 4; this.dome.visible = false;
   }
   /** Works out the whole sky once for this time of day. Returns the average colour of the horizon away from the sun, for the street fog. */
   set(r: THREE.WebGLRenderer, t: TimeOfDay, sun: THREE.Vector3): THREE.Color {

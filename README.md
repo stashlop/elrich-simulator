@@ -29,7 +29,7 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 **Explore Virar** on the main menu lets you walk the whole map alone, with no match or timer. Press `M` and click the map to jump somewhere, `N` to change the time of day (one of them is Virar under snow), and `F` to fly: `Space` goes up, `Q` down, `Shift` faster.
 
-Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. Clouds are left out on Low, and motion blur (High and Ultra) can be switched off in Settings.
+Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. The roads have potholes that jolt the view and the traffic but slow nobody down, and in dry weather the air is dusty. Look out for the one rider in a pink half helmet, black mask and cream kurta: he goes up and down the main road all night and stops for nobody. Clouds are left out on Low, and motion blur (High and Ultra) can be switched off in Settings.
 
 ## Install it on a PC
 
