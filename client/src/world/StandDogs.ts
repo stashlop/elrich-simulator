@@ -19,7 +19,7 @@ export class StandDogs {
   update(t: number, dt: number, x: number, z: number, sight: Sight) {
     const d = Math.hypot(x - BUS_STAND.x, z - BUS_STAND.z); this.root.visible = d < 75; if (!this.root.visible) return;
     for (const q of this.dogs) {
-      const p = q.obj.position, near = Math.hypot(x - p.x, z - p.z) < 22, u = (t + q.shift) % q.every, on = u < 1.7; if (on && !q.on) this.audio.play('dog', { at: { x: p.x, y: 0.5, z: p.z }, ref: 7, gain: near ? 0.9 : 0.6, rate: q.rate }); q.on = on; q.obj.visible = sight.spot(p.x, p.z, 0.8, 0, 1.2); if (!q.obj.visible) continue;
+      const p = q.obj.position, near = Math.hypot(x - p.x, z - p.z) < 22, u = (t + q.shift) % q.every, on = u < 1.7; if (on && !q.on) this.audio.play('dog', { at: { x: p.x, y: 0.5, z: p.z }, ref: 7, gain: near ? 0.9 : 0.6, rate: q.rate }); if (on && !q.on && Math.hypot(x - p.x, z - p.z) < 9) setTimeout(() => this.audio.play('growl' + (q.every * 10 | 0) % 3, { at: { x: p.x, y: 0.5, z: p.z }, ref: 4, gain: 0.6, rate: q.rate }), 1900); q.on = on; q.obj.visible = sight.spot(p.x, p.z, 0.8, 0, 1.2); if (!q.obj.visible) continue;
       const want = near ? Math.atan2(x - p.x, z - p.z) : Math.atan2(BUS_STAND.x - p.x, BUS_STAND.z + 1.6 - p.z), r = q.obj.rotation; r.y += Math.atan2(Math.sin(want - r.y), Math.cos(want - r.y)) * Math.min(1, dt * 3); const w = q.bark.getEffectiveWeight(), n = w + ((on ? 1 : 0) - w) * Math.min(1, dt * 12); q.bark.setEffectiveWeight(n); q.idle.setEffectiveWeight(1 - n); q.mix.update(dt);
     }
   }

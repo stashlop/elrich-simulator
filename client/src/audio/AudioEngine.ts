@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import { onPrefs, prefs } from '../game/prefs';
 
-const SFX: Record<string, string> = { step0: 'step0.ogg', step1: 'step1.ogg', step2: 'step2.ogg', step3: 'step3.ogg', step4: 'step4.ogg', step5: 'step5.ogg', click: 'ui_click.ogg', hover: 'ui_hover.ogg', notify: 'notify.ogg', error: 'error.ogg', mark: 'mark.ogg', spotted: 'spotted.ogg', stone: 'stone.ogg', open: 'open.ogg', close: 'close.ogg', chime: 'bong.ogg', doorbell: 'doorbell.ogg', ring: 'ring.mp3', auto: 'auto.mp3', dog: 'dog.wav', victory: 'victory.wav', trainhorn: 'trainhorn.wav', chirp: 'chirp.wav', engine: 'engine.wav', crowd: 'crowd.ogg', traffic: 'traffic.ogg' };
-const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.ogg', chase: 'music_chase.ogg' } as const;
+const SFX: Record<string, string> = { step0: 'step0.ogg', step1: 'step1.ogg', step2: 'step2.ogg', step3: 'step3.ogg', step4: 'step4.ogg', step5: 'step5.ogg', click: 'ui_click.ogg', hover: 'ui_hover.ogg', notify: 'notify.ogg', error: 'error.ogg', mark: 'mark.ogg', spotted: 'spotted.ogg', stone: 'stone.ogg', open: 'open.ogg', close: 'close.ogg', chime: 'bong.ogg', doorbell: 'doorbell.ogg', ring: 'ring.mp3', auto: 'auto.mp3', dog: 'dog.wav', victory: 'victory.wav', trainhorn: 'trainhorn.wav', chirp: 'chirp.wav', engine: 'engine.wav', crowd: 'crowd.ogg', traffic: 'traffic.ogg', horn: 'horn.ogg', car: 'car.ogg', heavy: 'heavy.ogg', start: 'start.ogg', door: 'door.ogg', rain: 'rain.ogg', crickets: 'crickets.mp3', breath: 'breath.wav' };
+for (let i = 0; i < 6; i++) { SFX['grit' + i] = `grit${i}.ogg`; SFX['wet' + i] = `wet${i % 5}.ogg`; if (i < 3) SFX['growl' + i] = `growl${i}.ogg`; }
+const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.mp3', chase: 'music_chase.mp3' } as const;
+/** Evens out how loud the recordings are. */
+const LEVEL = { menu: 0.4, calm: 0.95, chase: 0.9 } as const;
+/** Where the chase music gets going, in seconds. */
+const CHASE_FROM = 40;
 export type Track = keyof typeof MUSIC | null;
 export interface Loop { set(x: number, y: number, z: number, gain: number, rate?: number): void; stop(): void }
 
@@ -18,12 +23,9 @@ export class AudioEngine {
   private apply() { const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(prefs.master, t, 0.05); this.sfx.gain.setTargetAtTime(prefs.sfx, t, 0.05); this.mus.gain.setTargetAtTime(prefs.music, t, 0.05); }
   /** Original synthesized sounds where no suitable free recording was needed. */
   private synth() {
-    const c = this.ctx, sr = c.sampleRate; const mk = (sec: number, f: (t: number) => number) => { const b = c.createBuffer(1, Math.ceil(sec * sr), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / sr); return b; }; const saw = (f: number, t: number) => 2 * ((f * t) % 1) - 1, sq = (f: number, t: number) => ((f * t) % 1 < 0.5 ? 1 : -1);
-    this.buf.set('horn', mk(0.55, t => { const e = Math.min(1, t * 60) * Math.min(1, (0.55 - t) * 25); return (saw(392, t) + saw(494, t) + sq(196, t) * 0.4) * 0.14 * e; }));
-    this.buf.set('peep', mk(0.42, t => { const g = t < 0.16 || t > 0.22 ? 1 : 0, e = g * Math.min(1, (0.42 - t) * 40); return (sq(610, t) * 0.5 + sq(915, t) * 0.25) * 0.16 * e; }));
+    const c = this.ctx, sr = c.sampleRate; const mk = (sec: number, f: (t: number) => number) => { const b = c.createBuffer(1, Math.ceil(sec * sr), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / sr); return b; };
     this.buf.set('whoosh', mk(0.3, t => (Math.random() * 2 - 1) * Math.sin(Math.PI * t / 0.3) ** 2 * 0.25));
     this.buf.set('thump', mk(0.22, t => Math.sin(2 * Math.PI * (90 - t * 190) * t) * Math.exp(-t * 18) * 0.8)); this.buf.set('heart', mk(0.9, t => (Math.sin(2 * Math.PI * 52 * t) * Math.exp(-t * 16) + (t > 0.24 ? Math.sin(2 * Math.PI * 46 * (t - 0.24)) * Math.exp(-(t - 0.24) * 16) : 0)) * 0.9));
-    this.buf.set('rain', mk(3, t => (Math.random() * 2 - 1) * (0.1 + 0.03 * Math.sin(t * 2.1)) * Math.min(1, t * 8, (3 - t) * 8 + 0.2)));
   }
   listen(cam: THREE.Camera) { const l = this.ctx.listener, p = cam.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); if (l.positionX) { const t = this.ctx.currentTime; l.positionX.setTargetAtTime(p.x, t, 0.03); l.positionY.setTargetAtTime(p.y, t, 0.03); l.positionZ.setTargetAtTime(p.z, t, 0.03); l.forwardX.setTargetAtTime(f.x, t, 0.03); l.forwardY.setTargetAtTime(f.y, t, 0.03); l.forwardZ.setTargetAtTime(f.z, t, 0.03); } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); } }
   private panner(ref: number) { const p = this.ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.4; p.maxDistance = 200; return p; }
@@ -37,7 +39,7 @@ export class AudioEngine {
   music(k: Track, vol = 1) {
     if (this.track === k) return; this.track = k; const now = this.ctx.currentTime;
     for (const [n, t] of this.tracks) if (n !== k) { t.g.gain.setTargetAtTime(0, now, 0.5); setTimeout(() => { if (this.track !== n) t.el.pause(); }, 2200); }
-    if (!k) return; let t = this.tracks.get(k); if (!t) { const el = new Audio('/assets/audio/' + MUSIC[k]); el.loop = true; el.preload = 'auto'; const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(el).connect(g).connect(this.mus); t = { el, g }; this.tracks.set(k, t); } if (this.ctx.state === 'running') { void t.el.play().catch(() => {}); t.g.gain.setTargetAtTime(vol, now, k === 'chase' ? 0.15 : 0.8); }
+    if (!k) return; let t = this.tracks.get(k); if (!t) { const el = new Audio('/assets/audio/' + MUSIC[k]); el.loop = true; el.preload = 'auto'; const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(el).connect(g).connect(this.mus); t = { el, g }; this.tracks.set(k, t); } if (this.ctx.state === 'running') { if (k === 'chase' && t.el.paused) t.el.currentTime = CHASE_FROM; void t.el.play().catch(() => {}); t.g.gain.setTargetAtTime(vol * LEVEL[k], now, k === 'chase' ? 0.15 : 0.8); }
   }
   /** Station tannoy: chime, then the browser's own speech voice. */
   announce(text: string, chime = true) { if (chime) { this.play('chime', { gain: 0.5 }); setTimeout(() => this.play('chime', { gain: 0.5, rate: 0.8 }), 380); } this.say(text, chime ? 1000 : 0, 0.92, 1.05); }

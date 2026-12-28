@@ -399,13 +399,6 @@
   "url": "https://opengameart.org/content/crowd-shoutingspeaking-ambience"
  },
  {
-  "file": "audio/chase",
-  "title": "chase",
-  "by": "TheGrovesy",
-  "licence": "CC0 1.0",
-  "url": "https://opengameart.org/content/chase"
- },
- {
   "file": "audio/ring",
   "title": "modern-ringtone-chirptone",
   "by": "Zane Little Music",
@@ -418,13 +411,6 @@
   "by": "GoatBoy",
   "licence": "CC0 1.0",
   "url": "https://opengameart.org/content/electronic-indian-tabla-tune"
- },
- {
-  "file": "audio/sneak",
-  "title": "unsolved-investigation",
-  "by": "isaiah658",
-  "licence": "CC0 1.0",
-  "url": "https://opengameart.org/content/unsolved-investigation"
  },
  {
   "file": "audio/victory",
@@ -467,31 +453,6 @@
   "by": "bart",
   "licence": "CC0 1.0",
   "url": "https://opengameart.org/content/steam-whistle"
- },
- {
-  "file": "models/car_hatch.glb",
-  "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/unqqkULtRU"
- },
- {
-  "file": "models/car_sedan.glb",
-  "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/Cz6yDaUcM9"
- },
- {
-  "file": "models/car_suv.glb",
-  "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/xsMtZhBkxL"
- },
- {
-  "file": "models/car_taxi.glb",
-  "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/x43lOScTpN"
- },
- {
-  "file": "models/truck.glb",
-  "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/cXw6oiFtZ8"
  },
  {
   "file": "models/dog_a.glb",
@@ -549,28 +510,78 @@
   "url": "https://poly.pizza/m/DsrrAYmucG"
  },
  {
-  "file": "models/scooter.glb",
-  "licence": "CC-BY 3.0",
-  "url": "https://poly.pizza/m/blGLclvvdEM"
- },
- {
-  "file": "models/scooter_b.glb",
-  "licence": "CC-BY 3.0",
-  "url": "https://poly.pizza/m/aQ_Us04oiz1"
- },
- {
-  "file": "models/motorcycle.glb",
-  "licence": "CC-BY 3.0",
-  "url": "https://poly.pizza/m/5_MTCnqfUTr"
- },
- {
-  "file": "models/bus.glb",
-  "licence": "CC-BY 3.0",
-  "url": "https://poly.pizza/m/4CPpvEmrMoF"
- },
- {
   "file": "models/vending.glb",
   "licence": "CC-BY 3.0",
   "url": "https://poly.pizza/m/0CX6wj64Swu"
+ },
+ {
+  "file": "models/heads.glb",
+  "title": "Universal Base Characters [Standard]",
+  "by": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://quaternius.com/packs/universalbasecharacters.html"
+ },
+ {
+  "file": "audio/carpack",
+  "title": "car-sound-effects-pack-low-quality",
+  "by": "GGBotNet",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/car-sound-effects-pack-low-quality"
+ },
+ {
+  "file": "audio/heavy",
+  "title": "engine-loop-heavy-vehicletank",
+  "by": "Nayckron",
+  "licence": "CC BY 3.0",
+  "url": "https://opengameart.org/content/engine-loop-heavy-vehicletank"
+ },
+ {
+  "file": "audio/rain",
+  "title": "rain-loopable",
+  "by": "Ylmir",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/rain-loopable"
+ },
+ {
+  "file": "audio/crickets",
+  "title": "crickets-ambient-noise-loopable",
+  "by": "Ted Kerr (Wolfgang_)",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/crickets-ambient-noise-loopable"
+ },
+ {
+  "file": "audio/breath",
+  "title": "breathing-tired",
+  "by": "mikeask",
+  "licence": "CC0 1.0",
+  "url": "https://opengameart.org/content/breathing-tired"
+ },
+ {
+  "file": "audio/growl",
+  "title": "dog-growls",
+  "by": "congusbongus, from a recording by juskiddink",
+  "licence": "CC BY 3.0",
+  "url": "https://opengameart.org/content/dog-growls"
+ },
+ {
+  "file": "audio/footsteps",
+  "title": "footsteps-on-different-surfaces",
+  "by": "congusbongus, from recordings by swuing, EminYILDIRIM and Ali_6868",
+  "licence": "CC BY 3.0",
+  "url": "https://opengameart.org/content/footsteps-on-different-surfaces"
+ },
+ {
+  "file": "audio/creeping",
+  "title": "midnight-creeping-rpg-orchestral-essentials-stealth-music",
+  "by": "InspectorJ",
+  "licence": "CC BY 3.0",
+  "url": "https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music"
+ },
+ {
+  "file": "audio/tension",
+  "title": "perpetual-tension",
+  "by": "Zander Noriega",
+  "licence": "CC BY 3.0",
+  "url": "https://opengameart.org/content/perpetual-tension"
  }
 ]

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Assets } from '../assets/Assets';
 import { Kit, type Part } from './GeoBuilder';
 import type { Mat } from './materials';
+import { isVehicle, vehicle } from './vehicles';
 import { weather } from './materials';
 
 const HP = Math.PI / 2;
@@ -36,15 +37,15 @@ export class PropLibrary {
   private kit(f: (k: Kit) => void): Part[] { const k = new Kit(); f(k); return k.parts(this.mats as unknown as Record<string, THREE.Material>); }
 
   private make(k: string): Part[] {
+    if (isVehicle(k)) return vehicle(k);
     switch (k) {
-      case 'car_hatch': return this.glb(k, 3.9); case 'car_sedan': return this.glb(k, 4.3); case 'car_suv': return this.glb(k, 4.4); case 'car_taxi': return this.glb(k, 4.3); case 'truck': return this.glb(k, 6.3); case 'bus': return this.glb(k, 9.4);
-      case 'scooter': return this.glb(k, 1.75); case 'scooter_b': return this.glb(k, 1.75); case 'motorcycle': return this.glb(k, 2.0); case 'covered_car': return this.glb(k, 4.4);
+      case 'covered_car': return this.glb(k, 4.4);
       case 'tree0': case 'tree1': case 'tree2': case 'tree3': return this.glb('tree_' + 'abcd'[+k[4]], [8.5, 9.5, 7.5, 9][+k[4]], 'y'); case 'palm': return this.palm();
       case 'bushes': return this.glb('bush_a', 2.3).map(p => ({ ...p, geometry: p.geometry.clone().translate(0, -0.3, 0), material: green(p.material as THREE.MeshStandardMaterial) })); case 'planter': return this.glb('shrub_02', 1.6);
       case 'lamp': return this.lamp(); case 'bench': return this.glb('painted_wooden_bench', 1.3); case 'barrier': return this.glb('concrete_road_barrier', 1.5); case 'bin': return this.glb('metal_trash_can', 1.85); case 'ac': return this.kit(q => { q.box(0, 0.33, 0, 0.88, 0.6, 0.32, '#d9d7cf'); q.cyl(-0.12, 0.33, 0.163, 0.24, 0.24, 0.015, '#23272a', 'flat', [HP, 0, 0], 16); for (let i = 0; i < 3; i++) q.box(-0.12, 0.33, 0.175, 0.46, 0.05, 0.008, '#4a5054', 'flat', [0, 0, i * 1.047]); for (let i = 0; i < 4; i++) q.box(-0.12, 0.17 + i * 0.107, 0.185, 0.5, 0.012, 0.012, '#c9c7bf'); for (let i = 0; i < 5; i++) q.box(0.3, 0.2 + i * 0.06, 0.163, 0.17, 0.02, 0.01, '#a8a69e'); for (const x of [-0.32, 0.32]) q.box(x, 0.015, -0.03, 0.05, 0.05, 0.5, '#5b4a3c'); });
       case 'trash': return this.glb('trashbag', 0.65); case 'pot': return this.kit(q => { q.cyl(0, 0.12, 0, 0.13, 0.09, 0.24, '#a2502f', 'flat', [0, 0, 0], 9); q.cyl(0, 0.235, 0, 0.145, 0.145, 0.03, '#b05c38', 'flat', [0, 0, 0], 9); for (let i = 0; i < 9; i++) { const a = i * 2.4, t = 0.25 + (i % 3) * 0.28; q.box(Math.sin(a) * t * 0.22, 0.36 + (i % 4) * 0.045, Math.cos(a) * t * 0.22, 0.055, 0.3, 0.012, ['#4d7a35', '#3f6a2d', '#5f8d3f'][i % 3], 'flat', [Math.cos(a) * t, a, -Math.sin(a) * t]); } }); case 'gas': return this.glb('small_lpg_tank', 0.65, 'y'); case 'utility': return this.glb('utility_box_01', 1.2, 'y'); case 'chair': return this.glb('plastic_monobloc_chair_01', 0.85, 'y'); case 'crate1': return this.glb('wooden_crate_02', 1.25); case 'pcrate': return this.kit(q => { const c = '#b8452e', d = '#96361f'; q.box(0, 0.015, 0, 0.48, 0.03, 0.34, d); for (let l = 0; l < 3; l++) { const y = 0.05 + l * 0.095; for (const s of [-1, 1]) { q.box(0, y, s * 0.165, 0.48, 0.06, 0.016, c); q.box(s * 0.235, y, 0, 0.016, 0.06, 0.33, c); } } for (const x of [-0.235, 0.235]) for (const z of [-0.165, 0.165]) q.box(x, 0.14, z, 0.028, 0.28, 0.028, d); }); case 'carton': return this.glb('cardboard_box_01', 0.55); case 'vending': return this.glb('vending', 1.9, 'y');
       case 'chairs': return merge(this.get('chair'), [[0, 0, 0, 0.3], [0.8, 0, 0.35, -2.2]]); case 'crates': return merge(this.get('crate1'), [[0, 0, -0.27, 0], [0.06, 0, 0.28, 0.1], [-0.1, 0.5, 0, 0.06]]).concat(merge(this.get('pcrate'), [[0.42, 0.5, 0.2, 0.4], [-0.55, 1.0, 0, 0.2]])); case 'boxes': return merge(this.get('carton'), [[0, 0, 0, 0], [0.5, 0, 0.1, 0.5], [0.15, 0.32, 0.05, 0.25]]);
-      case 'auto': return this.auto(); case 'pole': return this.pole(); case 'signal': return this.signal(); case 'drum': return this.kit(q => { sintex(q, 0, 0.25, 0, 0.6, 1.2); q.box(0, 0.12, 0, 1.3, 0.24, 1.3, '#a7a29a'); q.cyl(0.62, 0.35, 0.2, 0.03, 0.03, 0.3, '#3b7ec2', 'gloss', [0, 0, HP]); });
+      case 'pole': return this.pole(); case 'signal': return this.signal(); case 'drum': return this.kit(q => { sintex(q, 0, 0.25, 0, 0.6, 1.2); q.box(0, 0.12, 0, 1.3, 0.24, 1.3, '#a7a29a'); q.cyl(0.62, 0.35, 0.2, 0.03, 0.03, 0.3, '#3b7ec2', 'gloss', [0, 0, HP]); });
       case 'pipe': return this.kit(q => { for (const [y, z] of [[0.62, 0]]) { q.cyl(0, y, z, 0.62, 0.62, 2.6, '#a39e94', 'flat', [0, 0, HP], 22, true); q.cyl(0, y, z, 0.5, 0.5, 2.58, '#57534d', 'flat', [0, 0, HP], 22, true); for (const x of [-1.3, 1.3]) q.torus(x, y, z, 0.56, 0.06, '#8f8a80', [0, HP, 0]); } for (const x of [-0.7, 0.7]) for (const z of [-0.5, 0.5]) q.box(x, 0.08, z, 0.2, 0.16, 0.16, '#8a5a3a'); });
       case 'bricks': return this.kit(q => { for (let y = 0; y < 9; y++) for (let x = 0; x < 7; x++) for (let z = 0; z < 4; z++) { if (y === 8 && (x + z) % 3) continue; if (x > 0 && x < 6 && z > 0 && z < 3 && y < 7) continue; q.box(-0.77 + x * 0.256 + (y % 2) * 0.03, 0.05 + y * 0.105, -0.37 + z * 0.245, 0.24, 0.095, 0.225, ['#a14f34', '#b35c3c', '#8f4530'][(x + y * 2 + z) % 3]); } });
       case 'handcart': return this.kit(q => { q.box(0, 0.72, 0, 2.0, 0.08, 1.1, '#7b5433'); for (const s of [-1, 1]) { q.box(0.2, 0.66, s * 0.5, 2.6, 0.07, 0.07, '#5d3d24'); q.torus(-0.2, 0.42, s * 0.62, 0.4, 0.035, '#33302c'); for (let i = 0; i < 4; i++) q.box(-0.2, 0.42, s * 0.62, 0.76, 0.03, 0.03, '#6b4a2f', 'flat', [0, 0, i * Math.PI / 4]); } for (let i = 0; i < 5; i++) q.cyl(-0.7 + i * 0.33, 0.9, (i % 2) * 0.3 - 0.15, 0.17, 0.2, 0.34, ['#c9a36a', '#b98d55', '#d7b984'][i % 3]); q.box(0.9, 0.3, 0.3, 0.06, 0.6, 0.06, '#5d3d24'); });
@@ -73,20 +74,6 @@ export class PropLibrary {
   private palm() { const p = this.glb('palm', 9, 'y'); return p; }
 
   /** Original three-wheeler in the black-and-yellow livery of the Mumbai suburbs. */
-  private auto(): Part[] {
-    return this.kit(q => {
-      const Y = '#f2b90f', K = '#1a1b1c';
-      q.extrude([[-1.22, 0.34], [-1.27, 0.85], [-1.2, 1.02], [-0.55, 1.02], [-0.5, 0.42], [0.42, 0.4], [0.5, 0.86], [0.62, 1.0], [0.86, 0.98], [1.12, 0.72], [1.24, 0.42], [1.05, 0.3]], 1.26, K, 'gloss', 0.05); // tub and nose
-      q.extrude([[-1.24, 0.98], [-1.2, 1.5], [-1.05, 1.66], [-0.6, 1.73], [0.25, 1.71], [0.55, 1.58], [0.5, 1.53], [0.2, 1.62], [-0.6, 1.65], [-1.0, 1.57], [-1.12, 1.42], [-1.16, 0.98]], 1.28, Y, 'flat', 0.03); // canvas hood
-      for (const s of [-1, 1]) { q.box(-0.98, 1.28, s * 0.61, 0.36, 0.56, 0.035, Y); q.tube([[0.52, 0.95, s * 0.56], [0.56, 1.3, s * 0.56], [0.48, 1.58, s * 0.55]], 0.022, K); q.box(-0.42, 1.3, s * 0.6, 0.05, 0.7, 0.04, K); q.box(-0.05, 0.5, s * 0.635, 0.9, 0.07, 0.02, Y, 'gloss'); wheel(q, -0.8, 0.24, s * 0.52, 0.24, 0.12); q.box(-0.8, 0.55, s * 0.6, 0.62, 0.1, 0.12, K, 'gloss'); q.cyl(0.62, 1.12, s * 0.68, 0.07, 0.07, 0.02, '#9fb2ba', 'glass', [0, 0, HP]); q.tube([[0.6, 1.0, s * 0.5], [0.62, 1.1, s * 0.66]], 0.012, K); q.cyl(-1.28, 0.72, s * 0.5, 0.055, 0.055, 0.03, '#b3170f', 'lit', [0, 0, HP], 10); }
-      wheel(q, 1.0, 0.24, 0, 0.24, 0.1); q.box(1.02, 0.52, 0, 0.55, 0.07, 0.2, Y, 'gloss', [0, 0, -0.35]);
-      q.extrude([[0.55, 0.98], [0.53, 1.53], [0.56, 1.53], [0.6, 0.98]], 1.06, '#5d737c', 'glass', 0); q.box(0.5, 1.56, 0, 0.09, 0.07, 1.2, K); q.box(0.6, 0.97, 0, 0.06, 0.05, 1.12, Y, 'gloss');
-      q.cyl(1.16, 0.76, 0, 0.12, 0.12, 0.08, '#d8d3c3', 'lit', [0, 0, HP - 0.3], 16); q.torus(1.18, 0.77, 0, 0.125, 0.018, '#c9ccce', [0, HP, 0.3], 'gloss');
-      q.box(-0.86, 0.78, 0, 0.5, 0.14, 1.12, '#6c2027'); q.box(-1.08, 1.05, 0, 0.12, 0.5, 1.12, '#6c2027', 'flat', [0, 0, 0.12]); q.box(0.1, 0.72, 0, 0.34, 0.12, 0.62, '#2b2b2d'); q.box(-0.12, 0.98, 0, 0.06, 0.4, 0.6, '#2b2b2d');
-      q.tube([[0.5, 1.02, -0.3], [0.42, 1.06, -0.12], [0.42, 1.06, 0.12], [0.5, 1.02, 0.3]], 0.02, '#222'); q.box(0.42, 0.98, 0.3, 0.1, 0.16, 0.12, '#d6d2c6', 'gloss');
-      q.box(-1.3, 0.5, 0, 0.02, 0.13, 0.46, '#f0c419', 'gloss'); q.box(-1.29, 0.95, 0, 0.02, 0.09, 0.9, Y, 'gloss'); q.box(1.27, 0.47, 0, 0.02, 0.1, 0.36, '#f0c419', 'gloss');
-    });
-  }
   /** Street-food stalls: serving side faces +z. */
   private stall(kind: string): Part[] {
     return this.kit(q => {

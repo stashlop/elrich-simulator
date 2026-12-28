@@ -34,11 +34,6 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `models/small_lpg_tank.glb` | [small lpg tank](https://polyhaven.com/a/small_lpg_tank) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/cardboard_box_01.glb` | [cardboard box 01](https://polyhaven.com/a/cardboard_box_01) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `animations/humanoid.glb` | [Universal Animation Library 1 & 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html) | Quaternius | CC0 1.0 | Selected clips merged into one file, retargeted, standing poses relaxed in code |
-| `models/car_hatch.glb` | [Car](https://poly.pizza/m/unqqkULtRU) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/car_sedan.glb` | [Car](https://poly.pizza/m/Cz6yDaUcM9) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/car_suv.glb` | [SUV](https://poly.pizza/m/xsMtZhBkxL) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/car_taxi.glb` | [Taxi](https://poly.pizza/m/x43lOScTpN) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/truck.glb` | [Truck](https://poly.pizza/m/cXw6oiFtZ8) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/dog_a.glb` | [Husky](https://poly.pizza/m/wcWiuEqwzq) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/dog_b.glb` | [Shiba Inu](https://poly.pizza/m/y4wdQpg767) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/cow.glb` | [Cow](https://poly.pizza/m/26zM1outCr) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
@@ -50,11 +45,8 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `models/bush_a.glb` | [Bush](https://poly.pizza/m/EoTERLq3z2) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/bush_b.glb` | [Bush with Flowers](https://poly.pizza/m/U1ymDy8tbY) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/palm.glb` | [Palm Tree](https://poly.pizza/m/DsrrAYmucG) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/scooter.glb` | [Vespa](https://poly.pizza/m/blGLclvvdEM) | Jasmine Roberts | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/scooter_b.glb` | [Scooter](https://poly.pizza/m/aQ_Us04oiz1) | jeremy | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/motorcycle.glb` | [Motorcycle](https://poly.pizza/m/5_MTCnqfUTr) | Poly by Google | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/bus.glb` | [Bus](https://poly.pizza/m/4CPpvEmrMoF) | Poly by Google | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/vending.glb` | [Vending Machine](https://poly.pizza/m/0CX6wj64Swu) | Don Carson | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
+| `models/heads.glb` | [Universal Base Characters [Standard]](https://quaternius.com/packs/universalbasecharacters.html) | Quaternius | CC0 1.0 | Heads only: skin and hair repainted, joined to the new bodies |
 
 ## Textures and skies (`public/assets/`)
 
@@ -95,16 +87,23 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `bong.ogg` `close.ogg` `error.ogg` `mark.ogg` `notify.ogg` `open.ogg` `spotted.ogg` `stone.ogg` `ui_click.ogg` `ui_hover.ogg` | [interface sounds](https://opengameart.org/content/interface-sounds) | Kenney | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `doorbell.ogg` | [doorbell ring](https://opengameart.org/content/doorbell-ring) | Flixberry Entertainment | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `crowd.ogg` | [crowd shoutingspeaking ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas | CC0 1.0 | Trimmed, levelled or re-encoded |
-| `music_chase.ogg` | [chase](https://opengameart.org/content/chase) | TheGrovesy | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `chirp.wav` | [modern ringtone chirptone](https://opengameart.org/content/modern-ringtone-chirptone) | Zane Little Music | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `music_menu.mp3` | [electronic indian tabla tune](https://opengameart.org/content/electronic-indian-tabla-tune) | GoatBoy | CC0 1.0 | Trimmed, levelled or re-encoded |
-| `music_sneak.ogg` | [unsolved investigation](https://opengameart.org/content/unsolved-investigation) | isaiah658 | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `victory.wav` | [level complete](https://opengameart.org/content/level-complete) | dgrannum22 | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `ring.mp3` | [crank movie telephone ringtone](https://opengameart.org/content/crank-movie-telephone-ringtone) | cyberdyne | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `step0.ogg` `step1.ogg` `step2.ogg` `step3.ogg` `step4.ogg` `step5.ogg` | [fantozzis footsteps grasssand stone](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi (submitted by qubodup) | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `auto.mp3` | [generator loop](https://opengameart.org/content/generator-loop) | YCbCr | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `traffic.ogg` | [high traffic road sounds](https://opengameart.org/content/high-traffic-road-sounds) | IgnasD | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `trainhorn.wav` | [steam whistle](https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `horn.ogg` `car.ogg` `start.ogg` `door.ogg` | [car sound effects pack low quality](https://opengameart.org/content/car-sound-effects-pack-low-quality) | GGBotNet | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `heavy.ogg` | [engine loop heavy vehicletank](https://opengameart.org/content/engine-loop-heavy-vehicletank) | Nayckron | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
+| `rain.ogg` | [rain loopable](https://opengameart.org/content/rain-loopable) | Ylmir | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `crickets.mp3` | [crickets ambient noise loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) | Ted Kerr (Wolfgang_) | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `breath.wav` | [breathing tired](https://opengameart.org/content/breathing-tired) | mikeask | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `growl0.ogg` `growl1.ogg` `growl2.ogg` | [dog growls](https://opengameart.org/content/dog-growls) | congusbongus, from a recording by juskiddink | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
+| `grit0.ogg` `grit1.ogg` `grit2.ogg` `grit3.ogg` `grit4.ogg` `grit5.ogg` `wet0.ogg` `wet1.ogg` `wet2.ogg` `wet3.ogg` `wet4.ogg` | [footsteps on different surfaces](https://opengameart.org/content/footsteps-on-different-surfaces) | congusbongus, from recordings by swuing, EminYILDIRIM and Ali_6868 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
+| `music_sneak.mp3` | [midnight creeping rpg orchestral essentials stealth music](https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music) | InspectorJ | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
+| `music_chase.mp3` | [perpetual tension](https://opengameart.org/content/perpetual-tension) | Zander Noriega | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
 
 ## Fonts
 
@@ -115,7 +114,7 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 
 ## Made for this game
 
-The town layout, buildings, railway station, trains, auto-rickshaws, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, horn, heartbeat, rain, whoosh and thump sounds were created in code for this project. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
+The town layout, buildings, railway station, trains, cars, taxis, auto-rickshaws, buses, lorries, scooters, motorbikes, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, heartbeat, whoosh and thump sounds were created in code for this project. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
 
 ## Map data
 

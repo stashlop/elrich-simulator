@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { colourOf, FAR, isVehicle } from './vehicles';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../../../shared/rng';
 import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, RURAL_X, type Building, type Prop, type World } from '../../../shared/world';
@@ -50,10 +51,11 @@ export class City {
     for (const s of this.sectors) {
       const near = !!s.near?.visible, g = near ? s.near! : s.far?.visible ? s.far : null; if (!g) continue;
       for (const [k, b] of g.userData.inst as Map<string, Batch>) {
-        const key = (near && !NO_SHADOW.test(k) ? 's|' : 'f|') + k, z = this.size(k), small = z.y1 < 1.3 && z.r < 1.3; let p = this.pools.get(key);
+        const pre = near && !NO_SHADOW.test(k) ? 's|' : 'f|', car = isVehicle(k), z = this.size(k), small = z.y1 < 1.3 && z.r < 1.3; let kind = k, p = this.pools.get(pre + k);
         for (let i = 0; i < b.n; i++) {
           const o = i * 16, x = b.m[o + 12], y = b.m[o + 13], q = b.m[o + 14], sc = b.m[o + 5]; if (small && S.away(x, q) > 60) continue; if (!S.spot(x, q, z.r * sc, y + z.y0 * sc, y + z.y1 * sc)) continue;
-          if (!p || p.n >= p.cap) p = this.grow(key, k, p); for (const im of p.meshes) { const A = im.instanceMatrix.array, w = p.n * 16; for (let j = 0; j < 16; j++) A[w + j] = b.m[o + j]; if (im.instanceColor) { const C = im.instanceColor.array, v = p.n * 3; C[v] = b.tint[i * 3]; C[v + 1] = b.tint[i * 3 + 1]; C[v + 2] = b.tint[i * 3 + 2]; } } p.n++; p.hash = (Math.imul(p.hash, 31) + ((x * 64) | 0) * 7 + ((q * 64) | 0) * 13 + ((y * 8) | 0)) | 0;
+          if (car) { kind = S.away(x, q) > FAR ? k + '~' : k; p = this.pools.get(pre + kind); }
+          if (!p || p.n >= p.cap) p = this.grow(pre + kind, kind, p); for (const im of p.meshes) { const A = im.instanceMatrix.array, w = p.n * 16; for (let j = 0; j < 16; j++) A[w + j] = b.m[o + j]; if (im.instanceColor) { const C = im.instanceColor.array, v = p.n * 3; C[v] = b.tint[i * 3]; C[v + 1] = b.tint[i * 3 + 1]; C[v + 2] = b.tint[i * 3 + 2]; } } p.n++; p.hash = (Math.imul(p.hash, 31) + ((x * 64) | 0) * 7 + ((q * 64) | 0) * 13 + ((y * 8) | 0)) | 0;
         }
       }
     }
@@ -74,7 +76,7 @@ export class City {
     for (const p of s.props) {
       if (p.k === 'divider') { const L = p.s!, a = p.x - L / 2; g.box('flat', a, 0, -0.35, a + L, 0.22, 0.35, col('#8d8a83')); const n = Math.max(1, Math.round(L / 1.6)); for (let i = 0; i < n; i++) g.box('flat', a + i * L / n, 0.22, -0.13, a + (i + 1) * L / n, 0.62, 0.13, col(i % 2 ? '#17181a' : '#e3b516')); continue; }
       if (far && (SMALL.has(p.k) || p.k.startsWith('stall_'))) continue; const k = p.k === 'tree' ? 'tree' + (p.v ?? 0) : p.k; const r = new Rng((p.x * 31 + p.z * 17) | 0);
-      put(k, p.x, p.y ?? 0, p.z, p.k === 'tree' || p.k === 'palm' || p.k === 'bushes' ? r.range(0, 6) : p.r, (p.s ?? 1) * (/scooter|motor/.test(k) ? 1 : 1), /^car_|truck|bus/.test(k) ? CAR_COL[(p.v ?? r.int(0, 7)) % CAR_COL.length] : undefined);
+      put(k, p.x, p.y ?? 0, p.z, p.k === 'tree' || p.k === 'palm' || p.k === 'bushes' ? r.range(0, 6) : p.r, (p.s ?? 1) * (/scooter|motor/.test(k) ? 1 : 1), isVehicle(k) ? colourOf(k, p.v ?? r.int(0, 7), CAR_COL) : undefined);
     }
     if (far) g.flatten(m => averageColor(this.mats[m]));
     for (const { mat, geo } of g.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.castShadow = !far && !['glass', 'lit', 'sign', 'goods'].includes(mat); m.receiveShadow = true; group.add(m); }

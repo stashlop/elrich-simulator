@@ -53,11 +53,12 @@ async function textures() {
   for (const h of HDRIS) fs.copyFileSync(path.join(CACHE, `hdri/${h}.hdr`), `${OUT}/textures/${h}.hdr`);
 }
 /** 16-bit PCM WAV -> smaller mono 22 kHz WAV (no ffmpeg needed). */
-function shrinkWav(src, dst, maxSec = 8, rate = 22050) {
+function shrinkWav(src, dst, maxSec = 8, rate = 22050, level = 0) {
   const b = fs.readFileSync(src); let o = 12, fmt, data; while (o < b.length - 8) { const id = b.toString('ascii', o, o + 4), n = b.readUInt32LE(o + 4); if (id === 'fmt ') fmt = { t: b.readUInt16LE(o + 8), ch: b.readUInt16LE(o + 10), sr: b.readUInt32LE(o + 12), bits: b.readUInt16LE(o + 22) }; if (id === 'data') { data = b.subarray(o + 8, o + 8 + n); break; } o += 8 + n + (n & 1); }
   const by = fmt.bits / 8, fr = data.length / by / fmt.ch | 0; const rd = i => fmt.bits === 16 ? data.readInt16LE(i * 2) / 32768 : fmt.bits === 24 ? data.readIntLE(i * 3, 3) / 8388608 : fmt.t === 3 ? data.readFloatLE(i * 4) : data.readInt32LE(i * 4) / 2147483648;
   const n = Math.min(maxSec * rate, fr / fmt.sr * rate) | 0, h = Buffer.alloc(44 + n * 2), step = fmt.sr / rate; h.write('RIFF', 0); h.writeUInt32LE(36 + n * 2, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let f = Math.floor(i * step); f < Math.max(Math.floor(i * step) + 1, (i + 1) * step) && f < fr; f++) for (let k = 0; k < fmt.ch; k++) { s += rd(f * fmt.ch + k); c++; } const fade = Math.min(1, (n - i) / (rate * 0.05)); h.writeInt16LE(Math.max(-32767, Math.min(32767, (c ? s / c : 0) * 32767 * fade)) | 0, 44 + i * 2); }
+  if (level) { let p = 1; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(h.readInt16LE(44 + i * 2))); for (let i = 0; i < n; i++) h.writeInt16LE(h.readInt16LE(44 + i * 2) * level * 32767 / p | 0, 44 + i * 2); }
   fs.writeFileSync(dst, h);
 }
 async function audio() {
@@ -65,11 +66,12 @@ async function audio() {
   const cp = (d, re, n) => { const f = find(d, re)[0]; fs.copyFileSync(f, D + n); };
   find('steps', /Stone[LR]\d\.ogg$/).sort().forEach((f, i) => fs.copyFileSync(f, D + `step${i}.ogg`));
   for (const [s, n] of [['click_003', 'ui_click'], ['select_002', 'ui_hover'], ['confirmation_002', 'notify'], ['error_004', 'error'], ['question_003', 'mark'], ['maximize_006', 'spotted'], ['drop_002', 'stone'], ['open_002', 'open'], ['close_002', 'close'], ['bong_001', 'bong']]) cp('interface', new RegExp(s + '\\.ogg$'), n + '.ogg');
-  cp('chase', /\.ogg$/, 'music_chase.ogg'); cp('tabla', /\.mp3$/, 'music_menu.mp3'); cp('sneak', /\.ogg$/, 'music_sneak.ogg'); cp('doorbell', /\.ogg$/, 'doorbell.ogg'); cp('crowd', /\.ogg$/, 'crowd.ogg'); cp('traffic', /\.ogg$/, 'traffic.ogg'); cp('oldphone', /\.mp3$/, 'ring.mp3'); cp('putput', /\.mp3$/, 'auto.mp3');
+  cp('tension', /Tension\.mp3$/, 'music_chase.mp3'); cp('tabla', /\.mp3$/, 'music_menu.mp3'); cp('creeping', /\.mp3$/i, 'music_sneak.mp3'); for (const [a, b] of [['Horn', 'horn'], ['Engine_Loop', 'car'], ['Engine_Start_Up', 'start'], ['Door_Close', 'door']]) cp('carpack', new RegExp(`Car_${a}\\.ogg$`), b + '.ogg'); cp('heavy', /\.ogg$/, 'heavy.ogg'); cp('rain', /(^|[\\/])2\.ogg$/, 'rain.ogg'); cp('crickets', /\.mp3$/, 'crickets.mp3'); for (let i = 0; i < 6; i++) { cp('footsteps', new RegExp(`^footsteps.gravel.${i}\\.ogg$`), `grit${i}.ogg`); if (i < 5) cp('footsteps', new RegExp(`^footsteps.water.${i}\\.ogg$`), `wet${i}.ogg`); if (i < 3) cp('growl', new RegExp(`(^|[\\\\/])${i}\\.ogg$`), `growl${i}.ogg`); }
+  shrinkWav(find('breath', /\.wav$/)[0], D + 'breath.wav', 4, 22050, 0.8); cp('doorbell', /\.ogg$/, 'doorbell.ogg'); cp('crowd', /\.ogg$/, 'crowd.ogg'); cp('traffic', /\.ogg$/, 'traffic.ogg'); cp('oldphone', /\.mp3$/, 'ring.mp3'); cp('putput', /\.mp3$/, 'auto.mp3');
   shrinkWav(find('dogbark', /mono\.wav$/)[0], D + 'dog.wav', 3); shrinkWav(find('victory', /\.wav$/)[0], D + 'victory.wav', 9, 32000); shrinkWav(find('trainhorn', /\.wav$/)[0], D + 'trainhorn.wav', 4); shrinkWav(find('ring', /\.wav$/)[0], D + 'chirp.wav', 4); shrinkWav(find('engine0', /\.wav$/)[0], D + 'engine.wav', 5);
   console.log(fs.readdirSync(D).map(f => f + ' ' + size(D + f)).join('  '));
 }
 const all = { anims, props, pizza, textures, audio }; const pick = process.argv.slice(2);
 for (const d of ['models', 'textures', 'audio', 'animations']) fs.mkdirSync(`${OUT}/${d}`, { recursive: true });
 for (const [k, f] of Object.entries(all)) if (!pick.length || pick.includes(k)) { try { await f(); } catch (e) { console.log(k, 'ERROR', e.stack); process.exitCode = 1; } }
-if (fs.existsSync(path.join(CACHE, 'manifest.json'))) fs.copyFileSync(path.join(CACHE, 'manifest.json'), 'docs/asset-manifest.json');
+console.log('Sources of new files go into docs/asset-manifest.json by hand; what was fetched is listed in', path.join(CACHE, 'manifest.json'));

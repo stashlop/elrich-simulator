@@ -10,10 +10,9 @@ export const CACHE = process.env.ASSET_CACHE || path.join(os.tmpdir(), 'elrich-a
 
 // ---- Poly Pizza (direct GLB CDN; page id -> creator/licence are read from the site's own metadata)
 export const POLY_PIZZA = {
-  car_hatch: 'unqqkULtRU', car_sedan: 'Cz6yDaUcM9', car_suv: 'xsMtZhBkxL', car_taxi: 'x43lOScTpN', truck: 'cXw6oiFtZ8',
   dog_a: 'wcWiuEqwzq', dog_b: 'y4wdQpg767', cow: '26zM1outCr', cat: 'qKICY6xla2',
   tree_a: 't9KbsfYdXz', tree_b: 'aVOxaHRPWe', tree_c: 'YWjGDJ9F7g', tree_d: 'QVOop92WmG', bush_a: 'EoTERLq3z2', bush_b: 'U1ymDy8tbY',
-  palm: 'DsrrAYmucG', scooter: 'blGLclvvdEM', scooter_b: 'aQ_Us04oiz1', motorcycle: '5_MTCnqfUTr', bus: '4CPpvEmrMoF', vending: '0CX6wj64Swu',
+  palm: 'DsrrAYmucG', vending: '0CX6wj64Swu',
 };
 export const POLY_HAVEN_MODELS = ['plastic_monobloc_chair_01','wooden_crate_02','street_lamp_01','covered_car','metal_trash_can','painted_wooden_bench',
   'exterior_aircon_unit','trashbag','concrete_road_barrier','potted_plant_04','plastic_crate_01','small_lpg_tank','utility_box_01','cardboard_box_01','shrub_02'];
@@ -32,13 +31,20 @@ export const AUDIO = {
   trainhorn: ['steam-whistle','https://opengameart.org/sites/default/files/steam_whistle.wav','bart'],
   putput: ['generator-loop','https://opengameart.org/sites/default/files/loop_generator_1.mp3','YCbCr'],
   engine0: ['racing-car-engine-sound-loops','https://opengameart.org/sites/default/files/loop_0.wav','domasx2 / qubodup'],
-  chase: ['chase','https://opengameart.org/sites/default/files/Chase.ogg','TheGrovesy'],
   tabla: ['electronic-indian-tabla-tune','https://opengameart.org/sites/default/files/foe%20test%20mix.mp3','GoatBoy'],
   doorbell: ['doorbell-ring','https://opengameart.org/sites/default/files/doorbell-old-tring.ogg','Flixberry Entertainment'],
   crowd: ['crowd-shoutingspeaking-ambience','https://opengameart.org/sites/default/files/crowd_shouting.ogg','StarNinjas'],
   victory: ['level-complete','https://opengameart.org/sites/default/files/level_complete_1.wav','dgrannum22'],
   ring: ['modern-ringtone-chirptone','https://opengameart.org/sites/default/files/chirptone.wav','Zane Little Music'],
-  sneak: ['unsolved-investigation','https://opengameart.org/sites/default/files/Unsolved-Investigation-isaiah658.ogg','isaiah658'],
+  carpack: ['car-sound-effects-pack-low-quality','https://opengameart.org/sites/default/files/car_sound_effects_pack.zip','GGBotNet'],
+  heavy: ['engine-loop-heavy-vehicletank','https://opengameart.org/sites/default/files/engine_heavy_loop_1.ogg','Nayckron','CC BY 3.0'],
+  rain: ['rain-loopable','https://opengameart.org/sites/default/files/Rain%20OGG.zip','Ylmir'],
+  crickets: ['crickets-ambient-noise-loopable','https://opengameart.org/sites/default/files/crickets_1.mp3','Ted Kerr (Wolfgang_)'],
+  breath: ['breathing-tired','https://opengameart.org/sites/default/files/breathing%20tired.wav','mikeask'],
+  growl: ['dog-growls','https://opengameart.org/sites/default/files/archive_1.zip','congusbongus, from a recording by juskiddink','CC BY 3.0'],
+  footsteps: ['footsteps-on-different-surfaces','https://opengameart.org/sites/default/files/footsteps_0.zip','congusbongus, from recordings by swuing, EminYILDIRIM and Ali_6868','CC BY 3.0'],
+  creeping: ['midnight-creeping-rpg-orchestral-essentials-stealth-music','https://opengameart.org/sites/default/files/midnight_creeping_mp3.zip','InspectorJ','CC BY 3.0'],
+  tension: ['perpetual-tension','https://opengameart.org/sites/default/files/Zander%20Noriega%20-%20Perpetual%20Tension.zip','Zander Noriega','CC BY 3.0'],
 };
 const REPO = 'NafisRayan/Animate-Rigged-Humanoid-No-Blender';
 
@@ -100,9 +106,9 @@ const tasks = {
       manifest.push({ file: `textures/${a}_*.webp`, title: a, by: 'ambientCG (Lennart Demes)', licence: 'CC0 1.0', url: 'https://ambientcg.com/view?id=' + a }); });
   },
   async audio() {
-    await pool(Object.entries(AUDIO), 3, async ([k, [slug, url, by]]) => {
-      await save(`audio/${k}/${decodeURIComponent(url.split('/').pop()).replace(/[@ ]/g, '_')}`, url);
-      manifest.push({ file: 'audio/' + k, title: slug, by, licence: 'CC0 1.0', url: OGA + slug });
+    await pool(Object.entries(AUDIO), 3, async ([k, [slug, url, by, licence = 'CC0 1.0']]) => {
+      const f = await save(`audio/${k}/${decodeURIComponent(url.split('/').pop()).replace(/[@ ]/g, '_')}`, url); if (/\.(zip|7z)$/.test(f)) execFileSync('tar', ['-xf', f, '-C', path.dirname(f)]);
+      manifest.push({ file: 'audio/' + k, title: slug, by, licence, url: OGA + slug });
     });
   },
   async characters() {

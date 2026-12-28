@@ -8,6 +8,8 @@ A browser game for exactly four players. Elrich gets off the train at Virar with
 
 ![The five playable characters: Fringe, Crop, Curls, Cap and Swept](docs/images/characters.jpg)
 
+![An auto-rickshaw, a Mumbai taxi, a painted lorry and evening traffic](docs/images/vehicles.jpg)
+
 | | |
 |---|---|
 | ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![Three friends with torches at an empty bus stand with street dogs](docs/images/bus-stand.jpg)<br>The three friends start at an empty bus stand. |

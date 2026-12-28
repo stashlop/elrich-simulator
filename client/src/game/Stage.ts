@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Ambient, mainGreen } from '../../../shared/ambient';
 import { ANIM, type RoleId } from '../../../shared/constants';
 import type { Look, TimeOfDay } from '../../../shared/types';
-import { World } from '../../../shared/world';
+import { RURAL_X, World } from '../../../shared/world';
 import type { Assets } from '../assets/Assets';
 import type { AudioEngine, Loop } from '../audio/AudioEngine';
 import { Avatar } from '../characters/Avatar';
@@ -32,22 +32,30 @@ export class Stage {
   update(t: number, dt: number, x: number, z: number, budget = 1) {
     const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);
   }
+  /** Out in the country, away from the tar: footsteps crunch there. */
+  offRoad(x: number, z: number) { return x > RURAL_X && !this.world.roads.some(q => { const h = q.w / 2; return q.alongX ? x > q.x0 && x < q.x1 && Math.abs(z - q.z0) < h : z > q.z0 && z < q.z1 && Math.abs(x - q.x0) < h; }); }
   /** Streams everything around a point before revealing it. */
   async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
   render(dt: number) { const e = this.engine; this.dust.update(dt, e.camera, this.traffic.list, e.time, e.hand, e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360))); e.render(dt); }
   avatar(role: RoleId | null, look: Look, slot = 0) { const l = resolveLook(role, look, slot); return new Avatar(this.assets, l, { face: FACES[l.who] }); }
 }
 
-/** City sound bed: nearest vehicles, station crowd, train, rain, dogs and impatient horns. */
+/** City sound bed: engines of the nearest vehicles, station crowd, train, rain, crickets, dogs and impatient horns. */
 class Ambience {
-  private l: Record<string, Loop> = {}; private autos: Loop[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
-  constructor(private s: Stage) { const a = s.audio; this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); for (let i = 0; i < 3; i++) this.autos.push(a.loop('auto', true, 4)); }
+  private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
+  constructor(private s: Stage) {
+    const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); this.l.crickets = a.loop('crickets', false);
+    set('auto', 3, /^auto/, 0.42, 0.75, 0.05); set('car', 3, /^car/, 0.34, 0.8, 0.045); set('heavy', 2, /bus|truck/, 0.3, 0.7, 0.05); set('auto', 2, /scooter|motor/, 0.24, 1.25, 0.07);
+  }
   update(t: number, dt: number) {
     this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic, late = tr.night;
-    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.16 : 0.5); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.5 : 0);
+    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.42 : 0); this.l.crickets.set(0, 0, 0, late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0);
     const st = tr.trainState; this.l.train.set(-26, 1, st ? Math.max(st.z - 90, Math.min(st.z + 90, c.z)) : 0, st && st.moving > 0 && c.x < 160 ? 0.55 : 0, 0.55 + (st?.moving ?? 0) * 0.5); if (st && st.moving > 0.8 && !this.horned) { this.horned = true; if (c.x < 200) this.s.audio.play('trainhorn', { at: { x: -26, z: -60 }, ref: 22, gain: 0.6 }); } if (!st) this.horned = false;
-    const near = tr.list.filter(v => v.kind === 'auto').map(v => ({ v, d: Math.hypot(v.x - c.x, v.z - c.z) })).sort((p, q) => p.d - q.d); this.autos.forEach((l, i) => { const n = near[i]; if (n && n.d < 50) l.set(n.v.x, 0.6, n.v.z, 0.42, 0.75 + n.v.v * 0.05); else l.set(0, 0, 0, 0); });
-    if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) this.s.audio.play(/auto|scooter|motor/.test(v.kind) ? 'peep' : 'horn', { at: { x: v.x, z: v.z }, ref: 9, gain: 0.7, rate: 0.9 + Math.random() * 0.25 }); }
+    for (const m of this.motors) {
+      const near = tr.list.filter(v => m.of.test(v.kind)).map(v => ({ v, d: Math.hypot(v.x - c.x, v.z - c.z) })).sort((p, q) => p.d - q.d);
+      m.loops.forEach((l, i) => { const n = near[i]; if (!n || n.d > 55) { l.set(0, 0, 0, 0); return; } const { v, d } = n, away = v.v * (Math.sin(v.yaw) * (v.x - c.x) + Math.cos(v.yaw) * (v.z - c.z)) / Math.max(d, 1); /* the note drops as it drives past */ l.set(v.x, 0.6, v.z, m.gain, (m.rate + v.v * m.per) * (1 - Math.max(-0.12, Math.min(0.12, away * 0.006)))); });
+    }
+    if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) { const big = /bus|truck/.test(v.kind), small = /auto|scooter|motor/.test(v.kind), o = { at: { x: v.x, z: v.z }, ref: big ? 12 : 9, gain: small ? 0.3 : 0.42, rate: (big ? 0.68 : small ? 1.5 : 1) * (0.94 + (v.id * 37 % 12) / 100) }; this.s.audio.play('horn', o); if (Math.random() < 0.45) setTimeout(() => this.s.audio.play('horn', o), small ? 300 : 480); } }
     if (this.T > this.nextBark) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;
   }
 }

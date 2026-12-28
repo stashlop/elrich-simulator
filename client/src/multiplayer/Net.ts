@@ -15,25 +15,28 @@ export class Net {
   constructor(private who: () => { name: string; look: Look }) {
     const url = serverUrl();
     this.s = io(url ?? '/', { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 4000, timeout: 20000 });
-    this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); if (!r.resumed) this.fire('lost', null); }); });
+    this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); const l = [...this.said.values()]; this.said.clear(); if (!r.resumed) return this.fire('lost', null); for (const c of l) if (performance.now() - c.at < 60000) c.send(); }); });
     this.s.on('disconnect', why => this.set(why === 'io server disconnect' ? 'closed' : 'offline')); this.s.on('connect_error', () => this.set('offline'));
-    for (const e of ['lobby', 'kicked', 'queue', 'start', 'snap', 'ev', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => this.fire(e, d));
+    for (const e of ['lobby', 'kicked', 'queue', 'start', 'snap', 'ev', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => { if (e === 'start' || e === 'kicked') this.said.clear(); this.fire(e, d); });
     setInterval(() => { if (!this.s.connected) return; const t = performance.now(); this.s.emit('ping_', t, () => { const d = performance.now() - t; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; }); }, 2000);
   }
   on<K extends keyof Events>(k: K, f: Events[K]) { ((this.h[k] ??= []) as Events[K][]).push(f); }
   private fire(k: keyof Events, d: unknown) { for (const f of (this.h[k] ?? []) as ((d: unknown) => void)[]) f(d); }
   private set(s: NetStatus) { if (s === this.status) return; this.status = s; this.fire('status', s); }
+  /** Lobby choices made around a dropped connection never reach the server, so the latest of each kind is said again after coming back. */
+  private said = new Map<string, { at: number; send: () => void }>();
+  private say(kind: string, send: () => void) { this.said.set(kind, { at: performance.now(), send }); if (this.status === 'online') send(); }
   /** Resolves with a readable error instead of hanging when the server is unreachable. */
-  private ask(f: (cb: (r: Ack) => void) => void): Promise<Ack> { return new Promise(res => { if (!this.s.connected) return res({ ok: false, error: 'Not connected to the game server yet. Try again in a moment.' }); const t = setTimeout(() => res({ ok: false, error: 'The server did not answer. Check your connection.' }), 8000); f(r => { clearTimeout(t); res(r); }); }); }
+  private ask(f: (cb: (r: Ack) => void) => void): Promise<Ack> { return new Promise(res => { if (this.status !== 'online') return res({ ok: false, error: 'Not connected to the game server yet. Try again in a moment.' }); const t = setTimeout(() => res({ ok: false, error: 'The server did not answer. Check your connection.' }), 8000); f(r => { clearTimeout(t); res(r); }); }); }
   retry() { this.s.connect(); }
-  createRoom() { return this.ask(cb => this.s.emit('createRoom', cb)); }
-  joinRoom(code: string) { return this.ask(cb => this.s.emit('joinRoom', code, cb)); }
+  createRoom() { this.said.clear(); return this.ask(cb => this.s.emit('createRoom', cb)); }
+  joinRoom(code: string) { this.said.clear(); return this.ask(cb => this.s.emit('joinRoom', code, cb)); }
   start() { return this.ask(cb => this.s.emit('start', cb)); }
-  leave() { this.s.emit('leaveRoom'); }
-  ready(v: boolean) { this.s.emit('ready', v); }
-  role(r: RoleId | null) { this.s.emit('pickRole', r); }
-  profile() { this.s.emit('profile', this.who()); }
-  settings(s: Partial<RoomSettings>) { this.s.emit('settings', s); }
+  leave() { this.said.clear(); this.say('leave', () => this.s.emit('leaveRoom')); }
+  ready(v: boolean) { this.say('ready', () => this.s.emit('ready', v)); }
+  role(r: RoleId | null) { this.say('role', () => this.s.emit('pickRole', r)); }
+  profile() { this.say('profile', () => this.s.emit('profile', this.who())); }
+  settings(s: Partial<RoomSettings>) { this.say('settings ' + Object.keys(s).join(), () => this.s.emit('settings', s)); }
   kick(id: string) { this.s.emit('kick', id); }
   lobbyAgain() { this.s.emit('backToLobby'); }
   queue(on: boolean) { this.s.emit('queue', on); }

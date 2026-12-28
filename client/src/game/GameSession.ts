@@ -1,5 +1,6 @@
 import { sunk } from '../world/holes';
 import * as THREE from 'three';
+import type { Loop } from '../audio/AudioEngine';
 import { ANIM, BTN, DT, HEAD_START, ROLES, type RoleId } from '../../../shared/constants';
 import { stepPlayer } from '../../../shared/physics';
 import { BUS_STAND } from '../../../shared/world';
@@ -80,7 +81,7 @@ export class GameSession {
       case 'jam': for (let i = 0; i < 5; i++) setTimeout(() => a.play(i % 2 ? 'horn' : 'peep', { gain: 0.35, rate: 0.85 + Math.random() * 0.3 }), i * 420); break;
       case 'announce': a.announce(e.text); h.caption('STATION ANNOUNCEMENT: ' + e.text, 9); break;
       case 'offer': this.offerUntil = t + e.ms / 1000; h.offer(true); a.play('peep', { gain: 0.6 }); break;
-      case 'sfx': { const map: Record<string, [string, number]> = { horn: ['horn', 0.9], spotted: ['spotted', 0.9], doorbell: ['doorbell', 1], dog: ['dog', 0.9], auto: ['auto', 0.6], stone: ['stone', 1], trainhorn: ['trainhorn', 0.3] }; const [n, g] = map[e.s] ?? [e.s, 0.7]; a.play(n, { gain: g, at: e.x !== undefined ? { x: e.x, z: e.z! } : undefined, ref: 10 }); if (e.s === 'horn') { this.kick = 1.4; a.play('thump', { gain: 0.9 }); } break; }
+      case 'sfx': { const map: Record<string, [string, number]> = { horn: ['horn', 0.6], spotted: ['spotted', 0.9], doorbell: ['doorbell', 1], dog: ['dog', 0.9], auto: ['auto', 0.6], stone: ['stone', 1], trainhorn: ['trainhorn', 0.3] }; const [n, g] = map[e.s] ?? [e.s, 0.7]; a.play(n, { gain: g, at: e.x !== undefined ? { x: e.x, z: e.z! } : undefined, ref: 10 }); if (e.s === 'horn') { this.kick = 1.4; a.play('thump', { gain: 0.9 }); } break; }
       case 'fx': this.throwStone(e); break;
       case 'poof': this.poof(e, !this.isE || (this.snap?.elrich?.clone.left ?? 0) > 0); break;
       case 'phase': h.banner(this.isE ? 'THEY ARE COMING' : 'FIND ELRICH', this.isE ? 'Your friends just left the bus stand.' : 'All you have is an old location from his dad.', 3.2); a.play('open', { gain: 0.8 }); break;
@@ -156,7 +157,9 @@ export class GameSession {
   }
   private flyStones(dt: number) { for (const q of [...this.stones]) { q.t += dt; const k = Math.max(0, q.t / 0.85); q.m.visible = q.t > 0; q.m.position.lerpVectors(q.a, q.b, Math.min(1, k)); q.m.position.y += Math.sin(Math.min(1, k) * Math.PI) * 3; q.m.rotation.x += dt * 9; if (k >= 1 && !q.m.userData.hit) { q.m.userData.hit = 1; if (this.isE) this.s.audio.play('stone', { at: { x: q.b.x, z: q.b.z }, ref: 9, gain: 1 }); } if (k > 8) { q.m.removeFromParent(); this.stones.splice(this.stones.indexOf(q), 1); } } }
   /** Music, heartbeat, danger vignette and the ringing phone. */
+  private puff: Loop | null = null; private riding = false;
   private mood(dt: number) {
+    this.puff ??= this.s.audio.loop('breath', false); this.puff.set(0, 0, 0, this.result || this.st.ride > 0 ? 0 : Math.max(0, Math.min(1, (45 - this.st.stamina) / 35)) * 0.4); const ride = this.st.ride > 0; if (ride !== this.riding) { this.riding = ride; this.s.audio.play('door', { gain: 0.35 }); if (ride) this.s.audio.play('start', { gain: 0.35, rate: 1.15 }); }
     const a = this.s.audio, g = this.s.engine.grade.uniforms, sn = this.snap; if (this.result) { g.uDanger.value *= Math.exp(-dt * 3); return; } const el = [...this.actors.values()].find(q => q.id !== this.me.id && q.spotted && q.visible); if ((sn?.elrich?.alert ?? 0) >= 100 || el) this.seenT = this.now; const hot = this.now - this.seenT < 6 && this.seenT > 0, danger = (sn?.elrich?.alert ?? 0) / 100;
     g.uDanger.value += ((this.isE ? danger * 0.9 : 0) - g.uDanger.value) * Math.min(1, dt * 4); a.music(hot ? 'chase' : 'calm', hot ? 0.8 : 0.7); if (this.isE && danger > 0.35) { this.heartT -= dt; if (this.heartT <= 0) { this.heartT = 1.15 - danger * 0.55; a.play('heart', { gain: danger * 0.7 }); } }
     if (this.callUntil) { this.ringT -= dt; if (this.ringT <= 0) { this.ringT = 4.2; a.play('ring', { gain: 0.45 }); } if (this.now > this.callUntil + 1) { this.callUntil = 0; this.hud.call(false); } } if (this.offerUntil && this.now > this.offerUntil) { this.offerUntil = 0; this.hud.offer(false); }
@@ -184,5 +187,5 @@ export class GameSession {
     const g = this.s.engine; this.hud.debug(prefs.debug ? `${(1000 / g.frameMs).toFixed(0)} fps  ${g.frameMs.toFixed(1)} ms  ${g.quality}\ncalls ${g.renderer.info.render.calls}  tris ${(g.renderer.info.render.triangles / 1000).toFixed(0)}k\nrtt ${this.net.rtt.toFixed(0)} ms  unacked ${this.pending.length}  corr ${(this.corr * 100).toFixed(1)} cm\npos ${p.x.toFixed(1)}, ${p.z.toFixed(1)}  ${W.areaName(p.x, p.z)}\nt ${this.now.toFixed(1)}  snaps ${this.snapCount}` : '');
   }
   private statusOf(a: number) { return a === ANIM.search ? 'searching' : a === ANIM.sprint ? 'running' : a === ANIM.idle || a === ANIM.folded ? 'standing' : a === ANIM.tired ? 'exhausted' : a === ANIM.grab ? 'grabbing' : 'moving'; }
-  dispose() { this.dead = true; this.leaveBed(); for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); for (const q of [...this.puffs]) this.unpuff(q); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
+  dispose() { this.dead = true; this.puff?.stop(); this.leaveBed(); for (const a of this.actors.values()) a.dispose(); for (const q of this.stones) q.m.removeFromParent(); for (const q of [...this.puffs]) this.unpuff(q); this.hud.dispose(); this.s.crowd.setDog(undefined, 0); this.s.engine.grade.uniforms.uDanger.value = 0; this.s.audio.hush(); }
 }

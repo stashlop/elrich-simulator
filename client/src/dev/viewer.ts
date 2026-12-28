@@ -8,7 +8,8 @@ import { Assets } from '../assets/Assets';
 import { Engine } from '../game/Engine';
 import { makeMaterials } from '../world/materials';
 import { PropLibrary } from '../world/props';
-import { City } from '../world/City';
+import { CAR_COL, City } from '../world/City';
+import { colourOf } from '../world/vehicles';
 import { Traffic } from '../world/Traffic';
 import { Crowd } from '../characters/Crowd';
 import { Avatar } from '../characters/Avatar';
@@ -26,7 +27,9 @@ export async function viewer(canvas: HTMLCanvasElement) {
     cam(x: number, y: number, z: number, tx: number, ty: number, tz: number) { e.camera.position.set(x, y, z); target.set(tx, ty, tz); e.camera.lookAt(target); V.ready = false; },
     stats() { const m: Record<string, number> = {}; e.scene.traverseVisible(o => { const q = o as THREE.InstancedMesh; if (!q.isMesh) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1); const mt = q.material as THREE.Material; let r: THREE.Object3D = q; while (r.parent && r.parent !== e.scene) r = r.parent; const k = (r === crowd.root ? 'crowd' : r === tr.root ? 'traffic' : r === city.root ? 'city' : 'other') + (q.isInstancedMesh ? ':inst:' + (q.userData.k ?? '') : ':' + (mt.name || Object.entries(mats).find(z => z[1] === mt)?.[0] || '')); m[k] = (m[k] || 0) + n; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 14).map(q => q[0] + ' ' + Math.round(q[1] / 1000) + 'k').join(', '); },
     /** Puts a row of passers-by in front of the camera. */ npc(from: number, female: boolean, lod = true) { for (const v of avs.splice(0)) v.dispose(); for (let i = 0; i < 5; i++) { const l = npcLook(from + i, female), v = new Avatar(a, l.look, { female, face: l.face, saree: l.saree, lod }); v.root.position.set(30 + i * 3, 0, 0); e.scene.add(v.root); avs.push(v); } },
-    time: (s: TimeOfDay) => e.setTime(s, mats),
+    /** Stands vehicles in a row, 6 m apart, to look at them closely. */ park(kinds: string[], x = 30, z = 0, lit = false) { kinds.forEach((k, i) => { for (const p of lit ? tr.partsOf(k) : lib.get(k)) { const m = new THREE.InstancedMesh(p.geometry, p.material, 1); m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(x + i * 6, 0, z)); m.setColorAt(0, colourOf(k, i * 3 + 2, CAR_COL)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; e.scene.add(m); } }); },
+    size: (k: string) => { const b = new THREE.Box3(); let n = 0; for (const p of lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); n += (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3; } return [k, n, ...b.min.toArray().map(v => +v.toFixed(2)), ...b.max.toArray().map(v => +v.toFixed(2))].join(' '); },
+    time: (s: TimeOfDay) => { tr.night = s === 'night'; return e.setTime(s, mats); },
     info: () => ({ ms: +e.frameMs.toFixed(1), calls: e.renderer.info.render.calls, tris: e.renderer.info.render.triangles, failed: a.failed }),
   };
   (window as unknown as { __v: typeof V }).__v = V; V.cam(33, 1.8, 6, 32, 1.1, 0);

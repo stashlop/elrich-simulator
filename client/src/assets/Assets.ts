@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const BASE = '/assets/';
 const PROPS = ['plastic_monobloc_chair_01', 'wooden_crate_02', 'street_lamp_01', 'covered_car', 'metal_trash_can', 'painted_wooden_bench', 'exterior_aircon_unit', 'trashbag', 'concrete_road_barrier', 'potted_plant_04', 'plastic_crate_01', 'small_lpg_tank', 'utility_box_01', 'cardboard_box_01', 'shrub_02',
-  'car_hatch', 'car_sedan', 'car_suv', 'car_taxi', 'truck', 'dog_a', 'dog_b', 'cow', 'cat', 'tree_a', 'tree_b', 'tree_c', 'tree_d', 'bush_a', 'bush_b', 'palm', 'scooter', 'scooter_b', 'motorcycle', 'bus', 'vending'];
+  'dog_a', 'dog_b', 'cow', 'cat', 'tree_a', 'tree_b', 'tree_c', 'tree_d', 'bush_a', 'bush_b', 'palm', 'vending'];
 
 /** Loads everything from /public/assets. No third-party URL is ever contacted while playing. */
 export class Assets {
@@ -20,8 +20,8 @@ export class Assets {
 
   async loadAll() {
     const model = async (n: string) => { try { this.models.set(n, await this.gl.loadAsync(BASE + 'models/' + n + '.glb')); } catch (e) { console.error('[assets] model', n, e); } };
-    await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; })]));
-    if (!['people_m', 'people_f', 'people_m_lod', 'people_f_lod'].every(n => this.models.has(n)) || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
+    await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; })]));
+    if (!['people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].every(n => this.models.has(n)) || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
     relaxStance(this.clips, this.models.get('people_m')!.scene);
   }
   texture(file: string, opts: { srgb?: boolean; repeat?: boolean } = {}): THREE.Texture {

@@ -15,7 +15,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Face {
   /** Off for people too far away to read. */ on = true; mood: Mood | null = null; talking = false; /** World position worth looking at, or null. */ target: THREE.Vector3 | null = null;
-  private now: Record<string, number> = {}; private next = 1 + Math.random() * 3; private lid = -1; private t = Math.random() * 100; private glance = { x: 0, y: 0, until: 0 }; private yaw = 0; private pitch = 0; private seen = false;
+  private now: Record<string, number> = {}; private next = 1 + Math.random() * 3; private lid = -1; private t = Math.random() * 100; private glance = { x: 0, y: 0, until: 0 }; private yaw = 0; private pitch = 0; private seen = false; /** Eyes closed right now. */ shut = false;
   private level: THREE.Quaternion;
   constructor(private meshes: THREE.SkinnedMesh[], private bones: Map<string, THREE.Bone>) { this.level = bones.get('Head')!.getWorldQuaternion(new THREE.Quaternion()).invert(); }
   /** Runs after the body animation. Turned bones go on `saved`, so the next frame starts from the clip again. */
@@ -30,6 +30,7 @@ export class Face {
     // lids: a blink takes a seventh of a second, and big glances often bring one
     if ((this.next -= dt) < 0) { this.lid = 0; this.next = Math.random() < 0.15 ? 0.25 : 1.6 + Math.random() * 4.2; } if (this.lid >= 0) { this.lid += dt / 0.15; if (this.lid > 1) this.lid = -1; } const blink = this.lid >= 0 ? Math.sin(Math.min(1, this.lid) * Math.PI) : 0;
     if (this.talking || anim === ANIM.talk || anim === ANIM.phone) { const s = this.t * 11, on = Math.max(0, Math.sin(this.t * 1.7) + 0.55), a = Math.max(0, Math.sin(s) * 0.5 + Math.sin(s * 0.63 + 2) * 0.4 + 0.15); want.open = (want.open ?? 0) + a * 0.55 * Math.min(1, on); want.purse = Math.max(0, Math.sin(s * 0.41 + 1)) * 0.45 * Math.min(1, on); want.stretch = Math.max(want.stretch ?? 0, Math.max(0, Math.sin(s * 0.37 + 4)) * 0.3); want.browUp = (want.browUp ?? 0) + Math.max(0, Math.sin(this.t * 0.9)) * 0.35; }
+    this.shut = asleep || blink > 0.45;
     for (const m of this.meshes) { const d = m.morphTargetDictionary!, w = m.morphTargetInfluences!; for (const n in d) { let v = this.now[n] ?? 0; if (m === this.meshes[0] || !this.seen) { const fast = n.startsWith('gaze') ? 22 : n === 'open' || n === 'purse' ? 20 : 7; v += ((want[n] ?? 0) - v) * Math.min(1, dt * fast); this.now[n] = v; } else if (n.startsWith('gaze')) { v += ((want[n] ?? 0) - v) * Math.min(1, dt * 22); this.now[n] = v; } w[d[n]] = n === 'blink' ? Math.max(v, blink) : v; } } this.seen = true;
   }
 }
