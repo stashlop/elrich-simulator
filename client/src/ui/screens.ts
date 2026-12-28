@@ -6,7 +6,7 @@ import { publicUrl } from '../game/desktop';
 import { h } from './dom';
 import { CREDITS } from './credits';
 
-export function errorScreen(title: string, body: string, retry: () => void) { return h('div.screen.fault', { role: 'alert' }, h('div.sheet', null, h('h2', null, title), h('p', null, body), h('button.primary', { onclick: retry }, 'Try again'))); }
+export function errorScreen(title: string, body: string, retry: () => void, label = 'Try again') { return h('div.screen.fault', { role: 'alert' }, h('div.sheet', null, h('h2', null, title), h('p', null, body), h('button.primary', { onclick: retry }, label))); }
 
 const SW = { top: ['#d39a2d', '#1f7a6d', '#8f2f35', '#3c4a66', '#e4ddcb', '#2b2d30', '#7c4a86', '#4e7a3a', '#c25a2a', '#5d9ab5'], bottom: ['#33476b', '#22262c', '#4a4438', '#6a6558', '#7a5a3a', '#8b8f92'], shoe: ['#3c4b5c', '#d7432b', '#26282b', '#59636e', '#b9b2a2', '#2f6b57'], hair: ['#17110d', '#3a2417', '#5b5a58', '#7a2f1f'] };
 export interface LobbyActions { ready(v: boolean): void; role(r: RoleId | null): void; settings(s: Partial<RoomSettings>): void; start(): Promise<string | null>; leave(): void; kick(id: string): void; look(l: Look): void; toast(t: string): void }

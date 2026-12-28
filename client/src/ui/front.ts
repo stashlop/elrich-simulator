@@ -1,6 +1,6 @@
 import { ROLES, type Level, type RoleId } from '../../../shared/constants';
 import type { MatchResult, TimeOfDay } from '../../../shared/types';
-import { desktop, installer } from '../game/desktop';
+import { desktop, DOWNLOAD, installer, onWindows } from '../game/desktop';
 import { prefs, savePrefs, type Solo } from '../game/prefs';
 import type { NetStatus } from '../multiplayer/Net';
 import { h, mmss } from './dom';
@@ -40,7 +40,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
     h('p.tagline', null, '3 friends. 1 lost guy. 7 kilometres. 0% battery.'),
     h('div.ticket', null, h('button.go', { onclick: a.create }, h('b', null, 'CREATE ROOM'), h('span', null, 'Get a code for your 3 friends')), h('form.join', { onsubmit: go }, h('label', { for: 'code' }, 'Have a code?'), h('div', null, code, h('button', { type: 'submit' }, 'Join')))), err,
     h('nav.led-board', { 'aria-label': 'Other ways to play' }, row('PLAY SOLO', 'YOU AND 3 BOTS', a.solo), row('PLAY ONLINE', 'WITH 3 STRANGERS', a.play), row('EXPLORE VIRAR', 'ALONE, NO TIMER', a.explore)),
-    h('div.links', null, link('How to play', a.how), link('Settings', a.settings), link('Credits', a.credits), inst, desktop && link('Quit', () => desktop!.quit())), app,
+    h('div.links', null, link('How to play', a.how), link('Settings', a.settings), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
     h('footer', null, h('label.who', null, 'Travelling as', name), status));
   if (prefill) setTimeout(() => (root.querySelector('.join button') as HTMLElement | null)?.focus());
   return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };

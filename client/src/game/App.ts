@@ -4,6 +4,7 @@ import { AudioEngine } from '../audio/AudioEngine';
 import { resolveLook } from '../characters/looks';
 import { Net } from '../multiplayer/Net';
 import { h } from '../ui/dom';
+import { desktop, DOWNLOAD } from './desktop';
 import { MapView } from '../ui/MapView';
 import * as F from '../ui/front';
 import * as S from '../ui/screens';
@@ -35,7 +36,7 @@ export class App {
   private wasLocked = false;
   private connect() {
     const n = this.net = new Net(() => ({ name: prefs.name, look: prefs.look }));
-    n.on('status', s => { this.menuUi?.net(s); if (s === 'online' && this.queued) this.net.queue(true); this.game?.hud.offline(s !== 'online'); if (s !== 'online' && this.mode === 'lobby') this.tip('Connection lost. Reconnecting…'); }); n.on('kicked', why => { this.tip(why); if (/newer version/.test(why)) this.show(S.errorScreen('Update needed', why, () => location.reload())); if (/another tab/.test(why)) this.show(S.errorScreen('Opened somewhere else', why, () => location.reload())); });
+    n.on('status', s => { this.menuUi?.net(s); if (s === 'online' && this.queued) this.net.queue(true); this.game?.hud.offline(s !== 'online'); if (s !== 'online' && this.mode === 'lobby') this.tip('Connection lost. Reconnecting…'); }); n.on('kicked', why => { this.tip(why); if (/newer version/.test(why)) this.show(desktop ? S.errorScreen('Update needed', 'A newer version of the game is out. Download it, then run the installer.', () => void window.open(DOWNLOAD), 'Download the new version') : S.errorScreen('Update needed', why, () => location.reload())); if (/another tab/.test(why)) this.show(S.errorScreen('Opened somewhere else', why, () => location.reload())); });
     n.on('lost', () => { if (this.mode === 'lobby' || this.mode === 'game' || this.mode === 'solo') this.toMenu('', 'Your room is gone. The server restarted, or the others went on without you.'); }); // connected, but the server holds no seat for us
     n.on('lobby', l => this.onLobby(l)); n.on('queue', q => { if (!q) { this.queued = false; return; } if (q.timedOut) this.queued = false; if (this.mode === 'queue') this.queueUi!.set(q); this.badge?.set(q); }); n.on('start', m => void this.begin(m)); n.on('snap', s => this.game?.onSnap(s)); n.on('ev', e => { if (this.game) this.game.onEvent(e); else this.early.push(e); }); n.on('result', r => { if (!this.game) this.lateResult(r); else if (!this.game.result) this.finish(r); });
   }

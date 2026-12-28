@@ -36,7 +36,7 @@ Beyond the town there are eroded hills in the east and the Arabian Sea in the we
 ## Install it on a PC
 
 - **Easiest, works on every PC:** open the game in Chrome or Edge and press **Install on this PC** on the menu. It gets its own icon and window, and always stays up to date.
-- **Windows .exe:** `Elrich-Simulator.exe` is a single file with the game inside, so there is no long first download. On its menu, **Game server** chooses between **Online** and **This PC**. With **This PC**, friends on the same Wi-Fi open the address it shows, and no internet server is involved.
+- **Windows app:** [download `Elrich-Simulator-Setup.exe`](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe), or press **Download for Windows** on the website's menu. It installs in one click without an administrator password, with the whole game inside. On its menu, **Game server** chooses between **Online** and **This PC**. With **This PC**, friends on the same Wi-Fi open the address it shows, and no internet server is involved.
 
 The .exe is not signed with a paid certificate. Windows SmartScreen therefore warns about it (**More info > Run anyway**), and PCs with **Smart App Control** switched on refuse to run it. Use the first way on those.
 
@@ -50,7 +50,7 @@ npm install
 npm run dist
 ```
 
-It appears in `release/`. Set `ELRICH_SERVER` to point it at another online server.
+It appears in `release/`. Pushing a tag such as `app-v1.2.0` makes GitHub build it and publish it as the website's download. Set `ELRICH_SERVER` to point it at another online server.
 
 ## Run it from the source
 

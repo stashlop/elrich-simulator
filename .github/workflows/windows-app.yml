@@ -1,0 +1,33 @@
+# Builds the Windows installer from a tag such as app-v1.2.0 and publishes it as a release, which the website's download button points to.
+name: Windows app
+on:
+  push:
+    tags: ['app-v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = 'release/Elrich-Simulator-Setup.exe'
+          $sum = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+          $notes = "Elrich Simulator for Windows 10 and 11, 64-bit.`n`nThe installer is not signed with a paid certificate, so Windows SmartScreen warns about it: More info > Run anyway. PCs with Smart App Control switched on refuse to run it; play in the browser there.`n`nSHA-256: $sum"
+          gh release create $env:GITHUB_REF_NAME $f --verify-tag --latest --title "Elrich Simulator for Windows $($env:GITHUB_REF_NAME -replace '^app-v')" --notes $notes
+          if ($LASTEXITCODE) { exit 1 }
