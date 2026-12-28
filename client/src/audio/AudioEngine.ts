@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { MEDIC_SAYS, QUICK_CHAT } from '../../../shared/constants';
 import { onPrefs, prefs } from '../game/prefs';
 
-const SFX: Record<string, string> = { step0: 'step0.ogg', step1: 'step1.ogg', step2: 'step2.ogg', step3: 'step3.ogg', step4: 'step4.ogg', step5: 'step5.ogg', click: 'ui_click.ogg', hover: 'ui_hover.ogg', notify: 'notify.ogg', error: 'error.ogg', mark: 'mark.ogg', spotted: 'spotted.ogg', stone: 'stone.ogg', open: 'open.ogg', close: 'close.ogg', chime: 'bong.ogg', doorbell: 'doorbell.ogg', ring: 'ring.mp3', auto: 'auto.mp3', dog: 'dog.wav', victory: 'victory.wav', trainhorn: 'trainhorn.wav', chirp: 'chirp.wav', engine: 'engine.wav', crowd: 'crowd.ogg', traffic: 'traffic.ogg', horn: 'horn.ogg', car: 'car.ogg', heavy: 'heavy.ogg', start: 'start.ogg', door: 'door.ogg', rain: 'rain.ogg', crickets: 'crickets.mp3', breath: 'breath.wav' };
+const SFX: Record<string, string> = { step0: 'step0.ogg', step1: 'step1.ogg', step2: 'step2.ogg', step3: 'step3.ogg', step4: 'step4.ogg', step5: 'step5.ogg', click: 'ui_click.ogg', hover: 'ui_hover.ogg', notify: 'notify.ogg', error: 'error.ogg', mark: 'mark.ogg', spotted: 'spotted.ogg', stone: 'stone.ogg', open: 'open.ogg', close: 'close.ogg', chime: 'bong.ogg', doorbell: 'doorbell.ogg', ring: 'ring.mp3', auto: 'auto.mp3', dog: 'dog.wav', victory: 'victory.wav', trainhorn: 'trainhorn.wav', chirp: 'chirp.wav', engine: 'engine.wav', crowd: 'crowd.ogg', traffic: 'traffic.ogg', horn: 'horn.ogg', car: 'car.ogg', heavy: 'heavy.ogg', start: 'start.ogg', door: 'door.ogg', rain: 'rain.ogg', crickets: 'crickets.mp3', breath: 'breath.wav', swell: 'swell.ogg', hit: 'hit.ogg', bell: 'bell.ogg' };
 for (let i = 0; i < 6; i++) { SFX['grit' + i] = `grit${i}.ogg`; SFX['wet' + i] = `wet${i % 5}.ogg`; if (i < 3) SFX['growl' + i] = `growl${i}.ogg`; }
 /** Lines the friends call out, recorded for this game. Some have a second take. */
 const VOICE: Record<string, string[]> = { [QUICK_CHAT[0]]: ['found_0'], [QUICK_CHAT[1]]: ['behind_0', 'behind_1'], [QUICK_CHAT[2]]: ['help_0', 'help_1'], [QUICK_CHAT[3]]: ['together_0', 'together_1'], [QUICK_CHAT[4]]: ['lights_0', 'lights_1'], [QUICK_CHAT[5]]: ['notelrich_0', 'notelrich_1'], [QUICK_CHAT[6]]: ['run_0', 'run_1'], [QUICK_CHAT[7]]: ['hear_0', 'hear_1'], ...Object.fromEntries(Object.entries(MEDIC_SAYS).map(([k, t]) => [t, [k]])) };
 for (const v of Object.values(VOICE).flat()) SFX['say_' + v] = `say_${v}.ogg`;
-const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.mp3', chase: 'music_chase.mp3' } as const;
+const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.mp3', chase: 'music_chase.mp3', dread: 'music_dread.ogg' } as const;
 /** Evens out how loud the recordings are. */
-const LEVEL = { menu: 0.4, calm: 0.95, chase: 0.9 } as const;
+const LEVEL = { menu: 0.4, calm: 0.95, chase: 0.9, dread: 0.75 } as const;
 /** Where the chase music gets going, in seconds. */
 const CHASE_FROM = 40;
 export type Track = keyof typeof MUSIC | null;

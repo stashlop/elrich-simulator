@@ -100,7 +100,7 @@ export class GameSession {
   private show(x: number, z: number, yaw: number) { const r = this.mask.root; r.position.set(x, 0, z); r.rotation.y = yaw; r.visible = true; this.mask.play(ANIM.idle, 0, 0); }
   /** The things that make you jump. With camera shake switched off they stay, but without the shaking. */
   private scare(s: 'down' | 'reveal' | 'taken') {
-    const a = this.s.audio; a.hush(); if (s === 'reveal') { a.play('sting', { gain: 0.8, rate: 1.1 }); this.jolt = 1; this.kick = 1; return; }
+    const a = this.s.audio; a.hush(); a.play('hit', { gain: s === 'reveal' ? 0.6 : 0.9 }); if (s === 'reveal') { a.play('sting', { gain: 0.8, rate: 1.1 }); this.jolt = 1; this.kick = 1; return; }
     a.play('sting', { gain: 1 }); a.play('scream', { gain: 0.8, rate: 1.15 }); this.lunge = 0; this.kick = 2; this.jolt = 1; this.fallen = 0; this.hud.toggleMap(false); this.hud.toggleChat(false); if (this.input.enabled) this.input.lock(); if (s === 'taken') { this.hud.black(2.6); this.eyeAt.copy(this.s.engine.camera.position); }
   }
   private dad() { const t = 'Beta, Elrich station varun nighala aahe. Phone uchalat nahi. Tyala shodha!'; this.hud.caption('ELRICH’S DAD: “' + t + '”', 6); this.s.audio.say(t, 150, 0.95, 0.7); }
@@ -201,12 +201,12 @@ export class GameSession {
     c.updateProjectionMatrix(); if (t > 5 && !this.gone) { this.gone = true; this.onFinale(); }
   }
   /** Breath, heartbeat, the drone under everything, danger vignette and the ringing phone. */
-  private beds: { breath: Loop; drone: Loop; noise: Loop } | null = null; private riding = false;
+  private beds: { breath: Loop; drone: Loop; noise: Loop } | null = null; private riding = false; /** Something is close: the slow music plays. */ private near = false; private nextSwell = 0; private nextBell = 0;
   private mood(dt: number) {
     const a = this.s.audio, g = this.s.engine.grade.uniforms, sn = this.snap, f = this.fear, hunted = !!sn?.friend.hunted && !this.st.down, on = !this.result; this.beds ??= { breath: a.loop('breath', false), drone: a.loop('drone', false), noise: a.loop('static', false) };
     this.beds.breath.set(0, 0, 0, !on || this.st.ride > 0 || this.st.bike >= 0 || this.st.down === 2 ? 0 : Math.max(clamp((45 - this.st.stamina) / 35) * 0.4, f * 0.32, this.st.down ? 0.4 : 0), 1 + f * 0.25); this.beds.drone.set(0, 0, 0, this.bed ? 0.05 : on ? 0.2 + f * 0.5 : 0.3, 1 + f * 0.12); this.beds.noise.set(0, 0, 0, on ? ease(0.45, 1, f) * 0.35 : 0);
     const ride = this.st.ride > 0 || this.st.bike >= 0; if (ride !== this.riding) { this.riding = ride; a.play('door', { gain: 0.35 }); if (ride) a.play('start', { gain: 0.35, rate: 1.15 }); } if (!on) { g.uDanger.value *= Math.exp(-dt * 3); return; }
-    g.uDanger.value += ((this.st.down === 1 ? 1 : hunted ? 0.75 : 0) - g.uDanger.value) * Math.min(1, dt * 4); a.music(hunted ? 'chase' : null, 0.7); const beat = this.st.down === 1 ? 0.6 : f; if (beat > 0.2 && !this.cinematic) { this.heartT -= dt; if (this.heartT <= 0) { this.heartT = 1.2 - beat * 0.7; a.play('heart', { gain: 0.25 + beat * 0.7 }); } }
+    g.uDanger.value += ((this.st.down === 1 ? 1 : hunted ? 0.75 : 0) - g.uDanger.value) * Math.min(1, dt * 4); this.near = !this.cinematic && this.st.down !== 2 && f > (this.near ? 0.12 : 0.24); a.music(hunted ? 'chase' : this.near ? 'dread' : null, 0.7); if (this.near && !hunted && f > 0.42 && this.now > this.nextSwell) { this.nextSwell = this.now + 45; a.play('swell', { gain: 0.5 }); } if (this.now > this.nextBell && !this.cinematic) { if (this.nextBell && f < 0.12) a.play('bell', { gain: 0.16, rate: 0.85 + Math.random() * 0.25 }); this.nextBell = this.now + 45 + Math.random() * 55; } const beat = this.st.down === 1 ? 0.6 : f; if (beat > 0.2 && !this.cinematic) { this.heartT -= dt; if (this.heartT <= 0) { this.heartT = 1.2 - beat * 0.7; a.play('heart', { gain: 0.25 + beat * 0.7 }); } }
     if (this.callUntil) { this.ringT -= dt; if (this.ringT <= 0) { this.ringT = 4.2; a.play('ring', { gain: 0.45 }); } if (this.now > this.callUntil + 1) { this.callUntil = 0; this.hud.call(false); } }
   }
 
