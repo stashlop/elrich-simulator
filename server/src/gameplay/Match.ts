@@ -1,4 +1,4 @@
-import { ANIM, BIKE, BTN, CCTV, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HIDE_MAX, LOCATION_INTERVAL, QUICK_CHAT, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
+import { ANIM, BIKE, BTN, CCTV, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HIDE_MAX, LOCATION_INTERVAL, MEDIC_SAYS, QUICK_CHAT, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
 import type { EntityState, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, Look, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
 import { ANOMALY, ELRICH, REPLAY_STEP, TWIN } from '../../../shared/types';
 import { stepPlayer } from '../../../shared/physics';
@@ -27,7 +27,7 @@ function parking(w: World, nav: NavGrid, D: Float32Array) {
 
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
-  hold: { anim: number; until: number }; chaiCd: number; /** What E is being held for: a hiding place or a fallen friend. */ hold2: { spot: number; mate: string; p: number } | null; seesUntil: number; bubble: { text: string; until: number } | null; chatCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean; torchDead: number; rideCd: number; camCd: number; flashCd: number;
+  hold: { anim: number; until: number }; chaiCd: number; /** What E is being held for: a hiding place or a fallen friend. */ hold2: { spot: number; mate: string; p: number } | null; seesUntil: number; bubble: { text: string; until: number } | null; chatCd: number; careCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean; torchDead: number; rideCd: number; camCd: number; flashCd: number;
   /** Seconds left while down. */ bleed: number; downs: number; help: number; safeUntil: number; hideUntil: number; hideExit: { x: number; z: number }; far: number; searches: number; revives: number; burned: number; path: number[];
 }
 type Send = (id: string, ev: 'snap' | 'ev' | 'result' | 'start', data: unknown) => void;
@@ -47,7 +47,7 @@ export class Match {
     const s = sharedWorld(); this.world = s.world; this.nav = s.nav; this.ambient = s.ambient; this.dest = this.world.dests[clamp(settings.destination | 0, 0, this.world.dests.length - 1)]; this.field = s.fields.get(this.dest.id)!;
     const e = this.world.spawns.elrich; this.D0 = this.nav.distAt(this.field, e.x, e.z);
     this.friends = lobby.map((p, i) => { const sp = this.world.spawns.friends[i % this.world.spawns.friends.length];
-      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
+      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, careCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
     this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z)); this.lost = new Lost(this); this.haunt = new Haunt(this); this.others = [new Lady(this), new Still(this)]; this.bikes = s.bikes.map(b => ({ ...b, by: '', fuel: BIKE.tank })); this.director = new EventDirector(this);
     this.lobby = [...lobby, { id: ELRICH, name: 'Elrich', role: 'elrich', ready: true, host: false, connected: true, bot: true, look: ELRICH_LOOK }]; for (const p of this.friends) this.sendStart(p.id);
   }
@@ -135,20 +135,25 @@ export class Match {
     if (a.a === 'torch') { if (this.night) p.torch = !p.torch; return; } if (a.a === 'flash') return this.flash(p); if (a.a === 'hide') return this.hide(p);
     if (a.a === 'mark' && p.markCd < this.t) { p.markCd = this.t + 1.5; const x = Number.isFinite(a.x) ? clamp(a.x!, -50, 1260) : p.st.x, z = Number.isFinite(a.z) ? clamp(a.z!, -160, 160) : p.st.z; this.toFriends({ k: 'mark', id: 'sus-' + p.id, by: p.name, x, z, kind: 'sus', ttl: 45 }); }
   }
-  chat(id: string, i: number) { const p = this.get(id); if (!p || p.chatCd > this.t || p.st.down === 2 || !Number.isInteger(i)) return; const text = QUICK_CHAT[i]; if (!text) return; p.chatCd = this.t + 1.2; p.bubble = { text, until: this.t + 4 }; this.toFriends({ k: 'chat', from: p.name, text }); }
+  chat(id: string, i: number) { const p = this.get(id); if (!p || p.chatCd > this.t || p.st.down === 2 || !Number.isInteger(i)) return; const text = QUICK_CHAT[i]; if (!text) return; p.chatCd = this.t + 1.2; this.speak(p, text); }
+  private speak(p: MPlayer, text: string) { p.bubble = { text, until: this.t + 4 }; this.toFriends({ k: 'chat', id: p.id, from: p.name, text }); }
+  private calls: { at: number; p: MPlayer; of: MPlayer }[] = [];
+  /** The medic answers a moment after somebody falls, unless one of the two has come to harm or good since. */
+  private answer() { while (this.calls.length && this.calls[0].at <= this.t) { const { p, of } = this.calls.shift()!; if (!p.st.down && p.connected && of.st.down === 1 && !of.help) this.speak(p, MEDIC_SAYS.coming); } }
 
   // ---------- knocked down, helped up, taken ----------
   knock(p: MPlayer, by?: string) {
-    if (p.st.down || p.safeUntil > this.t || this.over) return; this.unhide(p); this.getOff(p); const s = p.st; s.down = 1; s.ride = 0; s.vx = s.vz = 0; p.bleed = DOWN.bleed[Math.min(p.downs, DOWN.bleed.length - 1)]; p.downs++; p.hold2 = null; p.help = 0; p.hold = { anim: -1, until: 0 }; this.stats.knocks++; this.falls.push({ t: Math.round(this.t), x: Math.round(s.x), z: Math.round(s.z) });
+    if (p.st.down || p.safeUntil > this.t || this.over) return; this.unhide(p); this.getOff(p); const s = p.st; s.down = 1; s.ride = 0; s.vx = s.vz = 0; p.bleed = DOWN.bleed[Math.min(p.downs, DOWN.bleed.length - 1)]; p.downs++; p.hold2 = null; p.help = 0; p.hold = { anim: -1, until: 0 }; this.stats.knocks++; this.falls.push({ t: Math.round(this.t), x: Math.round(s.x), z: Math.round(s.z) }); const medic = this.friends.find(f => f.role === 'medic' && f !== p && !f.st.down); if (medic) this.calls.push({ at: this.t + 1.8, p: medic, of: p });
     this.ev(p, { k: 'scare', s: 'down', ...(by ? { by } : {}) }); for (const f of this.friends) if (f !== p) { this.ev(f, { k: 'down', id: p.id }); this.ev(f, { k: 'toast', title: `${p.name.toUpperCase()} IS DOWN`, text: `Hold E next to them. ${p.bleed} seconds before it comes back for them.`, tone: 'bad' }); }
   }
   private carryOff(p: MPlayer) { const s = p.st; s.down = 2; s.frozen = true; p.bleed = 0; this.stats.taken++; this.ev(p, { k: 'scare', s: 'taken' }); this.toFriends({ k: 'taken', id: p.id }); for (const f of this.friends) if (f !== p) this.ev(f, { k: 'toast', title: `${p.name.toUpperCase()} WAS TAKEN`, text: this.lost.found ? 'Keep Elrich moving.' : 'Find Elrich. Wherever he is, they are too.', tone: 'bad' }); }
   /** Holding E: a fallen friend comes first, then the hiding place in front of you. */
   private hands() {
+    this.answer();
     for (const f of this.friends) f.help = 0;
     for (const f of this.friends) {
       const s = f.st; if (!(f.b & BTN.interact) || s.frozen || s.down || s.hidden >= 0 || s.bike >= 0 || !f.connected || Math.hypot(s.vx, s.vz) > 1.2) { f.hold2 = null; continue; }
-      const mate = this.fallen(f); if (mate) { if (f.hold2?.mate !== mate.id) f.hold2 = { spot: -1, mate: mate.id, p: 0 }; f.hold2.p += DT / (f.role === 'medic' ? DOWN.medic : DOWN.revive); mate.help = Math.max(mate.help, f.hold2.p); this.act(f, ANIM.search, 0.3); if (f.hold2.p >= 1) { f.hold2 = null; f.revives++; this.stats.revives++; this.raise(mate, mate.st.x, mate.st.z); this.toFriends({ k: 'up', id: mate.id, by: f.name }); } continue; }
+      const mate = this.fallen(f); if (mate) { if (f.hold2?.mate !== mate.id) f.hold2 = { spot: -1, mate: mate.id, p: 0 }; if (f.role === 'medic' && !f.hold2.p && f.careCd <= this.t) { f.careCd = this.t + 6; this.speak(f, Math.max(this.haunt.fear(f), ...this.others.map(o => o.fear(f))) > 0.45 ? MEDIC_SAYS.light : MEDIC_SAYS.still); } f.hold2.p += DT / (f.role === 'medic' ? DOWN.medic : DOWN.revive); mate.help = Math.max(mate.help, f.hold2.p); this.act(f, ANIM.search, 0.3); if (f.hold2.p >= 1) { f.hold2 = null; f.revives++; this.stats.revives++; this.raise(mate, mate.st.x, mate.st.z); this.toFriends({ k: 'up', id: mate.id, by: f.name }); if (f.role === 'medic') this.speak(f, f.revives % 2 ? MEDIC_SAYS.up : MEDIC_SAYS.okay); } continue; }
       const h = this.nearHide(f); if (h < 0 || this.lost.found || this.nearBike(f) >= 0) { f.hold2 = null; continue; } if (f.hold2?.spot !== h) f.hold2 = { spot: h, mate: '', p: 0 }; if (f.hold2.p < 0) continue; f.hold2.p += DT / (f.role === 'expert' ? SEARCH_TIME_EXPERT : SEARCH_TIME); this.act(f, ANIM.search, 0.3);
       if (f.hold2.p >= 1) { this.stats.searches++; f.searches++; f.hold2.p = -1; if (this.lost.st.hidden === h) { this.find(f); continue; } this.ev(f, { k: 'toast', text: this.world.hides[h].shop ? pick(['The shutter is half open. Nobody inside.', 'A radio is playing to an empty shop.']) : pick(['Nothing. It is still warm in here.', 'Empty. Scratches on the inside.', 'Only a school bag. It is not his.', 'Nobody. You hear breathing anyway.']), tone: 'info' }); }
     }

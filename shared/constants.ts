@@ -60,6 +60,8 @@ export const ROLES: Record<RoleId, { name: string; tag: string; ability: string 
 };
 export const FRIEND_ROLES: RoleId[] = ['runner', 'tracker', 'expert', 'medic'];
 export const QUICK_CHAT = ['Found him! Come fast!', 'It is behind you!', 'Help me up!', 'Stay together!', 'Lights on it, now!', 'That is not Elrich!', 'Run!', 'Did you hear that?'];
+/** What the medic calls out without being asked. */
+export const MEDIC_SAYS = { coming: 'Hold on, I\'m coming!', still: 'Stay still, I\'ve got you.', up: 'Up you get, quickly!', okay: 'You\'re okay. Keep moving.', light: 'Somebody hold a light on us!' } as const;
 
 /** How far an unlit Elrich can be seen at midnight. */
 export const DARK_RANGE = 26;

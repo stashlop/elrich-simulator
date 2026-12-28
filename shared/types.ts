@@ -31,7 +31,7 @@ export type GameEvent =
   | { k: 'call'; ms: number } | { k: 'callEnd' }
   | { k: 'location'; loc: LocationSnapshot }
   | { k: 'mark'; id: string; by: string; x: number; z: number; kind: 'sus' | 'npc' | 'cam'; ttl: number }
-  | { k: 'chat'; from: string; text: string }
+  | { k: 'chat'; id: string; from: string; text: string }
   | { k: 'announce'; text: string }
   | { k: 'sfx'; s: string; x?: number; z?: number }
   | { k: 'phase'; p: 'go' }

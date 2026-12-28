@@ -30,6 +30,8 @@ ${T(rows.t)}
 
 ${T(rows.a)}
 
+The voice lines (\`say_*.ogg\`) were recorded for this game by its author.
+
 ## Fonts
 
 | Font | Creator | Licence |
