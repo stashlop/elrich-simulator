@@ -4,16 +4,19 @@ import type { EntityState } from '../../../shared/types';
 import { Avatar } from '../characters/Avatar';
 import type { Stage } from './Stage';
 import type { Engine } from './Engine';
+import type { Loop } from '../audio/AudioEngine';
 
 type Sample = EntityState & { t: number };
-const TIP = new THREE.Vector3();
+const TIP = new THREE.Vector3(), HIP = new THREE.Vector3();
+/** Eyes, and cameras, adjust to somebody who stands close in the light: how much of it is left at this distance. */
+const near = (d: number) => Math.max(0.13, Math.min(1, (d / 7) ** 1.25));
 /** Hands are busy: the torch is put away. */
 const AWAY = new Set<number>([ANIM.hide, ANIM.sitting, ANIM.caught, ANIM.celebrate, ANIM.stumble, ANIM.down]);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** An avatar in the world plus its snapshot buffer, footsteps and the auto-rickshaw it may be riding. */
 export class Actor {
-  private buf: Sample[] = []; readonly pos = new THREE.Vector3(); yaw = 0; anim = 0; speed = 0; visible = false; spotted = false; bubble?: string; /** Knocked down: seconds left. */ down = 0; rage = false; torch = false; aim: { yaw: number; pitch: number } | null = null; lit = false; private walked = 0; private foot = 0; private auto: THREE.Group | null = null; private alive = true;
+  private buf: Sample[] = []; readonly pos = new THREE.Vector3(); yaw = 0; anim = 0; speed = 0; visible = false; spotted = false; bubble?: string; /** Knocked down: seconds left. */ down = 0; rage = false; torch = false; aim: { yaw: number; pitch: number } | null = null; lit = false; /** Leaning into a bend on a motorbike. */ lean = 0; private motor: Loop | null = null; private walked = 0; private foot = 0; private auto: THREE.Group | null = null; private alive = true;
   constructor(private s: Stage, readonly id: string, public av: Avatar) { av.root.visible = false; s.engine.scene.add(av.root); }
   push(t: number, e: EntityState) { const last = this.buf[this.buf.length - 1]; if (last && (t - last.t > 0.6 || Math.hypot(last.x - e.x, last.z - e.z) > 9)) this.buf = []; this.buf.push({ ...e, t }); if (this.buf.length > 24) this.buf.shift(); }
   /** Remote players are drawn slightly in the past, always between two received snapshots. `newest` is the time of the last snapshot of all: somebody missing from it is gone, but when nothing arrives everyone just waits where they are. */
@@ -27,15 +30,26 @@ export class Actor {
   /** The player's own torch. Right up against a wall the light starts at the eyes instead of inside the wall, and eyes adjust to the glare. */
   shine(e: Engine, boost = 1) {
     const w = this.s.world, c = e.camera.position, p = TIP.copy(this.av.tip), d = this.av.beam, R = 4; p.lerp(c, 1 - Math.max(0, Math.min(1, w.raycast(c.x, c.y, c.z, p.x + (p.x - c.x) * 0.3, p.y + (p.y - c.y) * 0.3, p.z + (p.z - c.z) * 0.3) * 1.3 - 0.3)));
-    const far = w.raycast(p.x, p.y, p.z, p.x + d.x * R, p.y + d.y * R, p.z + d.z * R) * R, g = d.y < -0.05 ? (p.y - this.pos.y) / -d.y : R, k = Math.max(0.12, Math.min(1, Math.min(far, g) / 3.2)); this.dim += (k - this.dim) * 0.15; e.torch(0, p, d, this.dim * boost, far > 1);
+    const far = w.raycast(p.x, p.y, p.z, p.x + d.x * R, p.y + d.y * R, p.z + d.z * R) * R, g = d.y < -0.05 ? (p.y - this.pos.y) / -d.y : R, k = Math.max(0.12, Math.min(1, Math.min(far, g) / 3.2)) * near(this.inBeam(p, d)); this.dim += (k - this.dim) * 0.15; e.torch(0, p, d, this.dim * boost, far > 1);
   }
+  /** Metres to the closest person this torch shines at. */
+  private inBeam(p: THREE.Vector3, d: THREE.Vector3) { let m = 9; for (const a of this.crowd) { if (a === this || !a.visible) continue; const x = a.pos.x - p.x, z = a.pos.z - p.z, l = Math.hypot(x, z), h = Math.hypot(d.x, d.z) || 1; if (l < m && (l < 0.7 || (x * d.x + z * d.z) / (l * h) > 0.86)) m = l; } for (const a of this.chrome) { if (!a || a.by) continue; const x = a.x - p.x, z = a.z - p.z, l = Math.hypot(x, z), h = Math.hypot(d.x, d.z) || 1; if (l * 1.3 < m && (x * d.x + z * d.z) / (l * h) > 0.8) m = l * 1.3; } return m; }
+  /** Parked motorbikes, which glare as well. */ chrome: readonly { x: number; z: number; by: string }[] = [];
+  /** Everybody who could stand in the light. */ crowd: Iterable<Actor> = [];
+  /** Somebody else's torch, dimmed the same way. */
+  cast(e: Engine, slot: number) { const p = this.av.tip, d = this.av.beam, k = near(this.inBeam(p, d)); this.dim += (k - this.dim) * 0.15; e.torch(slot, p, d, this.dim); }
   private dim = 1; /** Footsteps you can feel. */ heavy = false;
-  hide() { this.lit = this.visible = this.av.root.visible = false; if (this.auto) this.auto.visible = false; this.bubble = undefined; }
+  hide() { this.lit = this.visible = this.av.root.visible = false; if (this.auto) this.auto.visible = false; this.motor?.set(0, 0, 0, 0); this.bubble = undefined; }
   place(x: number, y: number, z: number, yaw: number, anim: number, speed: number, dt: number, show = true) {
-    if (!this.alive) return; const fresh = !this.visible; this.visible = true; const d = fresh ? 0 : Math.hypot(x - this.pos.x, z - this.pos.z); this.pos.set(x, y, z); this.yaw = fresh ? yaw : this.yaw + wrap(yaw - this.yaw) * Math.min(1, dt * 14); this.anim = anim; this.speed += (speed - this.speed) * Math.min(1, dt * 12); const r = this.av.root; r.visible = show; r.position.copy(this.pos); r.rotation.y = this.yaw;
+    if (!this.alive) return; const fresh = !this.visible; this.visible = true; const d = fresh ? 0 : Math.hypot(x - this.pos.x, z - this.pos.z), was = this.yaw; this.pos.set(x, y, z); this.yaw = fresh ? yaw : this.yaw + wrap(yaw - this.yaw) * Math.min(1, dt * 14); this.anim = anim; this.speed += (speed - this.speed) * Math.min(1, dt * 12); const r = this.av.root; r.visible = show; r.position.copy(this.pos); r.rotation.y = this.yaw;
     const ride = anim === ANIM.ride; if (ride) { this.rideAuto(); this.auto!.position.copy(this.pos); this.auto!.rotation.y = this.yaw - Math.PI / 2; r.position.x -= Math.sin(this.yaw) * 0.82; r.position.z -= Math.cos(this.yaw) * 0.82; r.position.y += 0.36; } if (this.auto) this.auto.visible = ride;
-    if (this.torch && anim === ANIM.folded) anim = ANIM.idle; this.lit = this.torch && show && !ride && !AWAY.has(anim); this.av.torch = this.lit ? this.aim ? { yaw: wrap(this.aim.yaw - this.yaw), pitch: this.aim.pitch } : { yaw: 0, pitch: 0.08 } : null; this.av.play(anim, this.speed); this.av.update(dt); if (show && !ride && y < 3) { this.walked += d; const L = speed > 5 ? 1.75 : speed > 2.4 ? 1.25 : 0.74; if (this.walked > L) { this.walked = 0; this.foot = (this.foot + 1 + (Math.random() * 2 | 0)) % 6; const soft = anim === ANIM.crouchWalk; this.s.audio.play((this.s.engine.time === 'monsoon' ? 'wet' : this.s.offRoad(x, z) ? 'grit' : 'step') + this.foot, { at: { x, y, z }, ref: speed > 5 ? 5 : 3, gain: soft ? 0.08 : speed > 5 ? 0.6 : 0.3, rate: (this.heavy ? 0.55 : 0.92) + Math.random() * 0.16 }); if (this.heavy) this.s.audio.play('thump', { at: { x, y, z }, ref: 6, gain: 0.35 }); } }
+    const bike = anim === ANIM.bike; if (bike) { const w = fresh || !dt ? 0 : wrap(this.yaw - was) / dt; this.lean += (Math.max(-0.5, Math.min(0.5, -w * this.speed * 0.045)) - this.lean) * Math.min(1, dt * 7); } else this.lean = 0; this.engine(bike); r.rotation.z = this.lean;
+    if (this.torch && anim === ANIM.folded) anim = ANIM.idle; this.lit = this.torch && show && !ride && !AWAY.has(anim); this.av.torch = this.lit && !bike ? this.aim ? { yaw: wrap(this.aim.yaw - this.yaw), pitch: this.aim.pitch } : { yaw: 0, pitch: 0.08 } : null; this.av.play(anim, this.speed); this.av.update(dt); if (bike) this.sit(); if (show && !ride && !bike && y < 3) { this.walked += d; const L = speed > 5 ? 1.75 : speed > 2.4 ? 1.25 : 0.74; if (this.walked > L) { this.walked = 0; this.foot = (this.foot + 1 + (Math.random() * 2 | 0)) % 6; const soft = anim === ANIM.crouchWalk; this.s.audio.play((this.s.engine.time === 'monsoon' ? 'wet' : this.s.offRoad(x, z) ? 'grit' : 'step') + this.foot, { at: { x, y, z }, ref: speed > 5 ? 5 : 3, gain: soft ? 0.08 : speed > 5 ? 0.6 : 0.3, rate: (this.heavy ? 0.55 : 0.92) + Math.random() * 0.16 }); if (this.heavy) this.s.audio.play('thump', { at: { x, y, z }, ref: 6, gain: 0.35 }); } }
   }
+  /** Hips on the saddle, whatever this body measures, and the light comes from the headlamp. */
+  private sit() { const r = this.av.root, b = this.av.bones.get('pelvis'), f = this.av.beam; if (b) { r.updateWorldMatrix(true, true); r.worldToLocal(b.getWorldPosition(HIP)); HIP.set(-HIP.x, 0.86 - HIP.y, -0.16 - HIP.z).multiply(r.scale).applyQuaternion(r.quaternion); r.position.add(HIP); r.updateWorldMatrix(true, true); } this.av.bars(this.grip(0.35), this.grip(-0.35)); f.set(Math.sin(this.yaw), -0.07, Math.cos(this.yaw)).normalize(); this.av.tip.set(this.pos.x + f.x * 0.72, this.pos.y + 0.92, this.pos.z + f.z * 0.72); }
+  private grip(side: number) { return new THREE.Vector3(side, 1.07, 0.17).applyQuaternion(this.av.root.quaternion).add(this.pos); }
+  private engine(on: boolean) { if (!on && !this.motor) return; this.motor ??= this.s.audio.loop('auto', true, 5); this.motor.set(this.pos.x, 0.6, this.pos.z, on ? 0.34 + Math.min(0.3, this.speed * 0.025) : 0, 0.8 + this.speed * 0.075); }
   private rideAuto() { if (this.auto) return; const g = this.auto = new THREE.Group(); for (const p of this.s.traffic.partsOf('auto')) { const m = new THREE.Mesh(p.geometry, p.material); m.castShadow = true; g.add(m); } this.s.engine.scene.add(g); }
-  dispose() { this.alive = false; this.av.dispose(); this.auto?.removeFromParent(); }
+  dispose() { this.alive = false; this.motor?.stop(); this.av.dispose(); this.auto?.removeFromParent(); }
 }

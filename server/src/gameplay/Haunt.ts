@@ -29,23 +29,24 @@ export class Haunt {
 
   private sight(f: MPlayer, h = 1.5) { const s = this.st, p = f.st; return this.m.world.raycast(p.x, p.y + (p.down ? 0.5 : 1.6), p.z, s.x, s.y + h, s.z) >= 1; }
   private facing(f: MPlayer, angle: number) { return Math.abs(angDiff(Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z), f.camYaw)) < angle; }
-  private free(f: MPlayer) { return f.connected && !f.st.down && f.st.hidden < 0 && f.safeUntil < this.m.t && f.st.ride <= 0; }
+  /** Somebody who can be hurt right now. */
+  free(f: MPlayer) { return f.connected && !f.st.down && f.st.hidden < 0 && f.safeUntil < this.m.t && f.st.ride <= 0; }
   leave(pause = 1, burned = false) {
     if (!this.here) return; const { m, st: s } = this; for (const f of m.friends) if (this.shows(f) || Math.hypot(f.st.x - s.x, f.st.z - s.z) < 25) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned });
     this.last = this.mode; this.mode = 'gone'; this.target = null; this.seen.clear(); this.alert = 0; const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * pause * (crew < 3 ? 1.35 : 1) * (0.8 + Math.random() * 0.4);
   }
   /** Somewhere a street away. `open` asks for a place the target can see; otherwise nobody may see it arrive. */
-  private arrive(f: MPlayer, open: boolean): boolean {
+  arrive(f: MPlayer, open: boolean, body = this.body): boolean {
     const { m } = this, s = f.st, D = m.nav.field(s.x, s.z, 95); let best = -1e9, at: { x: number; z: number } | null = null;
     for (let i = 0; i < 60; i++) {
       const a = Math.random() * Math.PI * 2, r = open ? 20 + Math.random() * 18 : 24 + Math.random() * 26, x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r, k = m.nav.idx(x, z); if (m.nav.blocked[k] || D[k] > 90) continue; const p = m.nav.pos(k); if (m.friends.some(q => q.st.down < 2 && Math.hypot(q.st.x - p.x, q.st.z - p.z) < 15)) continue;
       const seen = m.friends.some(q => q.st.down < 2 && Math.hypot(q.st.x - p.x, q.st.z - p.z) < 60 && m.world.raycast(q.st.x, 1.6, q.st.z, p.x, 1.4, p.z) >= 1); if (seen !== open) continue;
       const q = Math.random() * 14 - Math.abs(D[k] - r) + Math.cos(angDiff(a, f.camYaw)) * (open ? 16 : -16); if (q > best) { best = q; at = p; }
     }
-    if (!at) return false; this.body.place(at.x, at.z); return true;
+    if (!at) return false; body.place(at.x, at.z); return true;
   }
-  /** It prefers people who are on their own. */
-  private choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
+  /** It prefers people who are on their own, and an engine can be heard from far away. */
+  choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + (f.st.bike >= 0 ? 25 : 0) + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
   appear(as?: 'stalk' | 'mimic', at?: MPlayer) {
     const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? (!m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 ? 'mimic' : 'stalk');
     if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = false; this.bubble = null; if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
@@ -70,7 +71,7 @@ export class Haunt {
     const d = this.gap(f);
     if (this.mode === 'stalk') {
       const eyes = m.up.some(q => this.shows(q) && this.facing(q, 0.6) && this.gap(q) < (m.shining(q) ? 34 : 12)); if (eyes) { this.stared += DT; body.look(f.st.x, f.st.z); if (this.stared > mix(3.4, 1.4, this.anger)) this.rush(f); }
-      else { if (!body.go(f.st.x, f.st.z, mix(5, 6.3, this.anger), 130)) return this.leave(0.4); } if (d < 8.5) this.rush(f, eyes ? 0.4 : 0.6); else if (m.t - this.born > 18) { if (d < 45) this.rush(f); else this.leave(0.3); } return;
+      else { if (!body.go(f.st.x, f.st.z, mix(5.6, 7.1, this.anger), 130)) return this.leave(0.4); } if (d < 8.5) this.rush(f, eyes ? 0.4 : 0.6); else if (m.t - this.born > 18) { if (d < 45) this.rush(f); else this.leave(0.3); } return;
     }
     if (this.burn >= this.tough) { m.stats.burned++; m.toFriends({ k: 'toast', title: 'IT BURNED AWAY', text: 'The light drove it off. It will be back.', tone: 'good' }); return this.leave(1.35, true); }
     // half burned, it chokes the torches that hold it: standing still and shining is not enough, they have to move or flash
@@ -78,7 +79,7 @@ export class Haunt {
     if (this.stunned > m.t || this.wait > m.t) return body.look(f.st.x, f.st.z);
     const other = m.up.filter(q => q !== f && this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (other && this.gap(other) < d - 5) { this.target = other; return; }
     if (this.sight(f)) this.lost = 0; else if ((this.lost += DT) > 5.5) return this.leave(0.7); if (m.t - this.born > 24) return this.leave();
-    if (!body.go(f.st.x, f.st.z, mix(5.7, 7.1, this.anger) * (this.lit ? LIGHT.slow : 1), 130)) return this.leave(0.5);
+    if (!body.go(f.st.x, f.st.z, mix(6.4, 8, this.anger) * (this.lit ? LIGHT.slow : 1), 130)) return this.leave(0.5);
     if (d < 1.4 && Math.abs(f.st.y - s.y) < 1.5) { m.knock(f); const n = m.up.filter(q => this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (n && this.gap(n) < 20 && this.anger > 0.38) { this.target = n; this.wait = m.t + mix(2.6, 1.4, this.anger); this.choked = false; this.born = m.t; this.burn = 0; } else this.leave(0.75); }
   }
   private gap(f: MPlayer) { return Math.hypot(f.st.x - this.st.x, f.st.z - this.st.z); }

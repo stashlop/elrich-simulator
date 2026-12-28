@@ -5,7 +5,7 @@ import { cls, css, h, mmss, text } from './dom';
 
 export interface Label { id: string; x: number; y: number; text: string; sub?: string; kind: string; bubble?: string; edge?: boolean }
 export interface Goal { title: string; text: string; num: string; unit: string }
-export interface HudState { stamina: number; tired: boolean; crouch: boolean; clock: number; late: string; head: number; prompt?: string; hold: number; what?: 'search' | 'revive'; flashCd: number; flashMax: number; goal: Goal; down: { taken: boolean; left: number; max: number; help: number; over: string } | null; team: { p: LobbyPlayer; status: string; dist: number | null; bad: number }[]; me: { x: number; z: number; yaw: number }; items: MapItem[] }
+export interface HudState { stamina: number; tired: boolean; crouch: boolean; /** Percent left in the tank while riding. */ fuel?: number; clock: number; late: string; head: number; prompt?: string; hold: number; what?: 'search' | 'revive'; flashCd: number; flashMax: number; goal: Goal; down: { taken: boolean; left: number; max: number; help: number; over: string } | null; team: { p: LobbyPlayer; status: string; dist: number | null; bad: number }[]; me: { x: number; z: number; yaw: number }; items: MapItem[] }
 
 /** In-game overlay. The top bar borrows from the departure board of a Mumbai local. */
 export class Hud {
@@ -22,7 +22,7 @@ export class Hud {
   }
 
   update(s: HudState, dt: number) {
-    const $ = this.$; css($.stamina, 'width', s.stamina.toFixed(0) + '%'); cls($.stamina, 'low', s.tired); text($.clock, mmss(s.clock)); text($.clockL, `TIME LEFT · ${s.late}`); cls($.clock, 'hot', s.clock < 60 && s.head <= 0); text($.stance, s.tired ? 'OUT OF BREATH' : s.crouch ? 'CROUCHING' : '');
+    const $ = this.$; css($.stamina, 'width', s.stamina.toFixed(0) + '%'); cls($.stamina, 'low', s.tired); text($.clock, mmss(s.clock)); text($.clockL, `TIME LEFT · ${s.late}`); cls($.clock, 'hot', s.clock < 60 && s.head <= 0); text($.stance, s.fuel !== undefined ? (s.fuel > 0 ? `FUEL ${s.fuel}%` : 'TANK EMPTY') : s.tired ? 'OUT OF BREATH' : s.crouch ? 'CROUCHING' : '');
     text($.prompt, s.prompt ?? ''); cls($.prompt, 'on', !!s.prompt && !s.down); css($.ring, '--p', (s.hold * 100).toFixed(0)); cls($.ring, 'on', s.hold > 0); text($.ringT, s.what === 'revive' ? 'HELPING' : s.hold > 0 ? 'SEARCHING' : ''); css($.flash, '--cd', (s.flashCd / s.flashMax * 100).toFixed(0) + '%'); cls($.flash, 'cooling', s.flashCd > 0);
     text($.goal, s.goal.title); text($.area, s.goal.text); text($.age, s.goal.num); text($.unit, s.goal.unit); this.teamList(s.team); text($.head, s.head > 0 ? `SEARCH STARTS IN ${Math.ceil(s.head)}` : ''); cls($.head, 'on', s.head > 0);
     const d = s.down; cls($.fell, 'on', !!d); cls(this.root, 'low', !!d); if (d) { text($.fellT, d.taken ? 'IT TOOK YOU' : d.help > 0 ? 'HOLD ON' : 'YOU ARE DOWN'); text($.fellS, d.taken ? (d.over ? `You are watching ${d.over}. Click for somebody else. If they find Elrich, they find you.` : 'There is nobody left to watch.') : d.help > 0 ? 'Somebody is getting you up.' : `Crawl to your friends and call them with T. It comes back in ${Math.ceil(d.left)}s.`); css($.blood, 'width', (d.taken ? 0 : d.help > 0 ? d.help * 100 : d.left / d.max * 100).toFixed(0) + '%'); cls($.blood, 'help', d.help > 0); }

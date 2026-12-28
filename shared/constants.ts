@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -14,7 +14,9 @@ export const STEP_HEIGHT = 0.42;
 export const GRAVITY = 20;
 export const JUMP_SPEED = 7.0; // clears low walls, bonnets and dividers
 
-export const SPEED = { stroll: 1.55, jog: 3.2, sprint: 6.2, friendJog: 4.15, friendSprint: 6.45, crouch: 1.9, tired: 2.4, ride: 10.5, crawl: 0.7 };
+export const SPEED = { stroll: 1.7, jog: 3.6, sprint: 7, friendJog: 4.75, friendSprint: 7.3, crouch: 2.2, tired: 2.8, ride: 12, crawl: 0.85 };
+/** Motorbikes: top speed, top speed with Shift, metres per second gained each second, how fast they turn, and seconds of throttle in a full tank. */
+export const BIKE = { top: 10, fast: 13.5, pull: 6, turn: 2.5, tank: 75, reach: 2.3 };
 export const STAMINA = { max: 100, drain: 11.5, regen: 4.2, regenStill: 17, jump: 6 };
 
 /** How close you have to be to take Elrich's hand, or to help somebody up. */
@@ -29,6 +31,10 @@ export const DOWN = { bleed: [60, 45, 30], revive: 4, medic: 2, safe: 4 };
 export const FLASH = { pause: 40, range: 14, stun: 3.5 };
 /** A torch held on the anomaly slows it, and burns it away after a while. */
 export const LIGHT = { range: 16, angle: 0.32, slow: 0.45 };
+/** The crying woman: how far light bothers her, how close is too close (on foot, with an engine running), seconds to turn round and to run. */
+export const LADY_RULE = { range: 15, near: 4, engine: 11, turn: 0.8, rush: 6 };
+/** The plaster figure: half the angle a player sees, a moment of mercy after looking away, and how long it stays. */
+export const STILL_RULE = { view: 0.95, pause: 0.35, stay: 55 };
 export const SEARCH_TIME = 3.0;
 export const SEARCH_TIME_EXPERT = 1.2;
 export const RECONNECT_GRACE = 60;
@@ -39,7 +45,7 @@ export type Difficulty = keyof typeof DELAYS;
 /** How aggressive the anomaly is. */
 export const LEVELS = ['easy', 'normal', 'hard'] as const;
 export type Level = (typeof LEVELS)[number];
-export const LOCATION_INTERVAL = 32;
+export const LOCATION_INTERVAL = 28;
 export const FRIEND_RIDE = { secs: 6, pause: 100 };
 export const CCTV = { range: 45, pause: 40 };
 
@@ -58,4 +64,4 @@ export const QUICK_CHAT = ['Found him! Come fast!', 'It is behind you!', 'Help m
 /** How far an unlit Elrich can be seen at midnight. */
 export const DARK_RANGE = 26;
 export const BTN = { fwd: 1, back: 2, left: 4, right: 8, sprint: 16, crouch: 32, jump: 64, stroll: 128, interact: 256 } as const;
-export const ANIM = { idle: 0, walk: 1, jog: 2, sprint: 3, crouchIdle: 4, crouchWalk: 5, jump: 6, hide: 7, caught: 8, celebrate: 9, grab: 10, search: 11, stumble: 12, throw: 13, ride: 14, tired: 15, interact: 16, phone: 17, sitting: 18, talk: 19, folded: 20, down: 24, creep: 25 } as const;
+export const ANIM = { idle: 0, walk: 1, jog: 2, sprint: 3, crouchIdle: 4, crouchWalk: 5, jump: 6, hide: 7, caught: 8, celebrate: 9, grab: 10, search: 11, stumble: 12, throw: 13, ride: 14, tired: 15, interact: 16, phone: 17, sitting: 18, talk: 19, folded: 20, down: 24, creep: 25, bike: 26 } as const;

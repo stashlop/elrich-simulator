@@ -3,7 +3,7 @@ import { stepPlayer } from '../../../shared/physics';
 import type { SelfState } from '../../../shared/types';
 import type { Match } from './Match';
 
-export const standing = (x: number, z: number, y = 0, yaw = 0): SelfState => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: false, hidden: -1, ride: 0, anim: 0, down: 0 });
+export const standing = (x: number, z: number, y = 0, yaw = 0): SelfState => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: false, hidden: -1, ride: 0, bike: -1, fuel: 0, anim: 0, down: 0 });
 
 /** Somebody the server moves: Elrich and the anomaly. They walk by the same physics as the players and never through walls. */
 export class Body {
@@ -24,5 +24,5 @@ export class Body {
   }
   still(yaw?: number) { stepPlayer(this.st, 0, 0, DT, this.m.world, 'tracker'); if (yaw !== undefined) this.st.yaw = yaw; }
   look(x: number, z: number) { this.still(Math.atan2(x - this.st.x, z - this.st.z)); }
-  get anim() { const v = Math.hypot(this.st.vx, this.st.vz); return this.st.hidden >= 0 ? ANIM.hide : !this.st.ground ? ANIM.jump : v < 0.4 ? ANIM.idle : v < 2.3 ? ANIM.walk : v < 4.9 ? ANIM.jog : ANIM.sprint; }
+  get anim() { const v = Math.hypot(this.st.vx, this.st.vz); return this.st.hidden >= 0 ? ANIM.hide : !this.st.ground ? ANIM.jump : v < 0.4 ? ANIM.idle : v < 2.3 ? ANIM.walk : v < 5.4 ? ANIM.jog : ANIM.sprint; }
 }

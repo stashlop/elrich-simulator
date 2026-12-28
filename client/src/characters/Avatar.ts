@@ -65,7 +65,7 @@ export class Avatar {
     }
     if (look.glasses && !friend) { const g = add('Glasses', frameMaterial()); if (g) { this.onHead.push(g); this.lenses(g, look.glasses); } }
     if (look.who === 2 && !friend) for (const s of ['l', 'r']) { const t = this.lobe(s === 'l' ? 1 : -1); this.attach('Head', acc().stud.map(p => ({ geometry: p.geometry.clone().translate(t.x, t.y, t.z), material: p.material }))); } if (look.bag) this.bag(shirt); if (look.who === 1 || look.who === 4 || look.who === 5) this.watch();
-    for (const [n, b] of this.bones) if (/_r$/.test(n)) this.rest.set(n, [b.quaternion.clone(), b.getWorldQuaternion(new THREE.Quaternion())]);
+    for (const [n, b] of this.bones) if (/_[lr]$/.test(n)) this.rest.set(n, [b.quaternion.clone(), b.getWorldQuaternion(new THREE.Quaternion())]);
     this.face = new Face(this.meshes.filter(m => m.morphTargetInfluences?.length), this.bones); this.mixer = new THREE.AnimationMixer(scene); this.play(ANIM.idle, 0, 0); this.mixer.update(Math.random() * 2);
   }
   /** School bag with straps laid over whatever this person wears. */
@@ -101,6 +101,14 @@ export class Avatar {
   /** Where the torch points, relative to the body; null when it is off or put away. */
   torch: { yaw: number; pitch: number } | null = null; readonly tip = new THREE.Vector3(); /** First person: the eyes, measured from the feet. */ readonly eye = new THREE.Vector3(0, 1.64, 0); readonly beam = new THREE.Vector3(); private lamp: THREE.Group | null = null; private hold = 0; protected saved: [THREE.Bone, THREE.Quaternion, THREE.Vector3][] = []; private rest = new Map<string, [THREE.Quaternion, THREE.Quaternion]>(); private aim = { yaw: 0, pitch: 0 }; private reach = 0;
   update(dt: number) { for (const [b, q, p] of this.saved) { b.quaternion.copy(q); b.position.copy(p); } this.saved.length = 0; this.mixer.update(dt); this.face.update(dt, this.anim, this.root, this.saved); if (this.lids) this.lids.visible = this.face.shut && this.face.on; const hd = this.bones.get('Head')!; hd.updateWorldMatrix(true, false); this.gaze.copy(this.toEyes).applyMatrix4(hd.matrixWorld); if (!this.fp?.value && (this.torch || this.hold > 0)) this.holdTorch(dt); if (this.anim === ANIM.phone || this.ring > 0) this.call(dt, hd); }
+  /** Both hands on a handlebar: where each wrist goes, in the world. Call after `update`, with the body in its place. */
+  bars(left: THREE.Vector3, right: THREE.Vector3) {
+    const W = this.root.getWorldQuaternion(new THREE.Quaternion()); for (const [s, k, goal] of [['_l', 1, left], ['_r', -1, right]] as const) {
+      const U = this.bones.get('upperarm' + s), L = this.bones.get('lowerarm' + s), H = this.bones.get('hand' + s), R = this.rest.get('hand' + s); if (!U || !L || !H || !R) continue; for (const b of [U, L, H]) this.saved.push([b, b.quaternion.clone(), b.position.clone()]); U.updateWorldMatrix(true, true);
+      const S = U.getWorldPosition(new THREE.Vector3()), E = L.getWorldPosition(new THREE.Vector3()), P = H.getWorldPosition(new THREE.Vector3()), a1 = S.distanceTo(E), a2 = E.distanceTo(P), D = goal.clone().sub(S), d = Math.min(D.length(), (a1 + a2) * 0.995); D.normalize(); const cs = Math.max(-1, Math.min(1, (a1 * a1 + d * d - a2 * a2) / (2 * a1 * d))), pole = new THREE.Vector3(k * 0.7, -0.7, -0.2).applyQuaternion(W); pole.addScaledVector(D, -pole.dot(D)).normalize();
+      const elbow = D.clone().multiplyScalar(a1 * cs).addScaledVector(pole, a1 * Math.sqrt(1 - cs * cs)); pointBone(U, L, elbow.clone(), 1); pointBone(L, H, D.multiplyScalar(d).sub(elbow), 1); /* knuckles ahead, palms down */ const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, -k * Math.PI / 2, 0, 'XYZ')); setWorld(H, W.clone().multiply(turn).multiply(R[1]));
+    }
+  }
   private ring = 0; private cell: THREE.Group | null = null;
   /** On the phone: the hand closes around it and brings it to the ear. */
   private call(dt: number, head: THREE.Bone) {

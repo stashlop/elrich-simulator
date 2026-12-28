@@ -3,6 +3,7 @@
 // and the way home.
 import { BTN, FLASH, HEAD_START, REACH } from '../../../shared/constants';
 import { angDiff } from '../../../shared/rng';
+import { LADY, STILL } from '../../../shared/types';
 import type { Match, MPlayer } from './Match';
 
 type Plan = Generator<Float32Array, Float32Array>;
@@ -32,6 +33,10 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
     if (d < 5 && H.mode === 'hunt' && Math.random() < 0.03 && p.flashCd < m.t && d < FLASH.range && Math.abs(angDiff(at, p.camYaw)) < 0.3) m.action(p.id, { a: 'flash' });
     if (d < 4 && H.stunned < m.t && H.target === p && H.anger > 0.35) { go(s.x + (s.x - H.st.x), s.z + (s.z - H.st.z)); return { b: btn | BTN.sprint, yaw }; } return { b: d < 9 ? BTN.back : 0, yaw: at + Math.sin(m.t * 2.3 + m.friends.indexOf(p) * 2) * 0.42 };
   } b.react = Math.max(0, b.react - 1 / 60);
+
+  // the others: no light on the woman who cries, no turning one's back on the figure, and the flash for whatever comes too close
+  const dark = m.others.some(o => o.here && o.id === LADY && !o.angry && o.shows(p) && gap(o.st) < 19); if (dark === p.torch) m.action(p.id, { a: 'torch' });
+  for (const o of m.others) if (o.shows(p) && (o.angry ? o.target === p : o.id === STILL)) { const q = gap(o.st), a = Math.atan2(o.st.x - s.x, o.st.z - s.z), seen = Math.abs(angDiff(a, p.camYaw)) < 0.9; if (o.angry && q < 12) { if (seen && q < 7 && p.flashCd < m.t && Math.random() < 0.05) m.action(p.id, { a: 'flash' }); go(s.x + (s.x - o.st.x), s.z + (s.z - o.st.z)); return { b: btn | BTN.sprint, yaw }; } if (!o.angry && q < 11 && seen) { if (p.flashCd < m.t && Math.random() < 0.02) m.action(p.id, { a: 'flash' }); return { b: BTN.back, yaw: a }; } }
 
   // somebody is down: whoever is closest goes
   const hurt = m.friends.filter(f => f.st.down === 1 && f.connected).sort((a, c) => gap(a.st) - gap(c.st))[0]; if (hurt && !m.up.some(f => f !== p && f.bot && Math.hypot(f.st.x - hurt.st.x, f.st.z - hurt.st.z) < gap(hurt.st))) { if (gap(hurt.st) < REACH - 0.7) return { b: BTN.interact, yaw: Math.atan2(hurt.st.x - s.x, hurt.st.z - s.z) }; walk(hurt.st.x, hurt.st.z, true); return { b: btn, yaw }; }

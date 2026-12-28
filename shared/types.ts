@@ -12,8 +12,8 @@ export interface InputCmd { seq: number; b: number; yaw: number }
 export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string; torch?: boolean; /** Knocked down, with this many seconds left. */ down?: number; /** The anomaly while it hunts. */ rage?: boolean }
 /** Elrich, and the anomaly when it looks like him, reach players as his id and his id plus this. Which is which is shuffled every time. */
 export const TWIN = '~';
-export const ELRICH = 'elrich', ANOMALY = 'anomaly';
-export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
+export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
+export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
 export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
 export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean }
 
@@ -35,7 +35,9 @@ export type GameEvent =
   | { k: 'sfx'; s: string; x?: number; z?: number }
   | { k: 'phase'; p: 'go' }
   /** Something bad right in your face: you were knocked down, or that was never Elrich. */
-  | { k: 'scare'; s: 'down' | 'reveal' | 'taken' }
+  | { k: 'scare'; s: 'down' | 'reveal' | 'taken'; /** Whose face it is, when it is not the anomaly. */ by?: string }
+  /** Where a motorbike stands, or who rides it. */
+  | { k: 'bike'; i: number; x: number; z: number; yaw: number; by: string }
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'taken'; id: string }
   | { k: 'found'; by: string } | { k: 'ran' }
   | { k: 'flash'; by: string; x: number; z: number; hit: boolean }

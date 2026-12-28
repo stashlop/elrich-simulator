@@ -14,7 +14,7 @@ export const put = (m: Match, id: string, x: number, z: number, yaw = 0) => { co
 /** Everybody out of everybody's sight. */
 export const apart = (m: Match) => { put(m, 'A', 100, -75); put(m, 'B', 100, 75); put(m, 'C', 110, 75); put(m, 'D', 110, -75); };
 /** Past the head start, the anomaly kept away, Elrich staying in his hiding place. */
-export function begun(o: Parameters<typeof make>[0] = {}) { const q = make(o); q.m.haunt.next = 1e9; stay(q.m); run(q.m, HEAD_START + 1); apart(q.m); q.m.tick(); q.out.length = 0; return q; }
+export function begun(o: Parameters<typeof make>[0] = {}) { const q = make(o); q.m.haunt.next = 1e9; for (const o of q.m.others) o.next = 1e9; stay(q.m); run(q.m, HEAD_START + 1); apart(q.m); q.m.tick(); q.out.length = 0; return q; }
 export const stay = (m: Match) => { (m.lost as unknown as { until: number }).until = 1e9; };
 let seq = 1;
 export const hold = (m: Match, id: string, b: number, secs: number, yaw = 0) => { for (let i = 0; i < Math.round(secs * 30) && !m.over; i++) { m.input(id, [{ seq: seq++, b, yaw }]); m.tick(); } };

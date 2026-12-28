@@ -32,7 +32,7 @@ export class Lost {
     const { m, body, st: s } = this, H = m.haunt, danger = H.near(s.x, s.z);
     if (this.found) {
       const L = this.leader; if (L && (L.st.down || !L.connected)) { this.leader = null; this.say('No no no no...'); }
-      if (this.leader) { const f = this.leader.st, d = Math.hypot(f.x - s.x, f.z - s.z); if (d > 2.4) { if (!body.go(f.x, f.z, d > 9 ? 6.6 : d > 4 ? Math.max(3.4, Math.min(6.4, Math.hypot(f.vx, f.vz) + 0.8)) : 3) && d > 60) this.leader = null; } else body.look(f.x, f.z); if (danger < 14) this.say('It is here!'); return; }
+      if (this.leader) { const f = this.leader.st, d = Math.hypot(f.x - s.x, f.z - s.z); if (d > 2.4) { if (!body.go(f.x, f.z, d > 9 ? 7.5 : d > 4 ? Math.max(3.9, Math.min(7.2, Math.hypot(f.vx, f.vz) + 0.8)) : 3.5) && d > 60) this.leader = null; } else body.look(f.x, f.z); if (danger < 14) this.say('It is here!'); return; }
       body.still(); if (m.up.some(f => Math.hypot(f.st.x - s.x, f.st.z - s.z) < 18)) this.alone = 0; else if ((this.alone += 1 / 30) > 14) { this.found = false; this.choose(true); m.ranOff(); }
       return;
     }

@@ -1,21 +1,21 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { LocationTracker } from '../../server/src/location/LocationTracker';
-import { BTN, CCTV, FRIEND_RIDE, HEAD_START } from '../../shared/constants'; import { ANOMALY, ELRICH, TWIN, type Snapshot } from '../../shared/types';
+import { BTN, CCTV, FRIEND_RIDE, HEAD_START } from '../../shared/constants'; import { ANOMALY, ELRICH, LADY, STILL, TWIN, type Snapshot } from '../../shared/types';
 import { apart, begun, events, hold, lure, make, press, put, run } from './kit';
 
 test('tracker never shares anything fresher than the delay', () => { const t = new LocationTracker(90, () => 'x'); for (let i = 0; i <= 400; i++) t.record(i, i, 0, 0); const s = t.share(400)!; assert.ok(400 - s.at >= 90); assert.equal(s.x, s.at); for (const c of t.clues(s).trail!) assert.ok(c.at < s.at); });
 test('CCTV never reports a passing newer than the location delay', () => { const t = new LocationTracker(90, () => 'x'); for (let i = 0; i <= 300; i++) t.record(i, i, 0, 0); const h = t.passed(300, 200, 0, 45)!; assert.ok(300 - h.at >= 90); assert.equal(h.at, 210); assert.ok(h.dx > 0); assert.equal(t.passed(300, 150, 200, 45), null); });
-test('nobody is told where Elrich or the anomaly are without seeing them', () => {
-  const { m, out } = make(); run(m, HEAD_START + 1); out.length = 0; for (let i = 0; i < 100 * 30; i++) { apart(m); m.haunt.next = 1e9; m.tick(); } let locs = 0;
-  for (const o of out) { if (o.ev === 'snap') assert.ok(!(o.d as Snapshot).ents.some(q => q.id === ELRICH || q.id === ELRICH + TWIN || q.id === ANOMALY)); if (o.ev === 'ev' && o.d.k === 'location') { locs++; assert.ok(o.d.loc.at <= m.t - 30); } } assert.ok(locs >= 4, 'locations ' + locs);
+test('nobody is told where Elrich or anything else is without seeing them', () => {
+  const { m, out } = make(); run(m, HEAD_START + 1); out.length = 0; for (let i = 0; i < 100 * 30; i++) { apart(m); m.haunt.next = 1e9; for (const q of m.others) q.next = 1e9; m.tick(); } let locs = 0;
+  for (const o of out) { if (o.ev === 'snap') assert.ok(!(o.d as Snapshot).ents.some(q => q.id === ELRICH || q.id === ELRICH + TWIN || q.id === ANOMALY || q.id === LADY || q.id === STILL)); if (o.ev === 'ev' && o.d.k === 'location') { locs++; assert.ok(o.d.loc.at <= m.t - 30); } } assert.ok(locs >= 4, 'locations ' + locs);
   assert.ok(!out.some(o => /"hidden":\d+,.*"elrich"/.test(JSON.stringify(o.d))));
 });
 test('in whole matches every sighting has a clear line behind it', () => {
   for (const level of ['easy', 'hard'] as const) {
-    const { m } = make({ bots: true, level }), past: { t: number; f: Map<string, number[]>; e: number[]; h: number[] }[] = []; let n = 0, blind = 0; const P = (s: { x: number; y: number; z: number }) => [s.x, s.y, s.z];
+    const { m } = make({ bots: true, level }), past: { t: number; f: Map<string, number[]>; e: number[]; h: number[]; o: Map<string, number[]> }[] = []; let n = 0, blind = 0; const P = (s: { x: number; y: number; z: number }) => [s.x, s.y, s.z];
     while (!m.over && m.t < 500) {
-      m.tick(); past.push({ t: m.t, f: new Map(m.friends.map(f => [f.id, P(f.st)])), e: P(m.lost.st), h: P(m.haunt.st) }); if (past.length > 18) past.shift(); if (Math.round(m.t * 30) % 5) continue;
-      for (const f of m.friends) for (const e of m.snapshotFor(f).ents) { if (m.friends.some(q => q.id === e.id)) continue; n++; const lost = Math.hypot(e.x - m.lost.st.x, e.z - m.lost.st.z) < 0.02, clear = past.some(q => { const a = q.f.get(f.id)!, b = lost ? q.e : q.h; return [0.7, 1.2, 1.5, 1.68].some(y => [0.5, 1.6].some(w => m.world.raycast(a[0], a[1] + w, a[2], b[0], b[1] + y, b[2]) >= 1)); }); if (!clear) blind++; }
+      m.tick(); past.push({ t: m.t, f: new Map(m.friends.map(f => [f.id, P(f.st)])), e: P(m.lost.st), h: P(m.haunt.st), o: new Map(m.others.map(o => [o.id, P(o.st)])) }); if (past.length > 18) past.shift(); if (Math.round(m.t * 30) % 5) continue;
+      for (const f of m.friends) for (const e of m.snapshotFor(f).ents) { if (m.friends.some(q => q.id === e.id)) continue; n++; const lost = Math.hypot(e.x - m.lost.st.x, e.z - m.lost.st.z) < 0.02, clear = past.some(q => { const a = q.f.get(f.id)!, b = q.o.get(e.id) ?? (lost ? q.e : q.h); return [0.7, 1.2, 1.5, 1.68].some(y => [0.5, 1.6].some(w => m.world.raycast(a[0], a[1] + w, a[2], b[0], b[1] + y, b[2]) >= 1)); }); if (!clear) blind++; }
     } assert.ok(n > 20, 'too few sightings: ' + n); assert.equal(blind, 0, `${blind} of ${n} without a clear line`);
   }
 });

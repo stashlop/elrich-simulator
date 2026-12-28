@@ -1,4 +1,4 @@
-import { ANIM, BTN, CCTV, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HIDE_MAX, LOCATION_INTERVAL, QUICK_CHAT, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
+import { ANIM, BIKE, BTN, CCTV, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HIDE_MAX, LOCATION_INTERVAL, QUICK_CHAT, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
 import type { EntityState, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, Look, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
 import { ANOMALY, ELRICH, REPLAY_STEP, TWIN } from '../../../shared/types';
 import { stepPlayer } from '../../../shared/physics';
@@ -11,12 +11,19 @@ import { LocationTracker } from '../location/LocationTracker';
 import { standing } from './Body';
 import { EventDirector } from './EventDirector';
 import { Haunt } from './Haunt';
+import { Lady, Still } from './Others';
 import { Lost } from './Lost';
 import { botThink, newBrain, type BotBrain } from './bots';
 
 // The map is identical for every match, so share it across rooms.
-let shared: { world: World; nav: NavGrid; ambient: Ambient; fields: Map<number, Float32Array> } | null = null;
-export function sharedWorld() { if (!shared) { const world = new World(); const nav = new NavGrid(world); shared = { world, nav, ambient: new Ambient(world), fields: new Map(world.dests.map(d => [d.id, nav.field(d.doorX, d.doorZ)])) }; } return shared; }
+let shared: { bikes: { x: number; z: number; yaw: number }[]; world: World; nav: NavGrid; ambient: Ambient; fields: Map<number, Float32Array> } | null = null;
+export function sharedWorld() { if (!shared) { const world = new World(); const nav = new NavGrid(world); const fields = new Map(world.dests.map(d => [d.id, nav.field(d.doorX, d.doorZ)])); shared = { world, nav, ambient: new Ambient(world), fields, bikes: parking(world, nav, fields.get(0)!) }; } return shared; }
+/** Where the motorbikes stand when the night begins: two near the bus stand, the others along the way, each with room around it. */
+function parking(w: World, nav: NavGrid, D: Float32Array) {
+  return [[58, -24, 0], [62, -24, 0], [300, 11, Math.PI / 2], [525, -11, Math.PI / 2], [745, 11, Math.PI / 2], [980, -11, Math.PI / 2]].map(([x, z, yaw]) => {
+    let best = { x, z }, m = 1e9; for (let a = -14; a <= 14; a++) for (let b = -8; b <= 8; b++) { const px = x + a, pz = z + b, d = Math.hypot(a, b); if (d >= m || D[nav.idx(px, pz)] > 1e8 || Math.abs(pz) < 9) continue; let ok = true; w.near(px, pz, 1.3, q => { if (q.y1 > 0.3) ok = false; }); if (ok && ![...w.hides.map(h => ({ x: h.ox, z: h.oz })), ...w.stalls, ...w.autos].some(h => Math.hypot(h.x - px, h.z - pz) < 3.6)) { m = d; best = { x: px, z: pz }; } } return { ...best, yaw };
+  });
+}
 
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
@@ -29,7 +36,7 @@ const ELRICH_LOOK = { who: 1, skin: 1, hair: 4, hairColor: '#14100e', top: 0, to
 /** One night: up to four people look for Elrich, who is played by nobody, while the anomaly looks for them. */
 export class Match {
   readonly world: World; readonly nav: NavGrid; readonly ambient: Ambient; readonly dest: Dest; readonly field: Float32Array; readonly D0: number;
-  friends: MPlayer[]; readonly lost: Lost; readonly haunt: Haunt; readonly director: EventDirector;
+  friends: MPlayer[]; readonly lost: Lost; readonly haunt: Haunt; readonly others: (Lady | Still)[]; readonly bikes: { x: number; z: number; yaw: number; by: string; fuel: number }[]; readonly director: EventDirector;
   t = 0; private ticks = 0; over = false; result: MatchResult | null = null;
   readonly tracker: LocationTracker; nextLoc = HEAD_START + 8; private call: { until: number; to: string } | null = null; locations: LocationSnapshot[] = [];
   /** How sure the one with the best view is that this is Elrich, 0 to 100. */ alert = 0; private lastSeen = -99; private spottedUntil = -99; private spotCd = new Map<number, number>(); /** Which of the two ids the real Elrich is using. */ private twin = false; private path: number[] = [];
@@ -41,10 +48,10 @@ export class Match {
     const e = this.world.spawns.elrich; this.D0 = this.nav.distAt(this.field, e.x, e.z);
     this.friends = lobby.map((p, i) => { const sp = this.world.spawns.friends[i % this.world.spawns.friends.length];
       return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
-    this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z)); this.lost = new Lost(this); this.haunt = new Haunt(this); this.director = new EventDirector(this);
+    this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z)); this.lost = new Lost(this); this.haunt = new Haunt(this); this.others = [new Lady(this), new Still(this)]; this.bikes = s.bikes.map(b => ({ ...b, by: '', fuel: BIKE.tank })); this.director = new EventDirector(this);
     this.lobby = [...lobby, { id: ELRICH, name: 'Elrich', role: 'elrich', ready: true, host: false, connected: true, bot: true, look: ELRICH_LOOK }]; for (const p of this.friends) this.sendStart(p.id);
   }
-  sendStart(id: string) { const p = this.get(id)!; const m: MatchStart = { seed: WORLD_SEED, dest: this.dest.id, settings: this.settings, players: this.lobby, you: id, role: p.role, delay: this.tracker.delay, elapsed: this.t }; this.send(id, 'start', m); for (const l of this.locations) this.ev(p, { k: 'location', loc: p.role === 'tracker' ? { ...l, ...this.tracker.clues(l) } : l }); if (this.lost.found) this.ev(p, { k: 'found', by: this.lost.leader?.name ?? '' }); }
+  sendStart(id: string) { const p = this.get(id)!; const m: MatchStart = { seed: WORLD_SEED, dest: this.dest.id, settings: this.settings, players: this.lobby, you: id, role: p.role, delay: this.tracker.delay, elapsed: this.t }; this.send(id, 'start', m); for (const l of this.locations) this.ev(p, { k: 'location', loc: p.role === 'tracker' ? { ...l, ...this.tracker.clues(l) } : l }); if (this.lost.found) this.ev(p, { k: 'found', by: this.lost.leader?.name ?? '' }); this.bikes.forEach((_, i) => this.bikeNews(i, [p])); }
 
   get night() { return this.settings.time === 'night'; }
   /** Everybody still on their feet. */
@@ -61,7 +68,7 @@ export class Match {
     if (p.inputs.length > 30) p.inputs.splice(0, p.inputs.length - 30);
   }
   /** After a reconnect the first input sets the new starting number: a reloaded tab counts from zero, a resumed one continues. */
-  setConnected(id: string, on: boolean) { const p = this.get(id); if (!p) return; p.connected = on; p.gone = 0; if (on) { p.inputs = []; p.ack = 0; } p.b = 0; }
+  setConnected(id: string, on: boolean) { const p = this.get(id); if (!p) return; if (!on) this.getOff(p); p.connected = on; p.gone = 0; if (on) { p.inputs = []; p.ack = 0; } p.b = 0; }
   private drive(p: MPlayer) {
     p.credit = Math.min(10, p.credit + 1); // a client can never move faster than real time
     if (p.bot) { const c = botThink(this, p, p.brain!); this.step(p, c.b, c.yaw); return; }
@@ -81,13 +88,22 @@ export class Match {
   private nearStall(p: MPlayer) { return this.world.stalls.find(s => Math.abs(s.x - p.st.x) < 2.6 && Math.abs(s.z - p.st.z) < 2.6 && Math.hypot(s.x - p.st.x, s.z - p.st.z) < 2.4); }
   private nearAuto(p: MPlayer) { return this.world.autos.find(s => Math.hypot(s.x - p.st.x, s.z - p.st.z) < 3.4); }
   private nearCam(p: MPlayer) { return this.world.cctv.find(c => Math.hypot(c.x - p.st.x, c.z - p.st.z) < 3); }
+  /** A motorbike nobody sits on, right in front of this player. */
+  private nearBike(p: MPlayer) { if (p.st.ride > 0 || this.lost.leader === p) return -1; let best = -1, d: number = BIKE.reach; this.bikes.forEach((b, i) => { const q = Math.hypot(b.x - p.st.x, b.z - p.st.z); if (!b.by && q < d && (q < 0.5 || Math.abs(angDiff(Math.atan2(b.x - p.st.x, b.z - p.st.z), p.camYaw)) < 0.8)) { d = q; best = i; } }); return best; }
+  private bikeNews(i: number, to = this.friends) { const b = this.bikes[i]; for (const f of to) this.ev(f, { k: 'bike', i, x: b.x, z: b.z, yaw: b.yaw, by: b.by }); }
+  private getOn(p: MPlayer, i: number) { const b = this.bikes[i], s = p.st; b.by = p.id; s.bike = i; s.fuel = b.fuel; s.x = b.x; s.z = b.z; s.yaw = b.yaw; s.vx = s.vz = 0; this.bikeNews(i); if (b.fuel < 1) this.ev(p, { k: 'toast', text: 'The tank is empty.', tone: 'bad' }); }
+  /** The bike stays where it is; the rider steps off to the side that has room. */
+  getOff(p: MPlayer, step = true) {
+    const s = p.st, i = s.bike, b = this.bikes[i]; if (!b) return; Object.assign(b, { x: s.x, z: s.z, yaw: s.yaw, by: '', fuel: s.fuel }); s.bike = -1; s.vx = s.vz = 0; this.bikeNews(i); if (!step) return;
+    for (const k of [1, -1]) { const x = Math.cos(s.yaw) * k, z = -Math.sin(s.yaw) * k; if (this.world.raycast(s.x, 0.6, s.z, s.x + x * 1.2, 0.6, s.z + z * 1.2, false) < 1) continue; s.x += x * 0.8; s.z += z * 0.8; return; }
+  }
   private fallen(p: MPlayer) { let best: MPlayer | null = null, d = REACH; for (const f of this.friends) if (f !== p && f.st.down === 1 && Math.abs(f.st.y - p.st.y) < 1.5) { const q = Math.hypot(f.st.x - p.st.x, f.st.z - p.st.z); if (q < d) { d = q; best = f; } } return best; }
   /** At the front door, with Elrich right there. */
   atDoor(p: MPlayer) { const d = this.dest, e = this.lost; return e.found && Math.hypot(p.st.x - d.doorX, p.st.z - d.doorZ) < 2.8 && Math.hypot(e.st.x - d.doorX, e.st.z - d.doorZ) < 9; }
   private interact(p: MPlayer) {
-    if (this.over || p.st.frozen || p.st.down) return; if (p.st.hidden >= 0) return this.unhide(p); if (this.fallen(p)) return;
+    if (this.over || p.st.frozen || p.st.down) return; if (p.st.hidden >= 0) return this.unhide(p); if (p.st.bike >= 0) return Math.hypot(p.st.vx, p.st.vz) < 6 ? this.getOff(p) : undefined; if (this.fallen(p)) return;
     if (this.atDoor(p)) { this.toFriends({ k: 'sfx', s: 'doorbell' }); const n = this.up.length; return this.finish('friends', n === this.friends.length ? 'Aai opened the door. Everybody made it.' : `Aai opened the door. ${n} of ${this.friends.length} of you made it.`); }
-    if (this.lost.reachable(p)) return this.find(p); if (this.nearHide(p) >= 0) return;
+    if (this.lost.reachable(p)) return this.find(p); const k = this.nearBike(p); if (k >= 0) return this.getOn(p, k); if (this.nearHide(p) >= 0) return;
     const s = this.nearStall(p); if (s && p.chaiCd < this.t) { p.chaiCd = this.t + 60; p.st.stamina = 100; p.st.tired = false; this.act(p, ANIM.interact, 0.9); return this.ev(p, { k: 'toast', title: SNACK[s.kind], text: 'Still warm. Nobody is behind the stall. Stamina restored.', tone: 'good' }); }
     if (this.nearAuto(p) && p.st.ride <= 0 && !this.lost.found) { if (p.rideCd > this.t) return this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: `"Not again on that road." Try in ${Math.ceil(p.rideCd - this.t)} seconds.`, tone: 'info' }); p.rideCd = this.t + FRIEND_RIDE.pause; p.st.ride = FRIEND_RIDE.secs; this.ev(p, { k: 'toast', title: 'AUTO DRIVER', text: '"Sit. Do not look back at who is running."', tone: 'info' }); return this.ev(p, { k: 'sfx', s: 'auto' }); }
     const c = this.nearCam(p); if (c && p.camCd < this.t && !this.lost.found) this.watch(p, c);
@@ -107,12 +123,12 @@ export class Match {
   }
   act(p: MPlayer, anim: number, secs: number) { p.hold = { anim, until: this.t + secs }; }
   private hide(p: MPlayer) {
-    if (p.st.hidden >= 0) return this.unhide(p); const id = this.nearHide(p), say = (text: string) => this.ev(p, { k: 'toast', text, tone: 'bad' }); if (id < 0 || !p.st.ground || p.st.ride > 0 || this.lost.leader === p) return this.lost.leader === p ? say('You cannot leave Elrich standing here.') : undefined;
+    if (p.st.hidden >= 0) return this.unhide(p); const id = this.nearHide(p), say = (text: string) => this.ev(p, { k: 'toast', text, tone: 'bad' }); if (id < 0 || !p.st.ground || p.st.ride > 0 || p.st.bike >= 0 || this.lost.leader === p) return this.lost.leader === p ? say('You cannot leave Elrich standing here.') : undefined;
     if (this.lost.st.hidden === id) return this.find(p); if ((this.spotCd.get(id) || 0) > this.t) return say('Not again in here. Find another place.'); if (this.haunt.mode === 'hunt' && this.haunt.target === p && this.haunt.shows(p) && this.haunt.near(p.st.x, p.st.z) < 12) return say('It is looking right at you!');
     const h = this.world.hides[id], s = p.st; s.hidden = id; p.hideExit = { x: h.ox, z: h.oz }; s.x = h.x; s.z = h.z; s.y = 0; s.vx = s.vz = 0; p.hideUntil = this.t + HIDE_MAX;
   }
   unhide(p: MPlayer) { const s = p.st; if (s.hidden < 0) return; this.spotCd.set(s.hidden, this.t + HIDE_AGAIN); s.hidden = -1; s.x = p.hideExit.x; s.z = p.hideExit.z; }
-  private flash(p: MPlayer) { if (p.flashCd > this.t || p.st.hidden >= 0) return; p.flashCd = this.t + FLASH.pause; this.stats.flashes++; this.act(p, ANIM.grab, 0.5); const hit = this.haunt.flash(p); for (const f of this.friends) if (Math.hypot(f.st.x - p.st.x, f.st.z - p.st.z) < 70) this.ev(f, { k: 'flash', by: p.id, x: p.st.x, z: p.st.z, hit }); }
+  private flash(p: MPlayer) { if (p.flashCd > this.t || p.st.hidden >= 0) return; p.flashCd = this.t + FLASH.pause; this.stats.flashes++; this.act(p, ANIM.grab, 0.5); const hit = [this.haunt, ...this.others].filter(o => o.flash(p)).length > 0; for (const f of this.friends) if (Math.hypot(f.st.x - p.st.x, f.st.z - p.st.z) < 70) this.ev(f, { k: 'flash', by: p.id, x: p.st.x, z: p.st.z, hit }); }
 
   action(id: string, a: { a: string; x?: number; z?: number }) {
     const p = this.get(id); if (!p || this.over || p.st.frozen || !a) return; if (a.a === 'answer' && this.call) return this.answerCall(p); if (p.st.down) return;
@@ -122,18 +138,18 @@ export class Match {
   chat(id: string, i: number) { const p = this.get(id); if (!p || p.chatCd > this.t || p.st.down === 2 || !Number.isInteger(i)) return; const text = QUICK_CHAT[i]; if (!text) return; p.chatCd = this.t + 1.2; p.bubble = { text, until: this.t + 4 }; this.toFriends({ k: 'chat', from: p.name, text }); }
 
   // ---------- knocked down, helped up, taken ----------
-  knock(p: MPlayer) {
-    if (p.st.down || p.safeUntil > this.t || this.over) return; this.unhide(p); const s = p.st; s.down = 1; s.ride = 0; s.vx = s.vz = 0; p.bleed = DOWN.bleed[Math.min(p.downs, DOWN.bleed.length - 1)]; p.downs++; p.hold2 = null; p.help = 0; p.hold = { anim: -1, until: 0 }; this.stats.knocks++; this.falls.push({ t: Math.round(this.t), x: Math.round(s.x), z: Math.round(s.z) });
-    this.ev(p, { k: 'scare', s: 'down' }); for (const f of this.friends) if (f !== p) { this.ev(f, { k: 'down', id: p.id }); this.ev(f, { k: 'toast', title: `${p.name.toUpperCase()} IS DOWN`, text: `Hold E next to them. ${p.bleed} seconds before it comes back for them.`, tone: 'bad' }); }
+  knock(p: MPlayer, by?: string) {
+    if (p.st.down || p.safeUntil > this.t || this.over) return; this.unhide(p); this.getOff(p); const s = p.st; s.down = 1; s.ride = 0; s.vx = s.vz = 0; p.bleed = DOWN.bleed[Math.min(p.downs, DOWN.bleed.length - 1)]; p.downs++; p.hold2 = null; p.help = 0; p.hold = { anim: -1, until: 0 }; this.stats.knocks++; this.falls.push({ t: Math.round(this.t), x: Math.round(s.x), z: Math.round(s.z) });
+    this.ev(p, { k: 'scare', s: 'down', ...(by ? { by } : {}) }); for (const f of this.friends) if (f !== p) { this.ev(f, { k: 'down', id: p.id }); this.ev(f, { k: 'toast', title: `${p.name.toUpperCase()} IS DOWN`, text: `Hold E next to them. ${p.bleed} seconds before it comes back for them.`, tone: 'bad' }); }
   }
   private carryOff(p: MPlayer) { const s = p.st; s.down = 2; s.frozen = true; p.bleed = 0; this.stats.taken++; this.ev(p, { k: 'scare', s: 'taken' }); this.toFriends({ k: 'taken', id: p.id }); for (const f of this.friends) if (f !== p) this.ev(f, { k: 'toast', title: `${p.name.toUpperCase()} WAS TAKEN`, text: this.lost.found ? 'Keep Elrich moving.' : 'Find Elrich. Wherever he is, they are too.', tone: 'bad' }); }
   /** Holding E: a fallen friend comes first, then the hiding place in front of you. */
   private hands() {
     for (const f of this.friends) f.help = 0;
     for (const f of this.friends) {
-      const s = f.st; if (!(f.b & BTN.interact) || s.frozen || s.down || s.hidden >= 0 || !f.connected || Math.hypot(s.vx, s.vz) > 1.2) { f.hold2 = null; continue; }
+      const s = f.st; if (!(f.b & BTN.interact) || s.frozen || s.down || s.hidden >= 0 || s.bike >= 0 || !f.connected || Math.hypot(s.vx, s.vz) > 1.2) { f.hold2 = null; continue; }
       const mate = this.fallen(f); if (mate) { if (f.hold2?.mate !== mate.id) f.hold2 = { spot: -1, mate: mate.id, p: 0 }; f.hold2.p += DT / (f.role === 'medic' ? DOWN.medic : DOWN.revive); mate.help = Math.max(mate.help, f.hold2.p); this.act(f, ANIM.search, 0.3); if (f.hold2.p >= 1) { f.hold2 = null; f.revives++; this.stats.revives++; this.raise(mate, mate.st.x, mate.st.z); this.toFriends({ k: 'up', id: mate.id, by: f.name }); } continue; }
-      const h = this.nearHide(f); if (h < 0 || this.lost.found) { f.hold2 = null; continue; } if (f.hold2?.spot !== h) f.hold2 = { spot: h, mate: '', p: 0 }; if (f.hold2.p < 0) continue; f.hold2.p += DT / (f.role === 'expert' ? SEARCH_TIME_EXPERT : SEARCH_TIME); this.act(f, ANIM.search, 0.3);
+      const h = this.nearHide(f); if (h < 0 || this.lost.found || this.nearBike(f) >= 0) { f.hold2 = null; continue; } if (f.hold2?.spot !== h) f.hold2 = { spot: h, mate: '', p: 0 }; if (f.hold2.p < 0) continue; f.hold2.p += DT / (f.role === 'expert' ? SEARCH_TIME_EXPERT : SEARCH_TIME); this.act(f, ANIM.search, 0.3);
       if (f.hold2.p >= 1) { this.stats.searches++; f.searches++; f.hold2.p = -1; if (this.lost.st.hidden === h) { this.find(f); continue; } this.ev(f, { k: 'toast', text: this.world.hides[h].shop ? pick(['The shutter is half open. Nobody inside.', 'A radio is playing to an empty shop.']) : pick(['Nothing. It is still warm in here.', 'Empty. Scratches on the inside.', 'Only a school bag. It is not his.', 'Nobody. You hear breathing anyway.']), tone: 'info' }); }
     }
     for (const f of this.friends) { if (f.st.hidden >= 0 && f.hideUntil < this.t) { this.unhide(f); this.ev(f, { k: 'toast', text: 'Something breathes next to you. Out!', tone: 'bad' }); } if (f.st.down === 1 && !f.help && (f.bleed -= DT) <= 0) this.carryOff(f); }
@@ -153,7 +169,7 @@ export class Match {
     if (this.over) return; this.t += DT; this.ticks++;
     if (this.t >= HEAD_START && this.t - DT < HEAD_START) { for (const f of this.friends) f.st.frozen = false; this.toFriends({ k: 'phase', p: 'go' }); }
     for (const p of this.friends) { if (!p.connected) { p.gone += DT; if (p.gone < 0.1) p.inputs = []; continue; } this.drive(p); if (this.over) return; }
-    this.lost.tick(); this.haunt.tick(); this.hands(); if (this.over) return; if (this.ticks % 3 === 0) this.perceive(); const e = this.lost.at; this.tracker.record(this.t, e.x, e.z, this.lost.st.yaw); if (this.ticks % (REPLAY_STEP * 30) === 1) this.log();
+    this.lost.tick(); this.haunt.tick(); for (const o of this.others) o.tick(); this.hands(); if (this.over) return; if (this.ticks % 3 === 0) this.perceive(); const e = this.lost.at; this.tracker.record(this.t, e.x, e.z, this.lost.st.yaw); if (this.ticks % (REPLAY_STEP * 30) === 1) this.log();
     if (!this.lost.found) { if (this.call && this.call.until < this.t) { const p = this.get(this.call.to); this.call = null; if (p) this.ev(p, { k: 'callEnd' }); this.shareLocation(); } if (!this.call && this.t >= this.nextLoc) { if (this.stats.locationUpdates % 3 === 0) { this.nextLoc = this.t + LOCATION_INTERVAL; this.dadCalls(); } else this.shareLocation(); } }
     this.director.tick(); const here = this.friends.filter(f => f.connected);
     if (!here.length) { if (this.friends.every(f => f.bot || f.gone > RECONNECT_GRACE)) this.finish('none', 'The whole search team went home.'); }
@@ -182,30 +198,30 @@ export class Match {
 
   // ---------- output ----------
   animOf(p: MPlayer): number {
-    const s = p.st; if (s.down) return ANIM.down; if (p.hold.until > this.t) return p.hold.anim; if (s.frozen) return ANIM.folded; if (s.hidden >= 0) return ANIM.hide; if (s.ride > 0) return ANIM.ride; if (!s.ground) return ANIM.jump; const v = Math.hypot(s.vx, s.vz);
-    if (p.b & BTN.crouch) return v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle; if (v < 0.4) return ANIM.idle; if (s.tired) return ANIM.tired; return v < 2.3 ? ANIM.walk : v < 4.9 ? ANIM.jog : ANIM.sprint;
+    const s = p.st; if (s.down) return ANIM.down; if (p.hold.until > this.t) return p.hold.anim; if (s.frozen) return ANIM.folded; if (s.hidden >= 0) return ANIM.hide; if (s.ride > 0) return ANIM.ride; if (s.bike >= 0) return ANIM.bike; if (!s.ground) return ANIM.jump; const v = Math.hypot(s.vx, s.vz);
+    if (p.b & BTN.crouch) return v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle; if (v < 0.4) return ANIM.idle; if (s.tired) return ANIM.tired; return v < 2.3 ? ANIM.walk : v < 5.4 ? ANIM.jog : ANIM.sprint;
   }
   private ent(id: string, s: SelfState, anim: number, bubble?: { text: string; until: number } | null): EntityState { const r = (v: number) => Math.round(v * 100) / 100; return { id, x: r(s.x), y: r(s.y), z: r(s.z), yaw: r(s.yaw), anim, ...(bubble && bubble.until > this.t ? { bubble: bubble.text } : {}) }; }
   prompt(p: MPlayer): string | undefined {
-    if (p.st.frozen || p.st.down) return; if (p.st.hidden >= 0) return 'E  Come out'; const m = this.fallen(p); if (m) return `HOLD E  Help ${m.name} up`; if (this.atDoor(p)) return 'E  Ring the doorbell'; if (this.lost.reachable(p)) return 'E  Take Elrich’s hand';
+    if (p.st.frozen || p.st.down) return; if (p.st.hidden >= 0) return 'E  Come out'; if (p.st.bike >= 0) return Math.hypot(p.st.vx, p.st.vz) < 2 ? 'E  Get off the bike' : undefined; const m = this.fallen(p); if (m) return `HOLD E  Help ${m.name} up`; if (this.atDoor(p)) return 'E  Ring the doorbell'; if (this.lost.reachable(p)) return 'E  Take Elrich’s hand'; if (this.nearBike(p) >= 0) return 'E  Ride the bike';
     const h = this.nearHide(p); if (h >= 0) return this.lost.leader === p ? undefined : (this.lost.found ? '' : 'HOLD E  Search ' + this.world.hides[h].label + '  or  ') + 'H  Hide here'; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]}`; if (this.lost.found) return; if (this.nearAuto(p) && p.st.ride <= 0) return p.rideCd > this.t ? undefined : 'E  Take an auto'; if (this.nearCam(p) && p.camCd < this.t) return 'E  Check the CCTV camera'; return;
   }
   /** Per-recipient snapshot: filtering happens here, on the server, before anything is serialised. */
   snapshotFor(p: MPlayer): Snapshot {
-    const ents: EntityState[] = []; for (const q of this.friends) if (q !== p && q.st.down < 2) ents.push({ ...this.ent(q.id, q.st, this.animOf(q), q.bubble), ...(this.shining(q) ? { torch: true } : {}), ...(q.st.down ? { down: Math.ceil(q.bleed) } : {}) }); ents.push(...this.others(p));
-    const s = p.st, H = this.haunt, e = this.lost.at; return { t: this.t, ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p),
-      friend: { hold: p.hold2 ? clamp(p.hold2.p, 0, 1) : 0, ...(p.hold2 ? { what: p.hold2.mate ? 'revive' as const : 'search' as const } : {}), flashCd: Math.max(0, p.flashCd - this.t), gateBlocked: p.gate, gateOpen: this.gateOpen, hideLeft: s.hidden >= 0 ? Math.max(0, p.hideUntil - this.t) : 0, left: s.down === 1 ? Math.max(0, p.bleed) : 0, help: p.help, fear: H.fear(p), hunted: H.mode === 'hunt' && H.target === p, lead: this.lost.leader === p, home: this.lost.found ? Math.round(this.nav.distAt(this.field, e.x, e.z)) : 0 } };
+    const ents: EntityState[] = []; for (const q of this.friends) if (q !== p && q.st.down < 2) ents.push({ ...this.ent(q.id, q.st, this.animOf(q), q.bubble), ...(this.shining(q) ? { torch: true } : {}), ...(q.st.down ? { down: Math.ceil(q.bleed) } : {}) }); ents.push(...this.unknown(p));
+    const s = p.st, H = this.haunt, e = this.lost.at; return { t: this.t, ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), fuel: r4(s.fuel), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p),
+      friend: { hold: p.hold2 ? clamp(p.hold2.p, 0, 1) : 0, ...(p.hold2 ? { what: p.hold2.mate ? 'revive' as const : 'search' as const } : {}), flashCd: Math.max(0, p.flashCd - this.t), gateBlocked: p.gate, gateOpen: this.gateOpen, hideLeft: s.hidden >= 0 ? Math.max(0, p.hideUntil - this.t) : 0, left: s.down === 1 ? Math.max(0, p.bleed) : 0, help: p.help, fear: Math.max(H.fear(p), ...this.others.map(o => o.fear(p))), hunted: (H.mode === 'hunt' && H.target === p) || this.others.some(o => o.hunting(p)), lead: this.lost.leader === p, home: this.lost.found ? Math.round(this.nav.distAt(this.field, e.x, e.z)) : 0 } };
   }
   /** Elrich, his double and the anomaly, each only while this player can see them. Ids and order say nothing about which Elrich is real. */
-  private others(f: MPlayer): EntityState[] {
+  private unknown(f: MPlayer): EntityState[] {
     if (f.st.frozen && f.st.down < 2) return []; const E = this.lost, H = this.haunt, out: EntityState[] = []; if (E.st.hidden < 0 && f.seesUntil > this.t) out.push({ ...this.ent(this.twin ? ELRICH + TWIN : ELRICH, E.st, E.anim, E.bubble), spotted: this.spottedUntil > this.t || E.found });
-    if (H.shows(f)) { if (H.mode === 'mimic') { if (Math.hypot(H.st.x - f.st.x, H.st.z - f.st.z) < VIEW_RANGE) out.push({ ...this.ent(this.twin ? ELRICH : ELRICH + TWIN, H.st, H.anim, H.bubble), spotted: H.believed > this.t }); } else out.push({ ...this.ent(ANOMALY, H.st, H.anim), ...(H.mode === 'hunt' ? { rage: true } : {}) }); } return out.sort((a, b) => a.id.length - b.id.length);
+    if (H.shows(f)) { if (H.mode === 'mimic') { if (Math.hypot(H.st.x - f.st.x, H.st.z - f.st.z) < VIEW_RANGE) out.push({ ...this.ent(this.twin ? ELRICH : ELRICH + TWIN, H.st, H.anim, H.bubble), spotted: H.believed > this.t }); } else out.push({ ...this.ent(ANOMALY, H.st, H.anim), ...(H.mode === 'hunt' ? { rage: true } : {}) }); } for (const o of this.others) if (o.shows(f)) out.push({ ...this.ent(o.id, o.st, o.anim), ...(o.angry ? { rage: true } : {}) }); return out.sort((a, b) => a.id.length - b.id.length);
   }
   private broadcast() { for (const p of this.friends) if (!p.bot && p.connected) this.send(p.id, 'snap', this.snapshotFor(p)); }
   /** A few titles from what each person really did. */
   private awards(): MatchResult['awards'] {
     const out: MatchResult['awards'] = [], top = (k: 'far' | 'searches' | 'revives' | 'burned' | 'downs') => this.friends.reduce((a, b) => (b[k] > a[k] ? b : a)), add = (p: MPlayer, title: string, why: string) => { if (!out.some(o => o.name === p.name)) out.push({ name: p.name, title, why }); }, times = (n: number) => (n === 1 ? 'once' : n + ' times');
-    const a = top('revives'), b = top('burned'), c = top('downs'), d = top('searches'), e = top('far'); if (a.revives) add(a, 'Guardian Angel', `got somebody back up ${times(a.revives)}`); if (b.burned > 1.5) add(b, 'Torch Bearer', `held the light on it for ${Math.round(b.burned)} seconds`); if (c.downs) add(c, 'Its Favourite', `knocked down ${times(c.downs)}`); if (d.searches) add(d, 'Dustbin Inspector', `searched ${d.searches} hiding ${d.searches === 1 ? 'place' : 'places'}`); add(e, 'Marathon Runner', `covered ${Math.round(e.far)} m on foot`); return out;
+    const a = top('revives'), b = top('burned'), c = top('downs'), d = top('searches'), e = top('far'); if (a.revives) add(a, 'Guardian Angel', `got somebody back up ${times(a.revives)}`); if (b.burned > 1.5) add(b, 'Torch Bearer', `held the light on it for ${Math.round(b.burned)} seconds`); if (c.downs) add(c, 'Its Favourite', `knocked down ${times(c.downs)}`); if (d.searches) add(d, 'Dustbin Inspector', `searched ${d.searches} hiding ${d.searches === 1 ? 'place' : 'places'}`); add(e, 'Marathon Runner', `covered ${Math.round(e.far)} m`); return out;
   }
   finish(winner: MatchResult['winner'], reason: string) {
     if (this.over) return; this.log(); this.broadcast(); this.over = true; const s = this.stats, last = this.falls[this.falls.length - 1]; s.time = Math.round(this.t); s.distanceKm = Math.round(Math.max(...this.friends.map(f => f.far)) / this.D0 * DISPLAY_KM * 10) / 10;
