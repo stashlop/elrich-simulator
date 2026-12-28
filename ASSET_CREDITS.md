@@ -75,8 +75,6 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `textures/worn_asphalt_*.webp` | [worn asphalt](https://polyhaven.com/a/worn_asphalt) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/roof_07_*.webp` | [roof 07](https://polyhaven.com/a/roof_07) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/qwantani_night_puresky.hdr` | [qwantani night puresky](https://polyhaven.com/a/qwantani_night_puresky) | Poly Haven | CC0 1.0 | None (1K version) |
-| `textures/kloofendal_48d_partly_cloudy_puresky.hdr` | [kloofendal 48d partly cloudy puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Poly Haven | CC0 1.0 | None (1K version) |
-| `textures/qwantani_late_afternoon_puresky.hdr` | [qwantani late afternoon puresky](https://polyhaven.com/a/qwantani_late_afternoon_puresky) | Poly Haven | CC0 1.0 | None (1K version) |
 
 ## Audio (`public/assets/audio/`)
 

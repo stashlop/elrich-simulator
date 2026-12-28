@@ -19,7 +19,7 @@ export const POLY_HAVEN_MODELS = ['plastic_monobloc_chair_01','wooden_crate_02',
 export const POLY_HAVEN_TEXTURES = ['asphalt_02','worn_asphalt','concrete_pavement','plastered_wall','yellow_plaster','blue_plaster_weathered','painted_plaster_wall',
   'worn_mossy_plasterwall','red_brick_03','painted_metal_shutter','corrugated_iron','concrete_floor_painted','dirt','sparse_grass','roof_07','wood_planks_dirt','brick_pavement_02','rusty_painted_metal'];
 export const AMBIENTCG = ['Asphalt026C','PavingStones128','Concrete034','Fabric048'];
-export const HDRIS = ['qwantani_late_afternoon_puresky','kloofendal_48d_partly_cloudy_puresky','qwantani_night_puresky'];
+export const HDRIS = ['qwantani_night_puresky'];
 const OGA = 'https://opengameart.org/content/';
 export const AUDIO = {
   interface: ['interface-sounds','https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip','Kenney'],

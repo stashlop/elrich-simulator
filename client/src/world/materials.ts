@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Assets } from '../assets/Assets';
 import { mirror } from './water';
-import { air } from './air';
 import { holeTex, PIT, pitTex, PIT_HEAD } from './holes';
 import { makeGoodsAtlas, makeGrille, makeSignAtlas } from './signs';
 
@@ -17,7 +16,7 @@ export const wetness = { value: 0 };
 const RUST = `float run=vn(vec3((vWP.x+vWP.z)*2.6,vWP.y*.22,(vWP.x-vWP.z)*2.6)),rust=smoothstep(.55,.8,run*.62+vn(vWP*1.3)*.38+.24*exp(-max(vWP.y,0.)*1.6)),bare=smoothstep(.93,.97,vn(vec3((vWP.x+vWP.z)*34.,vWP.y*3.1,4.)))*smoothstep(.45,.7,vn(vWP*.8+7.))*(1.-rust)*.75;diffuseColor.rgb=mix(mix(diffuseColor.rgb,mix(vec3(.2,.07,.025),vec3(.085,.034,.018),vn(vWP*7.)),rust*.82),vec3(.5,.5,.49),bare);`;
 export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25, ground = false, metal = false, road = false): T {
   m.onBeforeCompile = s => {
-    s.uniforms.uWet = wetness; s.uniforms.uSnow = air.uSnow; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
+    s.uniforms.uWet = wetness; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 wp=vec4(transformed,1.);
       #ifdef USE_BATCHING
@@ -27,12 +26,12 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25,
       wp=instanceMatrix*wp;
       #endif
       vWP=(modelMatrix*wp).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet,uSnow;float snowy;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime;' : ''}${NOISE}${road ? PIT_HEAD : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime;' : ''}${NOISE}${road ? PIT_HEAD : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float gr=vn(vWP*vec3(.55,.35,.55))*.6+vn(vWP*2.7)*.4; diffuseColor.rgb*=1.-${dirt.toFixed(2)}*smoothstep(.42,.85,gr);${road ? PIT : ''}
         ${ground ? `float pud=smoothstep(.55,.72,vn(vWP*vec3(.33,0.,.33)+3.))*uWet; ${road ? 'pud=max(pud,smoothstep(.35,.7,pd)*uWet);' : ''} diffuseColor.rgb*=1.-.38*uWet-.2*pud;` : 'diffuseColor.rgb*=1.-.18*uWet;'}
-        ${metal ? RUST : ''} snowy=0.; if(uSnow>.01){vec3 sn=normalize(cross(dFdx(vWP),dFdy(vWP)));snowy=uSnow*smoothstep(.5,.8,abs(sn.y)*step(-.2,sn.y*(cameraPosition.y-vWP.y))+(gr-.5)*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.6,.68)*(.72+.4*vn(vWP*vec3(.9,1.,.9))*.7+.2*vn(vWP*6.)),snowy);}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}${metal ? 'roughnessFactor=mix(mix(roughnessFactor,.95,rust),.3,bare);' : ''} roughnessFactor=mix(roughnessFactor,.6,snowy);`);
+        ${metal ? RUST : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}${metal ? 'roughnessFactor=mix(mix(roughnessFactor,.95,rust),.3,bare);' : ''}`);
     if (road) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(pd+crumb>.01)normal=normalize(mix(normal,normalize((viewMatrix*vec4(pn+vec3(vn(vWP*31.)-.5,0.,vn(vWP*31.+9.)-.5)*crumb,0.)).xyz),clamp(pd*4.+crumb,0.,1.)*(1.-pud)));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.97,pd);');
     if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.9,bare);');
     // puddles mirror the street, broken up by falling rain

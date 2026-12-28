@@ -20,7 +20,7 @@ export async function viewer(canvas: HTMLCanvasElement) {
   const a = new Assets(); await a.loadAll();
   const e = new Engine(canvas, a), mats = makeMaterials(a), lib = new PropLibrary(a, mats), w = new World(), amb = new Ambient(w);
   const city = new City(w, mats, lib), tr = new Traffic(amb, lib, mats as unknown as Record<string, THREE.Material>, a), crowd = new Crowd(a, amb);
-  e.scene.add(city.root, tr.root, crowd.root); await e.setTime('evening', mats);
+  e.scene.add(city.root, tr.root, crowd.root); tr.night = true; await e.setTime('night', mats);
   const avs = PEOPLE.map((l, i) => { const v = new Avatar(a, l, { face: FACES[l.who] }); v.root.position.set(30 + i * 1.1, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.jog, ANIM.folded, ANIM.crouchWalk, ANIM.idle][i], 2); return v; });
   const lamps = w.props.filter(p => p.k === 'lamp'); let last = performance.now(), t = 40; const target = new THREE.Vector3();
   const V = {
@@ -31,7 +31,7 @@ export async function viewer(canvas: HTMLCanvasElement) {
     /** The anomaly, in five poses. */ ghost() { for (const v of avs.splice(0)) v.dispose(); for (let i = 0; i < 5; i++) { const v = new Ghost(a); v.root.position.set(30 + i * 3, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.creep, ANIM.sprint, ANIM.tired, ANIM.idle][i], [0, 3, 6, 1, 0][i]); avs.push(v); } },
     /** Stands vehicles in a row, 6 m apart, to look at them closely. */ park(kinds: string[], x = 30, z = 0, lit = false) { kinds.forEach((k, i) => { for (const p of lit ? tr.partsOf(k) : lib.get(k)) { const m = new THREE.InstancedMesh(p.geometry, p.material, 1); m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(x + i * 6, 0, z)); m.setColorAt(0, colourOf(k, i * 3 + 2, CAR_COL)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; e.scene.add(m); } }); },
     size: (k: string) => { const b = new THREE.Box3(); let n = 0; for (const p of lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); n += (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3; } return [k, n, ...b.min.toArray().map(v => +v.toFixed(2)), ...b.max.toArray().map(v => +v.toFixed(2))].join(' '); },
-    time: (s: TimeOfDay) => { tr.night = s === 'night'; return e.setTime(s, mats); },
+    time: (s: TimeOfDay) => e.setTime(s, mats),
     info: () => ({ ms: +e.frameMs.toFixed(1), calls: e.renderer.info.render.calls, tris: e.renderer.info.render.triangles, failed: a.failed }),
   };
   (window as unknown as { __v: typeof V }).__v = V; V.cam(33, 1.8, 6, 32, 1.1, 0);

@@ -4,7 +4,7 @@ import { AIR, air } from './air';
 
 /** Bottom and top of the cloud layer. Everything solid stays below it. */
 export const CLOUD0 = 340, CLOUD1 = 640;
-const COVER: Record<TimeOfDay, number> = { evening: 0.51, afternoon: 0.49, night: 0.38, monsoon: 0.8 };
+const COVER: Record<TimeOfDay, number> = { night: 0.38, monsoon: 0.8 };
 
 /** A small block of repeating noise: billows in red, wisps in green. */
 function volume() {

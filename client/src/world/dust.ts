@@ -11,7 +11,7 @@ uniform vec3 uTP,uTD;uniform float uTI,uDry;
 vec3 dustLight(vec3 w){vec3 v=normalize(w-cameraPosition),t=w-uTP;float d=length(t),m=max(dot(v,uSun),0.);return uAmb*.75+uSunCol*(.13+.5*pow(m,6.))+vec3(1.,.9,.72)*uTI*smoothstep(.86,.96,dot(t/max(d,.01),uTD))/(1.+d*d*.12);}`;
 interface Puff { x: number; y: number; z: number; vx: number; vz: number; age: number; life: number; s0: number; s1: number; a: number; seed: number }
 
-/** Dusty air: specks drifting around the player, clouds thrown up by wheels and gusts crossing the road. Rain and snow lay it. */
+/** Dusty air: specks drifting around the player, clouds thrown up by wheels and gusts crossing the road. Rain lays it. */
 export class Dust {
   readonly root = new THREE.Group(); private u = { ...air, uTP: { value: new THREE.Vector3() }, uTD: { value: new THREE.Vector3(0, 0, 1) }, uTI: { value: 0 }, uDry: { value: 1 }, uPx: { value: 900 } }; private specks: THREE.Points; private quads: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; private puffs: Puff[] = []; private pos = new Float32Array(MAX * 4); private more = new Float32Array(MAX * 2); private debt = new Map<number, number>(); private gust = 0;
   constructor() {
@@ -28,7 +28,7 @@ export class Dust {
   detail(low: boolean) { this.specks.geometry.setDrawRange(0, low ? 500 : 1500); }
   private puff(p: Omit<Puff, 'age' | 'seed'>) { if (this.puffs.length < MAX) this.puffs.push({ ...p, age: 0, seed: Math.random() * 50 }); }
   update(dt: number, cam: THREE.PerspectiveCamera, list: Vehicle[], t: TimeOfDay, hand: THREE.SpotLight, px: number) {
-    const dry = t !== 'monsoon' && air.uSnow.value < 0.5, c = cam.position; this.root.visible = dry && c.y < 60; if (!this.root.visible) { this.puffs.length = 0; return; } dt = Math.min(dt, 0.1);
+    const dry = t !== 'monsoon', c = cam.position; this.root.visible = dry && c.y < 60; if (!this.root.visible) { this.puffs.length = 0; return; } dt = Math.min(dt, 0.1);
     this.u.uPx.value = px; this.u.uTP.value.copy(hand.position); this.u.uTD.value.copy(hand.target.position).sub(hand.position).normalize(); this.u.uTI.value = hand.visible ? hand.intensity / 72 * 3 : 0;
     for (const v of list) { const d = Math.hypot(v.x - c.x, v.z - c.z); if (d > 55 || v.v < 2) continue; const big = v.kind === 'bus' || v.kind === 'truck' ? 1.7 : /scooter|motor/.test(v.kind) ? 0.6 : 1, side = Math.abs(v.z) > 9 ? 1.6 : 1, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), jolt = Math.max(sunk(v.x + fz * 0.65, v.z - fx * 0.65), sunk(v.x - fz * 0.65, v.z + fx * 0.65)); let owe = (this.debt.get(v.id) ?? Math.random()) + dt * v.v * 0.3 * side * (1 + jolt * 5);
       if (owe >= 1) { owe = 0; const w = (Math.random() - 0.5) * 1.3; this.puff({ x: v.x - fx * 1.5 * big + fz * w, y: 0.25, z: v.z - fz * 1.5 * big - fx * w, vx: fx * v.v * 0.13 + 0.4, vz: fz * v.v * 0.13, life: 2.4 + Math.random() * 1.6, s0: 0.45 * big, s1: (1.7 + Math.random()) * big, a: 0.55 * side * (1 + jolt * 0.5) }); } this.debt.set(v.id, owe); }

@@ -336,25 +336,11 @@
   "url": "https://polyhaven.com/a/qwantani_night_puresky"
  },
  {
-  "file": "textures/kloofendal_48d_partly_cloudy_puresky.hdr",
-  "title": "kloofendal_48d_partly_cloudy_puresky",
-  "by": "Poly Haven",
-  "licence": "CC0 1.0",
-  "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
- },
- {
   "file": "audio/dogbark",
   "title": "dog-barking-mono",
   "by": "HaelDB",
   "licence": "CC0 1.0",
   "url": "https://opengameart.org/content/dog-barking-mono"
- },
- {
-  "file": "textures/qwantani_late_afternoon_puresky.hdr",
-  "title": "qwantani_late_afternoon_puresky",
-  "by": "Poly Haven",
-  "licence": "CC0 1.0",
-  "url": "https://polyhaven.com/a/qwantani_late_afternoon_puresky"
  },
  {
   "file": "audio/dogs",

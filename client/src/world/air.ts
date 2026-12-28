@@ -3,19 +3,17 @@ import type { TimeOfDay } from '../../../shared/types';
 
 /** Atmosphere shared by everything beyond the town: sky, hills, sea and clouds all look up the same scattered light. */
 export const air = {
-  uSun: { value: new THREE.Vector3(0.4, 0.2, 0.9) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.0006 }, uSky: { value: null as THREE.Texture | null }, uSnow: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 }, uDustK: { value: 0 }, uDustC: { value: new THREE.Color() },
+  uSun: { value: new THREE.Vector3(0.4, 0.2, 0.9) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.0006 }, uSky: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 }, uDustK: { value: 0 }, uDustC: { value: new THREE.Color() },
 };
 interface Day { elev?: number; sun: string; power: number; amb: string; haze: number; dust: number; gain: number; disc: number; flat?: [string, string] }
 const DAY: Record<TimeOfDay, Day> = {
-  evening: { elev: 0.1, sun: '#ff9a4e', power: 3.4, amb: '#8f8698', haze: 0.0008, dust: 1.9, gain: 12, disc: 1 },
-  afternoon: { sun: '#fff0d8', power: 3.6, amb: '#93a9c4', haze: 0.0006, dust: 1.9, gain: 11, disc: 1 },
   night: { sun: '#8fa9e0', power: 0.1, amb: '#0a0e18', haze: 0.0011, dust: 1, gain: 0, disc: 0, flat: ['#05070c', '#020308'] },
-  monsoon: { sun: '#cfd8df', power: 0.7, amb: '#77828a', haze: 0.0028, dust: 1, gain: 0, disc: 0, flat: ['#8f9a9f', '#7d888e'] },
+  monsoon: { sun: '#8fa9e0', power: 0.06, amb: '#0b0f17', haze: 0.0022, dust: 1, gain: 0, disc: 0, flat: ['#080b10', '#040508'] },
 };
 
 /** Looks up the sky in a direction. Rows are packed towards the horizon, where the colours change fastest. */
 export const AIR = /* glsl */`
-uniform sampler2D uSky;uniform vec3 uSun,uSunCol,uAmb;uniform float uHaze,uTime,uNight,uSnow;
+uniform sampler2D uSky;uniform vec3 uSun,uSunCol,uAmb;uniform float uHaze,uTime,uNight;
 vec3 skyAt(vec3 d){float v=.5+.5*sign(d.y)*sqrt(abs(d.y));return textureLod(uSky,vec2(atan(d.z,d.x)*.15915494+.5,clamp(v,.004,.996)),0.).rgb;}
 vec3 haze(vec3 c,vec3 w){vec3 d=w-cameraPosition;float l=length(d);d/=l;float up=max(0.,(w.y+cameraPosition.y)*.5);float k=1.-exp(-l*uHaze*exp(-up/420.));return mix(c,skyAt(normalize(vec3(d.x,max(d.y,.012),d.z))),k);}
 float hash3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -46,7 +44,7 @@ export class Air {
   set(r: THREE.WebGLRenderer, t: TimeOfDay, sun: THREE.Vector3): THREE.Color {
     const k = DAY[t], u = this.quad.material.uniforms, s = air.uSun.value.copy(sun); if (k.elev !== undefined) { const h = Math.hypot(s.x, s.z), c = Math.cos(k.elev); s.set(s.x / h * c, Math.sin(k.elev), s.z / h * c); }
     u.uS.value.copy(s); u.uDust.value = k.dust; u.uGain.value = k.gain; u.uFlat.value = k.flat ? 1 : 0; if (k.flat) { u.uF0.value.set(k.flat[0]); u.uF1.value.set(k.flat[1]); }
-    air.uSunCol.value.set(k.sun).multiplyScalar(k.power); air.uAmb.value.set(k.amb); air.uHaze.value = k.haze; air.uNight.value = t === 'night' ? 1 : 0; air.uDisc.value = k.disc; this.dome.visible = !k.flat;
+    air.uSunCol.value.set(k.sun).multiplyScalar(k.power); air.uAmb.value.set(k.amb); air.uHaze.value = k.haze; air.uNight.value = 1; air.uDisc.value = k.disc; this.dome.visible = !k.flat;
     const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.render(this.quad, this.flat); r.setRenderTarget(old); const px = new Uint16Array(512 * 4), out = new THREE.Color(0, 0, 0); r.readRenderTargetPixels(this.rt, 0, 144, 512, 1, px); const F = THREE.DataUtils.fromHalfFloat; let n = 0; for (let i = 0; i < 512; i += 4) { const a = (i / 512 - 0.5) * Math.PI * 2; if (Math.cos(a) * s.x + Math.sin(a) * s.z > 0.5) continue; out.r += F(px[i * 4]); out.g += F(px[i * 4 + 1]); out.b += F(px[i * 4 + 2]); n++; } return out.multiplyScalar(1 / Math.max(1, n));
   }
 }

@@ -27,7 +27,7 @@ export class Stage {
   }
   /** Looking down from the air, the whole town has to be there. */ high = false;
   quality() { const q = this.engine.quality; this.dust.detail(q === 'low'); this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10 }[q]; }
-  setTime(t: TimeOfDay, snow = false) { this.crowd.night = this.traffic.night = t === 'night'; this.city.sight.keep = t === 'night' ? 0 : 100; this.quality(); return this.engine.setTime(t, this.mats, snow); }
+  setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = true; this.city.sight.keep = 0; this.quality(); return this.engine.setTime(t, this.mats); }
   /** Moves the ambient world to time t and keeps detail centred on (x, z). */
   update(t: number, dt: number, x: number, z: number, budget = 1) {
     const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);

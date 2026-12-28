@@ -39,14 +39,13 @@ void main(){vec3 n=normalize(vN);float far=length(vW-cameraPosition),near=1.-smo
   vec3 wood=mix(vec3(.028,.05,.014),vec3(.075,.092,.026),fine*1.5)*(.35+1.3*big)*mix(1.,.55+.9*vnoise(vW*.9),near),field=mix(vec3(.13,.13,.05),vec3(.075,.105,.03),smoothstep(.35,.6,vnoise(floor(vec3(vW.x/46.,0.,vW.z/31.))+.5)))*(.75+.6*fine),stone=mix(vec3(.12,.1,.085),vec3(.24,.2,.165),strata)*(.7+.6*fine)*(1.-.45*crack*near);
   float hill=smoothstep(2.,16.,vW.y);vec3 alb=mix(mix(field,wood,hill),stone,rock);float rough=mix(.95,.72,rock);
   float wet=smoothstep(-1.05,-1.45,vW.y);alb=mix(alb,vec3(.46,.36,.24)*(.85+.3*vnoise(vW*vec3(2.1,1.,.5)))*(1.-.5*wet),sand);rough=mix(rough,.35,sand*wet);
-  float snow=uSnow*smoothstep(.42,.2,steep+(fine-.45)*.5);alb=mix(alb,vec3(.6,.64,.7),snow);rough=mix(rough,.55,snow);n=normalize(mix(n,normalize(vN),snow*.7));
-  vec3 c=shade(alb,n,vW,rough,0.,vVis.x,vVis.y);c+=snow*uSunCol*pow(hash3(floor(vW*9.)),90.)*near*.6;gl_FragColor=vec4(haze(c,vW),1.);}`;
+  vec3 c=shade(alb,n,vW,rough,0.,vVis.x,vVis.y);gl_FragColor=vec4(haze(c,vW),1.);}`;
 const THING_V = 'varying vec3 vW,vN,vL,vC;varying float vId;void main(){mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(m)*normal);vL=position*vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz));vC=instanceColor;vId=fract(m[3].x*.137+m[3].z*.311);gl_Position=projectionMatrix*viewMatrix*w;}';
 const BLOCK_F = /* glsl */`varying vec3 vW,vN,vL,vC;varying float vId;${AIR}${LIT}
-void main(){vec3 n=normalize(vN),alb=vC;float side=step(abs(n.y),.5),u=abs(n.x)>abs(n.z)?vL.z:vL.x;vec2 g=vec2(u/3.4,vL.y/3.1),f=abs(fract(g)-.5);float fade=1.-smoothstep(260.,900.,length(vW-cameraPosition)),win=side*smoothstep(.27,.23,f.x)*smoothstep(.25,.21,f.y),stain=vnoise(vec3(vW.xz*.7,vW.y*.09));alb*=1.-.4*smoothstep(.45,.9,stain);alb=mix(alb,vec3(.03,.035,.04),win*.85*mix(.4,1.,fade));if(n.y>.5){vec2 e=abs(fract(vL.xz/6.)-.5);alb=mix(vec3(.17,.16,.15),vec3(.3,.27,.24),stain)*(.8+.5*vId)*(.75+.25*step(.04,min(e.x,e.y)));}alb=mix(alb,vec3(.6,.64,.7),uSnow*step(.5,n.y));
+void main(){vec3 n=normalize(vN),alb=vC;float side=step(abs(n.y),.5),u=abs(n.x)>abs(n.z)?vL.z:vL.x;vec2 g=vec2(u/3.4,vL.y/3.1),f=abs(fract(g)-.5);float fade=1.-smoothstep(260.,900.,length(vW-cameraPosition)),win=side*smoothstep(.27,.23,f.x)*smoothstep(.25,.21,f.y),stain=vnoise(vec3(vW.xz*.7,vW.y*.09));alb*=1.-.4*smoothstep(.45,.9,stain);alb=mix(alb,vec3(.03,.035,.04),win*.85*mix(.4,1.,fade));if(n.y>.5){vec2 e=abs(fract(vL.xz/6.)-.5);alb=mix(vec3(.17,.16,.15),vec3(.3,.27,.24),stain)*(.8+.5*vId)*(.75+.25*step(.04,min(e.x,e.y)));}
   vec3 c=shade(alb,n,vW,mix(.9,.25,win),0.,1.,.8);float lit=step(.8,hash3(vec3(floor(g),vId*97.)));c+=vec3(1.,.66,.3)*win*lit*uNight*.55;gl_FragColor=vec4(haze(c,vW),1.);}`;
 const TREE_F = /* glsl */`varying vec3 vW,vN,vL,vC;varying float vId;${AIR}${LIT}
-void main(){float f=vnoise(vW*1.1);vec3 n=normalize(vN+(f-.5)*.9),alb=vC*(.5+f);alb=mix(alb,vec3(.6,.64,.7),uSnow*smoothstep(.2,.6,n.y));gl_FragColor=vec4(haze(shade(alb,n,vW,.95,0.,1.,.55+.45*n.y),vW),1.);}`;
+void main(){float f=vnoise(vW*1.1);vec3 n=normalize(vN+(f-.5)*.9),alb=vC*(.5+f);gl_FragColor=vec4(haze(shade(alb,n,vW,.95,0.,1.,.55+.45*n.y),vW),1.);}`;
 
 export class Land {
   readonly root = new THREE.Group(); private H = shape(); private vis!: THREE.BufferAttribute; private full: THREE.BufferAttribute; private half: THREE.BufferAttribute; private geo = new THREE.BufferGeometry(); private things: THREE.Mesh[] = [];
