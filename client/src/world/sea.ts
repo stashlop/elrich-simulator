@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AIR, air } from './air';
-import { SEA_Y } from './land';
+import { FAR_BACK, SEA_Y } from './land';
 
 const COAST = 'float coastX(float z){return 1410.+40.*sin(z*.004)+18.*sin(z*.013+1.);}';
 /** Sharp-crested waves: each one drags the next smaller one along with it, which is what makes water look like water. */
@@ -12,7 +12,7 @@ export class Sea {
   constructor() {
     const R = 120, S = 144, p: number[] = [], ix: number[] = []; for (let r = 0; r <= R; r++) for (let s = 0; s < S; s++) { const d = r ? 2 * Math.pow(2900, (r - 1) / (R - 1)) : 0, a = s / S * Math.PI * 2; p.push(Math.cos(a) * d, 0, Math.sin(a) * d); } for (let r = 0; r < R; r++) for (let s = 0; s < S; s++) { const a = r * S + s, b = r * S + (s + 1) % S; ix.push(a, b, a + S, b, b + S, a + S); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: air, side: THREE.DoubleSide,
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: air, side: THREE.DoubleSide, ...FAR_BACK,
       vertexShader: `varying vec3 vW;varying float vH;uniform float uTime;${COAST}${WAVE}void main(){vec3 w=vec3(position.x+cameraPosition.x,${SEA_Y.toFixed(2)},position.z+cameraPosition.z);w.x=max(w.x,1300.);float d=length(position.xz),off=smoothstep(-6.,150.,w.x-coastX(w.z));vH=swell(w.xz,12);w.y+=(vH-.42)*mix(.35,5.2,off)*(1.-smoothstep(700.,2600.,d));vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader: `varying vec3 vW;varying float vH;${AIR}${COAST}${WAVE}
         void main(){float shore=vW.x-coastX(vW.z);if(shore<-14.)discard;vec3 v=cameraPosition-vW;float d=length(v);v/=d;float off=smoothstep(-6.,150.,shore),e=max(.12,d*.004);int k=d<160.?26:d<700.?18:12;float h=swell(vW.xz,k),hx=swell(vW.xz+vec2(e,0.),k),hz=swell(vW.xz+vec2(0.,e),k),A=mix(.8,5.6,off)/(1.+d*.0009);

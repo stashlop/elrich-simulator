@@ -16,7 +16,7 @@ export const wetness = { value: 0 };
 const RUST = `float run=vn(vec3((vWP.x+vWP.z)*2.6,vWP.y*.22,(vWP.x-vWP.z)*2.6)),rust=smoothstep(.55,.8,run*.62+vn(vWP*1.3)*.38+.24*exp(-max(vWP.y,0.)*1.6)),bare=smoothstep(.93,.97,vn(vec3((vWP.x+vWP.z)*34.,vWP.y*3.1,4.)))*smoothstep(.45,.7,vn(vWP*.8+7.))*(1.-rust)*.75;diffuseColor.rgb=mix(mix(diffuseColor.rgb,mix(vec3(.2,.07,.025),vec3(.085,.034,.018),vn(vWP*7.)),rust*.82),vec3(.5,.5,.49),bare);`;
 export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25, ground = false, metal = false, road = false): T {
   m.onBeforeCompile = s => {
-    s.uniforms.uWet = wetness; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
+    s.uniforms.uWet = wetness; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t, uSkyK: mirror.sky }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 wp=vec4(transformed,1.);
       #ifdef USE_BATCHING
@@ -26,7 +26,7 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25,
       wp=instanceMatrix*wp;
       #endif
       vWP=(modelMatrix*wp).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime;' : ''}${NOISE}${road ? PIT_HEAD : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uWet;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime,uSkyK;' : ''}${NOISE}${road ? PIT_HEAD : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float gr=vn(vWP*vec3(.55,.35,.55))*.6+vn(vWP*2.7)*.4; diffuseColor.rgb*=1.-${dirt.toFixed(2)}*smoothstep(.42,.85,gr);${road ? PIT : ''}
         ${ground ? `float pud=smoothstep(.55,.72,vn(vWP*vec3(.33,0.,.33)+3.))*uWet; ${road ? 'pud=max(pud,smoothstep(.35,.7,pd)*uWet);' : ''} diffuseColor.rgb*=1.-.38*uWet-.2*pud;` : 'diffuseColor.rgb*=1.-.18*uWet;'}
@@ -35,7 +35,8 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, dirt = 0.25,
     if (road) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(pd+crumb>.01)normal=normalize(mix(normal,normalize((viewMatrix*vec4(pn+vec3(vn(vWP*31.)-.5,0.,vn(vWP*31.+9.)-.5)*crumb,0.)).xyz),clamp(pd*4.+crumb,0.,1.)*(1.-pud)));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.97,pd);');
     if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.9,bare);');
     // puddles mirror the street, broken up by falling rain
-    if (ground) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(uMirOn>.5&&uWet>.01&&pud>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(vn(vec3(vWP.xz*9.,uTime*5.)),vn(vec3(vWP.zx*9.,uTime*5.+7.)))-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
+    if (ground) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight-=reflectedLight.indirectSpecular*(1.-uSkyK)*uWet; /* wet ground must not shine brighter than the sky above it */
+      if(uMirOn>.5&&uWet>.01&&pud>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(vn(vec3(vWP.xz*9.,uTime*5.)),vn(vec3(vWP.zx*9.,uTime*5.+7.)))-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'w' + dirt + ground + metal + road; return m;

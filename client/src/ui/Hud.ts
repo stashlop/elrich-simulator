@@ -48,7 +48,10 @@ export class Hud {
   /** Nothing to read while it is in your face. */ shock(on: boolean) { cls(this.root, 'shock', on); }
   offline(on: boolean) { cls(this.$.net, 'on', on); }
   debug(t: string) { cls(this.$.dbg, 'on', !!t); text(this.$.dbg, t); }
-  setLabels(l: Label[]) { const seen = new Set<string>(); for (const q of l) { seen.add(q.id); let e = this.labels.get(q.id); if (!e) { const t = h('b'), s = h('small'), b = h('p'), el = h('div.lbl', null, b, t, s); this.$.labels.append(el); this.labels.set(q.id, e = { el, t, s, b }); } if (e.el.dataset.k !== q.kind) e.el.dataset.k = q.kind; text(e.t, q.text); text(e.s, q.sub ?? ''); text(e.b, q.bubble ?? ''); cls(e.b, 'on', !!q.bubble); e.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`; } for (const [id, e] of this.labels) if (!seen.has(id)) { e.el.remove(); this.labels.delete(id); } }
+  private spot = { key: '', right: 0, bottom: 0 };
+  /** Where the team list ends. Measured again only when it can have changed. */
+  private panel() { const key = `${innerWidth} ${innerHeight} ${this.teamRows.size}`; if (this.spot.key !== key) { const r = this.$.team.getBoundingClientRect(); this.spot = { key, right: r.right, bottom: r.bottom }; } return this.spot; }
+  setLabels(l: Label[]) { const seen = new Set<string>(), T = this.panel(); for (const q of l) { seen.add(q.id); /* markers slide along below the team list instead of over it */ if (q.sub && q.x < T.right + 60 && q.y - 46 < T.bottom) q.y = T.bottom + 46; let e = this.labels.get(q.id); if (!e) { const t = h('b'), s = h('small'), b = h('p'), el = h('div.lbl', null, b, t, s); this.$.labels.append(el); this.labels.set(q.id, e = { el, t, s, b }); } if (e.el.dataset.k !== q.kind) e.el.dataset.k = q.kind; text(e.t, q.text); text(e.s, q.sub ?? ''); text(e.b, q.bubble ?? ''); cls(e.b, 'on', !!q.bubble); e.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`; } for (const [id, e] of this.labels) if (!seen.has(id)) { e.el.remove(); this.labels.delete(id); } }
   dispose() { this.root.remove(); }
 }
 export type { World };

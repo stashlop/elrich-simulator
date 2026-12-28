@@ -12,6 +12,9 @@ function touched(m: THREE.Material, key: string, glsl: string) {
   let q = kept.get(m); if (!q) { const src = m as THREE.MeshStandardMaterial, c = src.clone(); c.onBeforeCompile = (s, r) => { src.onBeforeCompile(s, r); const had = s.vertexShader.includes('attribute vec3 rest'); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${had ? '' : 'attribute vec3 rest;'}varying vec3 vRest;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\n' + glsl); }; const k = key + src.customProgramCacheKey(); c.customProgramCacheKey = () => k; kept.set(m, q = c); } return q;
 }
 
+/** A wet lock of hair: flat, and drawn out to a point. */
+function lock(pts: [number, number, number][], w: number) { const N = 14, S = 5, curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), g = new THREE.TubeGeometry(curve, N, w, S), P = g.attributes.position, c = new THREE.Vector3(); for (let i = 0; i <= N; i++) { const k = i / N, t = 1.15 * (1 - k ** 3) + 0.04; curve.getPointAt(k, c); for (let j = 0; j <= S; j++) { const v = i * (S + 1) + j; P.setXYZ(v, c.x + (P.getX(v) - c.x) * t, c.y + (P.getY(v) - c.y) * t, c.z + (P.getZ(v) - c.z) * t * 0.5); } } g.computeVertexNormals(); return g; }
+
 /** The woman who cries: white saree, wet black hair hanging over a drained face, no pupils, and black tears. */
 export class Lady extends Avatar {
   rage = 0; private t = 0; private eyes = new THREE.MeshBasicMaterial({ color: '#aeb6b8' }); private wet = new THREE.MeshStandardMaterial({ color: '#070606', roughness: 0.35 });
@@ -22,7 +25,9 @@ export class Lady extends Avatar {
       c=mix(c,vec3(.006,.004,.005),clamp(max(max(hole*.93,run*.85),mouth*.92),0.,1.)*ahead); diffuseColor.rgb=c; }`;
     for (const m of this.meshes) if (m.name === 'Skin') m.material = touched(m.material as THREE.Material, 'lady', face); else if (m.name === 'Eyes') m.material = this.eyes; else if (/^Brow/.test(m.name)) m.visible = false; else if (/Saree|Shirt/.test(m.name)) m.material = touched(m.material as THREE.Material, 'shroud', '{ float d=smoothstep(.75,.05,vRest.y),n=sin(vRest.x*41.+sin(vRest.y*23.)*2.)*sin(vRest.y*31.+vRest.z*37.); float g=dot(diffuseColor.rgb,vec3(.33)); diffuseColor.rgb=mix(vec3(g*.82),vec3(.05,.035,.025),clamp(d*.85+n*.16*d+smoothstep(.75,1.,n)*.3,0.,.95)); }');
     // strands that fell over the face and stuck there
-    const k = new Kit(); for (const [x, w, l, z] of [[-0.052, 0.008, 0.2, 0.004], [-0.038, 0.0065, 0.26, 0.012], [-0.017, 0.004, 0.17, 0.016], [0.044, 0.0085, 0.27, 0.008], [0.058, 0.007, 0.22, 0], [0.022, 0.0035, 0.13, 0.016], [-0.063, 0.008, 0.3, -0.006], [0.067, 0.008, 0.31, -0.008]]) k.tube([[x * 0.35, b.y + 0.105, b.z - 0.055], [x * 0.8, b.y + 0.062, b.z - 0.004 + z], [x, b.y, b.z + 0.008 + z], [x * 1.05, b.y - l * 0.45, b.z + 0.008 + z], [x * 1.1, b.y - l, b.z - 0.002 + z]], w * 0.55, '#070606', 'flat', 12); this.attach('Head', k.parts({ flat: this.wet })); this.detail(false);
+    const k = new Kit(), n = 34; for (let i = 0; i < n; i++) { const r = (q: number) => { const v = Math.sin(i * 12.99 + q * 78.23) * 43758.5; return v - Math.floor(v); }, u = (i + r(1) * 0.8) / n * 2 - 1, x = Math.sign(u) * (0.012 + 0.058 * Math.abs(u) ** 0.75), a = Math.abs(x) / 0.07, l = (0.1 + 0.2 * a) * (0.75 + 0.5 * r(2)), z = 0.017 - 0.026 * a * a + 0.004 * r(3), c = (r(4) - 0.5) * 0.016;
+      k.add(lock([[x * 0.35, b.y + 0.105, b.z - 0.055], [x * 0.8, b.y + 0.062, b.z - 0.004 + z], [x, b.y, b.z + 0.008 + z], [x * 1.04 + c, b.y - l * 0.5, b.z + 0.006 + z], [x * 0.98 + c * 0.4, b.y - l, b.z - 0.004 + z]], 0.0014 + 0.0024 * r(5)), '#070606'); }
+    this.attach('Head', k.parts({ flat: this.wet })); this.detail(false);
   }
   override detail(_on: boolean) { for (const m of this.meshes) if (/^Brow/.test(m.name)) m.visible = false; }
   override update(dt: number) {

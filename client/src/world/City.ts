@@ -86,7 +86,7 @@ export class City {
   }
 
   private ground(): THREE.Group {
-    const w = this.world, G = new Chunks(), r = new Rng(3); let g = G.at(NaN);
+    const w = this.world, G = new Layers(), r = new Rng(3); let g = G.at(NaN);
     g.floor('dirt', -8, -190, 1290, 190, -0.03, col('#b9a98f'), 0.18); g.floor('grass', RURAL_X, 153, 1160, 420, -0.01, MARSH, 0.2); g.floor('grass', RURAL_X, -190, 1290, -153, -0.01, LAWN, 0.2); g.floor('grass', 1160, 153, 1290, 190, -0.01, LAWN, 0.2);
     for (const q of w.roads) { const h = q.w / 2; if (q.alongX) g.floor(q.main ? 'asphalt' : 'lane', q.x0 - 4, q.z0 - h, q.x1 + 4, q.z0 + h, q.main ? 0.012 : 0.006, col(q.main ? '#c9c6c2' : '#cfcac2'), 0.16); else g.floor('lane', q.x0 - h, q.z0, q.x0 + h, q.z1, 0.0, col('#c8c4bd'), 0.16); }
     // pavements and painted kerbs around each block
@@ -98,7 +98,7 @@ export class City {
     const y = 0.02, paint = col('#d8d4c8'); for (let x = 74; x < 1250; x += 6) for (const z of x > RURAL_X ? [-4.65, 0, 4.65] : [-4.65, 4.65]) if (!CROSS.some(c => Math.abs(c - x) < 7)) g.floor('flat', x, z - 0.07, x + 2.6, z + 0.07, y, paint);
     for (const c of CROSS) if (c <= RURAL_X || c >= 1150) for (const s of [-1, 1]) for (let z = -7.4; z < 7.6; z += 1.15) if (r.chance(0.94)) G.at(c).floor('flat', c + s * 5.6 - 1.4, z, c + s * 5.6 + 1.4, z + 0.55, y, col('#d9d5ca', r.range(0.75, 1)));
     for (let k = 0; k < 420; k++) { const x = r.range(70, 1250), z = r.pick([...LONG, 0]) + r.range(-3, 3), s = r.range(0.4, 2.2); G.at(x).floor(r.chance(0.5) ? 'asphalt' : 'dirt', x, z, x + s * 1.4, z + s, 0.024, col(r.chance(0.5) ? '#77736d' : '#8f7f69'), 0.3); }
-    const out = new THREE.Group(); for (const { mat, geo } of G.build()) { const m = new THREE.Mesh(geo, this.mats[mat]); m.receiveShadow = true; out.add(m); } return out;
+    const out = new THREE.Group(); for (const { mat, geo, under } of G.build()) { const m = new THREE.Mesh(geo, behind(this.mats[mat], under)); m.receiveShadow = true; out.add(m); } return out;
   }
   private walls(): THREE.Group {
     const G = new Chunks(), r = new Rng(21); const C = ['#d8c9ab', '#c9b18c', '#b8c2b0', '#c7a08a'];
@@ -130,6 +130,17 @@ export class City {
   }
 }
 /** Geometry split into 150 m stretches of town; at(NaN) is for pieces that run the whole length. */
+/** Heights of the flat ground, lowest first. They lie millimetres apart, too close for the depth buffer to tell from every distance. */
+const LEVELS = [-0.03, -0.01, 0, 0.006, 0.012, 0.014, 0.016, 0.02, 0.022, 0.024];
+/** Ground sorted by height, so that each layer can be pushed back behind the ones above it. */
+class Layers {
+  private l = LEVELS.map(() => new Chunks());
+  at(x: number) { return { floor: (m: Mat, x0: number, z0: number, x1: number, z1: number, y: number, c?: THREE.Color, uv?: number) => { const i = LEVELS.indexOf(y); if (i < 0) throw new Error('No ground layer at height ' + y); this.l[i].at(x).floor(m, x0, z0, x1, z1, y, c, uv); }, box: (...a: Parameters<GeoBuilder['box']>) => this.l[LEVELS.length - 1].at(x).box(...a) }; }
+  build() { return this.l.flatMap((c, i) => c.build().map(q => ({ ...q, under: LEVELS.length - 1 - i }))); }
+}
+const pushed = new Map<string, THREE.Material>();
+/** The same material, drawn as if it were a little further away. Without this, road paint and paving flicker or vanish. */
+function behind(m: THREE.MeshStandardMaterial, k: number): THREE.Material { if (!k) return m; const key = m.uuid + k; let q = pushed.get(key); if (!q) { q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.polygonOffset = true; q.polygonOffsetFactor = k * 0.5; q.polygonOffsetUnits = k * 2; /* the land and sea are pushed back further still, by FAR_BACK */ pushed.set(key, q); } return q; }
 class Chunks { private m = new Map<number, GeoBuilder>(); at(x: number) { const k = Number.isNaN(x) ? -99 : Math.floor(x / 150); let g = this.m.get(k); if (!g) this.m.set(k, g = new GeoBuilder()); return g; } build() { return [...this.m.values()].flatMap(g => g.build()); } }
 const MARSH = new THREE.Color(0.62, 0.95, 0.3), LAWN = new THREE.Color(0.6, 1.0, 0.36);
 const CAR_COL = ['#e6e3dc', '#9aa0a5', '#7d1f1c', '#24466e', '#303236', '#c3c5c6', '#55683a', '#cdb892'].map(c => new THREE.Color(c));

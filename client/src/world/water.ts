@@ -5,7 +5,7 @@ import { CREEK } from '../../../shared/world';
 /** Height of every pond, pool and creek, so one mirrored picture serves them all. */
 export const WATER_Y = 0.03;
 /** Shared with the wet road surface, which uses the same mirrored picture for its puddles. */
-export const mirror = { tex: { value: null as THREE.Texture | null }, mat: { value: new THREE.Matrix4() }, on: { value: 0 }, t: { value: 0 } };
+export const mirror = { tex: { value: null as THREE.Texture | null }, mat: { value: new THREE.Matrix4() }, on: { value: 0 }, t: { value: 0 }, /** How bright the sky picture used for reflections may look in water: the sky that is drawn is darker than the one that lights the town. */ sky: { value: 1 } };
 
 export const WAVES = /* glsl */`
   vec2 ripple(vec2 p,float t){vec2 g=vec2(0.);float f=1.1,a=.5;vec2 d=vec2(.8,.6);
@@ -31,9 +31,9 @@ export class Water {
 function material() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.13, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t });
+    Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t, uSkyK: mirror.sky });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aL,aS;varying vec2 vL,vS;varying vec3 vW;varying vec4 vM;uniform mat4 uMirM;').replace('#include <project_vertex>', '#include <project_vertex>\nvL=aL;vS=aS;vec4 wq=modelMatrix*vec4(transformed,1.);vW=wq.xyz;vM=uMirM*wq;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vL,vS;varying vec3 vW;varying vec4 vM;uniform sampler2D uMir;uniform float uMirOn,uTime;${WAVES}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vL,vS;varying vec3 vW;varying vec4 vM;uniform sampler2D uMir;uniform float uMirOn,uTime,uSkyK;${WAVES}
       float hw(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nw(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hw(i),hw(i+vec2(1,0)),f.x),mix(hw(i+vec2(0,1)),hw(i+1.),f.x),f.y);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float bank=min(min(vL.x,vS.x-vL.x),min(vL.y,vS.y-vL.y)),edge=bank-.15-nw(vW.xz*.55)*1.15-nw(vW.xz*2.1)*.35;if(edge<0.)discard;
@@ -41,7 +41,7 @@ function material() {
         float lap=smoothstep(.16,.0,abs(edge-.12-.07*sin(uTime*.9+vW.x*1.7+vW.z)));diffuseColor.rgb+=vec3(.10,.095,.075)*lap*.55;`)
       .replace('#include <normal_fragment_maps>', `float far=length(vW-cameraPosition);vec2 rp=ripple(vW.xz*1.9,uTime*1.25)*.034*(.35+.65*deep)/(1.+far*.035);normal=normalize((viewMatrix*vec4(-rp.x,1.,-rp.y,0.)).xyz);`)
       .replace('#include <opaque_fragment>', `vec3 toEye=normalize(cameraPosition-vW);float fr=.03+.8*pow(1.-clamp(toEye.y+rp.x*toEye.x+rp.y*toEye.z,0.,1.),4.);
-        if(uMirOn>.5){vec3 mi=texture2D(uMir,clamp(vM.xy/vM.w+rp*vec2(.55,.95),.002,.998)).rgb;outgoingLight=(outgoingLight-reflectedLight.indirectSpecular)*(1.-fr)+min(mi,vec3(6.))*fr;}
+        if(uMirOn>.5){vec3 mi=texture2D(uMir,clamp(vM.xy/vM.w+rp*vec2(.55,.95),.002,.998)).rgb;outgoingLight=(outgoingLight-reflectedLight.indirectSpecular)*(1.-fr)+min(mi,vec3(6.))*fr;}else outgoingLight-=reflectedLight.indirectSpecular*(1.-uSkyK);
         #include <opaque_fragment>`);
   };
   return m;
