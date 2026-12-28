@@ -42,21 +42,21 @@ export class Stage {
 
 /** City sound bed: engines of the nearest vehicles, station crowd, train, rain, crickets, dogs and impatient horns. */
 class Ambience {
-  private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
+  /** 0 to 1: everything alive goes quiet when it is near. */ hush = 0; private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
   constructor(private s: Stage) {
     const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); this.l.crickets = a.loop('crickets', false);
     set('auto', 3, /^auto/, 0.42, 0.75, 0.05); set('car', 3, /^car/, 0.34, 0.8, 0.045); set('heavy', 2, /bus|truck/, 0.3, 0.7, 0.05); set('auto', 2, /scooter|motor/, 0.24, 1.25, 0.07);
   }
   update(t: number, dt: number) {
     this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic, late = tr.night;
-    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.42 : 0); this.l.crickets.set(0, 0, 0, late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0);
+    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.42 : 0); this.l.crickets.set(0, 0, 0, (late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0) * Math.max(0, 1 - this.hush * 2.2));
     const st = tr.trainState; this.l.train.set(-26, 1, st ? Math.max(st.z - 90, Math.min(st.z + 90, c.z)) : 0, st && st.moving > 0 && c.x < 160 ? 0.55 : 0, 0.55 + (st?.moving ?? 0) * 0.5); if (st && st.moving > 0.8 && !this.horned) { this.horned = true; if (c.x < 200) this.s.audio.play('trainhorn', { at: { x: -26, z: -60 }, ref: 22, gain: 0.6 }); } if (!st) this.horned = false;
     for (const m of this.motors) {
       const near = tr.list.filter(v => m.of.test(v.kind)).map(v => ({ v, d: Math.hypot(v.x - c.x, v.z - c.z) })).sort((p, q) => p.d - q.d);
       m.loops.forEach((l, i) => { const n = near[i]; if (!n || n.d > 55) { l.set(0, 0, 0, 0); return; } const { v, d } = n, away = v.v * (Math.sin(v.yaw) * (v.x - c.x) + Math.cos(v.yaw) * (v.z - c.z)) / Math.max(d, 1); /* the note drops as it drives past */ l.set(v.x, 0.6, v.z, m.gain, (m.rate + v.v * m.per) * (1 - Math.max(-0.12, Math.min(0.12, away * 0.006)))); });
     }
     if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) { const big = /bus|truck/.test(v.kind), small = /auto|scooter|motor/.test(v.kind), o = { at: { x: v.x, z: v.z }, ref: big ? 12 : 9, gain: small ? 0.3 : 0.42, rate: (big ? 0.68 : small ? 1.5 : 1) * (0.94 + (v.id * 37 % 12) / 100) }; this.s.audio.play('horn', o); if (Math.random() < 0.45) setTimeout(() => this.s.audio.play('horn', o), small ? 300 : 480); } }
-    if (this.T > this.nextBark) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;
+    if (this.T > this.nextBark && this.hush < 0.2) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;
   }
 }
 
@@ -78,11 +78,11 @@ export class LobbyScene {
   private slots: { key: string; av: Avatar | null; hop: number }[] = [0, 1, 2, 3].map(() => ({ key: '', av: null, hop: 0 })); private t = 0;
   constructor(private s: Stage) {}
   set(list: ({ role: RoleId | null; look: Look; ready: boolean } | null)[]) {
-    list.forEach((p, i) => { const q = this.slots[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } } if (q.av && p) q.av.play(p.ready ? ANIM.celebrate : p.role === 'elrich' ? ANIM.idle : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35); });
+    list.forEach((p, i) => { const q = this.slots[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } } if (q.av && p) q.av.play(p.ready ? 23 : p.role === 'medic' ? ANIM.talk : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35); });
   }
   update(dt: number, clock: number, centres: number[]) {
     this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, y = innerHeight > innerWidth ? 1.5 : 0.98; cam.fov = 27; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
-    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.face.target = this.s.engine.camera.position; q.av.face.mood = 'smile'; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
+    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.face.target = this.s.engine.camera.position; q.av.face.mood = 'fear'; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
   }
   dispose() { for (const q of this.slots) q.av?.dispose(); }
 }

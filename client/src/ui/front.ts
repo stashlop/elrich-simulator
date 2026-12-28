@@ -1,5 +1,5 @@
-import { ROLES, type Level, type RoleId } from '../../../shared/constants';
-import type { MatchResult, TimeOfDay } from '../../../shared/types';
+import { FRIEND_ROLES, ROLES, type Level, type RoleId } from '../../../shared/constants';
+import type { MatchResult } from '../../../shared/types';
 import { desktop, DOWNLOAD, installer, onWindows } from '../game/desktop';
 import { prefs, savePrefs, type Solo } from '../game/prefs';
 import type { NetStatus } from '../multiplayer/Net';
@@ -9,9 +9,9 @@ import { MATE_COLOR, type MapView } from './MapView';
 /** Everything a player sees before and after a match: loading, menu, queue, the short wait and the result. */
 export interface MenuActions { play(): void; solo(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; credits(): void; name(v: string): void }
 
-const TIPS = ['Dad’s location is always old. Ask where Elrich could have walked since then.', 'Elrich: with your torch off, friends have to come close to see you.', 'Friends: a CCTV camera tells you when he last walked past it.', 'Elrich: swap shirts with a stranger and they take far longer to recognise you.', 'Some people in the crowd dress exactly like Elrich. Do not grab uncles.', 'Elrich: a power bank shows your friends on the map for 15 seconds.', 'Elrich: your clone runs the way you are looking. Turn around and go the other way.', 'Friends: if you see two Elrichs, split up. One of them is a clone.', 'Friends: an auto gets you across town, but you cannot grab from inside.', 'Elrich: throw a stone and they will run to the wrong lane.', 'The Search Expert checks a hiding place more than twice as fast.', 'A cutting chai brings back all your stamina for ₹10.'];
+const TIPS = ['Dad’s location is always old. Ask where Elrich could have walked since then.', 'Hold your torch on it. Light slows it down, and enough light burns it away.', 'The camera flash stops it for a moment. Then it needs 40 seconds to charge.', 'If your torch starts to flicker, it is close.', 'If the crickets go quiet, turn around.', 'It can look like Elrich. The real one never asks you to come closer.', 'Shine a torch at him before you take his hand.', 'A friend on the ground has a minute. The second time it is less.', 'Nobody can help themselves up. Do not walk alone.', 'Somebody should hold a light while somebody else helps a friend up.', 'It cannot see you inside a hiding place unless it watched you go in.', 'You cannot stay hidden for longer than 20 seconds.', 'Elrich follows whoever took his hand. Leave him alone and he runs.', 'A CCTV camera tells you when he last walked past it.', 'The Search Expert checks a hiding place more than twice as fast.', 'The Medic gets people up twice as fast.'];
 /** One tip at a time, changing by itself until the screen is gone. */
-function tips(role?: RoleId) { const list = TIPS.filter(t => !role || !(role === 'elrich' ? /^(Friends:|The Search|Some people|Dad)/ : /^Elrich:/).test(t)); let i = Math.floor(Math.random() * list.length); const p = h('p.tip', null, list[i]), t = setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } p.textContent = list[i = (i + 1) % list.length]; }, 6000); return p; }
+function tips() { let i = Math.floor(Math.random() * TIPS.length); const p = h('p.tip', null, TIPS[i]), t = setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } p.textContent = TIPS[i = (i + 1) % TIPS.length]; }, 6000); return p; }
 
 const STOPS = ['Churchgate', 'Dadar', 'Andheri', 'Borivali', 'Bhayandar', 'Vasai Road', 'Virar'];
 /** The Western line to Virar with a small train on it. Without a position the train just keeps running. */
@@ -22,12 +22,12 @@ function line() {
 
 export function loadingScreen() {
   const l = line(), what = h('span', null, 'Finding a seat near the window'), pc = h('b', null, '0%'), bar = h('div.what', { role: 'progressbar', 'aria-label': 'Loading', 'aria-valuemin': 0, 'aria-valuemax': 100 }, what, pc); l.at(0);
-  return { root: h('div.screen.loading', null, h('div.board', null, h('span', { lang: 'mr' }, 'विरार'), h('strong', null, 'VIRAR'), h('small', null, 'LAST STATION. THEN 7 KM ON FOOT.')), l.root, bar, tips()), set(p: number, t?: string) { l.at(p); const n = Math.round(p * 100); pc.textContent = n + '%'; bar.setAttribute('aria-valuenow', String(n)); if (t) what.textContent = t; } };
+  return { root: h('div.screen.loading', null, h('div.board', null, h('span', { lang: 'mr' }, 'विरार'), h('strong', null, 'VIRAR'), h('small', null, 'LAST STATION. NOBODY WALKS HOME FROM HERE.')), l.root, bar, tips()), set(p: number, t?: string) { l.at(p); const n = Math.round(p * 100); pc.textContent = n + '%'; bar.setAttribute('aria-valuenow', String(n)); if (t) what.textContent = t; } };
 }
 
-const GOAL: Record<RoleId, string> = { elrich: 'Walk to your friend’s house and ring the bell before they catch you.', runner: 'Grab Elrich before he gets home. Nobody sprints faster than you.', tracker: 'Grab Elrich before he gets home. You can read the trail of his old locations.', expert: 'Grab Elrich before he gets home. You search hiding places fastest.' };
+const GOAL: Record<RoleId, string> = { elrich: '', runner: 'Find Elrich and walk him home. When it comes, nobody runs faster than you.', tracker: 'Find Elrich and walk him home. You can read the trail of his old locations.', expert: 'Find Elrich and walk him home. You search hiding places fastest.', medic: 'Find Elrich and walk him home. You get fallen friends up fastest.' };
 /** Shown while the town changes to the right time of day before a match. */
-export function waitScreen(role: RoleId) { const l = line(); l.root.classList.add('run'); return h('div.screen.wait', { role: 'status' }, h('small', null, 'YOU ARE'), h('h1', null, role === 'elrich' ? 'ELRICH' : ROLES[role].tag.toUpperCase()), h('p.goal', null, GOAL[role]), l.root, tips(role)); }
+export function waitScreen(role: RoleId) { const l = line(); l.root.classList.add('run'); return h('div.screen.wait', { role: 'status' }, h('small', null, 'YOU ARE'), h('h1', null, ROLES[role].tag), h('p.goal', null, GOAL[role]), l.root, tips()); }
 
 export function menuScreen(a: MenuActions, prefill = '') {
   const status = h('div.status', { role: 'status' }), err = h('p.err', { role: 'alert' }), code = h('input.code', { id: 'code', maxlength: 5, placeholder: 'CODE', autocomplete: 'off', spellcheck: 'false', value: prefill }); const name = h('input.name', { maxlength: 16, placeholder: 'Your name', 'aria-label': 'Your name', value: prefs.name, autocomplete: 'off', oninput: () => a.name(name.value) });
@@ -36,9 +36,9 @@ export function menuScreen(a: MenuActions, prefill = '') {
   const app = desktop && h('div.host', null, h('span', null, 'Game server'), h('div.seg', null, h('button', { 'aria-pressed': String(!desktop.lan), onclick: () => desktop!.lan && desktop!.host(false) }, 'Online'), h('button', { 'aria-pressed': String(!!desktop.lan), onclick: () => desktop!.lan || desktop!.host(true) }, 'This PC')), desktop.lan ? h('p', null, 'Friends on your Wi-Fi open ', h('b', null, desktop.lan), ' in Chrome or Edge.') : null);
   const inst = link('Install on this PC', () => void installer.run()); installer.watch(() => { inst.hidden = !installer.ready; });
   const root = h('div.screen.menu', null,
-    h('div.name-board', null, h('span', { lang: 'mr' }, 'एलरिच सिम्युलेटर'), h('h1', null, 'ELRICH SIMULATOR'), h('p', null, 'THE 7 KM ESCAPE')),
-    h('p.tagline', null, '3 friends. 1 lost guy. 7 kilometres. 0% battery.'),
-    h('div.ticket', null, h('button.go', { onclick: a.create }, h('b', null, 'CREATE ROOM'), h('span', null, 'Get a code for your 3 friends')), h('form.join', { onsubmit: go }, h('label', { for: 'code' }, 'Have a code?'), h('div', null, code, h('button', { type: 'submit' }, 'Join')))), err,
+    h('div.name-board', null, h('span', { lang: 'mr' }, 'एलरिच सिम्युलेटर'), h('h1', null, 'ELRICH SIMULATOR'), h('p', null, 'SOMETHING ANSWERED')),
+    h('p.tagline', null, 'Elrich never got home. You are going out to find him. Something is already out there.'),
+    h('div.ticket', null, h('button.go', { onclick: a.create }, h('b', null, 'CREATE ROOM'), h('span', null, 'Get a code for up to 3 friends')), h('form.join', { onsubmit: go }, h('label', { for: 'code' }, 'Have a code?'), h('div', null, code, h('button', { type: 'submit' }, 'Join')))), err,
     h('nav.led-board', { 'aria-label': 'Other ways to play' }, row('PLAY SOLO', 'YOU AND 3 BOTS', a.solo), row('PLAY ONLINE', 'WITH 3 STRANGERS', a.play), row('EXPLORE VIRAR', 'ALONE, NO TIMER', a.explore)),
     h('div.links', null, link('How to play', a.how), link('Settings', a.settings), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
     h('footer', null, h('label.who', null, 'Travelling as', name), status));
@@ -46,15 +46,14 @@ export function menuScreen(a: MenuActions, prefill = '') {
   return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };
 }
 
-const LEVEL_TEXT: Record<Level, [string, string]> = { easy: ['They search the wrong lanes, forget quickly and are slow to grab.', 'He walks home without tricks.'], normal: ['They work out where you could be and check the hiding place next to you.', 'He hides, and sends out clones when you find him.'], hard: ['They cut you off, search one hiding place after another and grab at once.', 'He switches his torch off, hides and uses his clones. Dad is slower too.'] };
-/** A match for one person: pick a side, and bots play everybody else. */
+const LEVEL_TEXT: Record<Level, string> = { easy: 'It is slow, and gives up when you shine a light on it.', normal: 'It is as fast as you are, follows you quietly and copies Elrich.', hard: 'It is faster than you, hardly minds the light and comes back soon. Dad is slower too.' };
+/** A match for one person: bots are the rest of the search team. */
 export function soloScreen(start: (o: Solo) => void, back: () => void) {
   const o: Solo = { ...prefs.solo }, body = h('div.solo'), set = (p: Partial<Solo>) => { Object.assign(o, p); savePrefs({ solo: { ...o } }); draw(); };
   const seg = <K extends keyof Solo>(label: string, k: K, opts: [Solo[K], string][]) => h('fieldset', null, h('legend', null, label), h('div.seg', null, opts.map(([v, t]) => h('button', { type: 'button', 'data-k': k + v, 'aria-pressed': o[k] === v ? 'true' : 'false', onclick: () => { set({ [k]: v } as Partial<Solo>); (body.querySelector(`[data-k="${k}${v}"]`) as HTMLElement | null)?.focus(); } }, t))));
-  const draw = () => { const E = o.role === 'elrich'; body.replaceChildren(
-    seg('You are', 'role', [['elrich', 'Elrich'], ['runner', 'Fast runner'], ['tracker', 'Tracker'], ['expert', 'Search expert']]), h('p', null, E ? 'Three bots hunt you. Get home before they grab you.' : `Two bots search with you. ${ROLES[o.role].ability}`),
-    seg('Difficulty', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]), h('p', null, LEVEL_TEXT[o.level][E ? 0 : 1]),
-    seg<'time'>('Time of day', 'time', [['night', 'Midnight'], ['evening', 'Evening'], ['afternoon', 'Afternoon'], ['monsoon', 'Monsoon']] as [TimeOfDay, string][])); };
+  const draw = () => { body.replaceChildren(
+    seg('You are', 'role', [['runner', 'Runner'], ['tracker', 'Tracker'], ['expert', 'Searcher'], ['medic', 'Medic']]), h('p', null, `Three bots search with you, and get you up when you fall. ${ROLES[o.role].ability}`),
+    seg('The anomaly', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]), h('p', null, LEVEL_TEXT[o.level])); };
   draw(); return h('div.screen.queue', null, h('div.sheet', null, h('h2', null, 'Play solo'), body, h('div.acts', null, h('button.primary', { onclick: () => start({ ...o }) }, 'Start match'), h('button', { onclick: back }, 'Back to menu'))));
 }
 
@@ -73,12 +72,12 @@ function replay(r: MatchResult, map: MapView) {
   let t = 0, on = !matchMedia('(prefers-reduced-motion:reduce)').matches, last = performance.now(), drawn = -1, seen = false; if (!on) t = end; const label = () => { btn.textContent = on ? 'Pause' : t >= end ? 'Replay' : 'Play'; bar.value = String(t); clock.textContent = mmss(t); }; label();
   const frame = (now: number) => { if (cv.isConnected) seen = true; else if (seen) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (on) { t = Math.min(end, t + dt * Math.max(SPEED, end / 20)); if (t >= end) on = false; label(); } if (t !== drawn) { drawn = t; map.replay(cv, r, t); } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
   const key = (role: RoleId) => r.names[role] ? h('li', { style: '--c:' + (role === 'elrich' ? '#14110c' : MATE_COLOR[role]) }, r.names[role]) : null;
-  return h('figure.replay', null, cv, h('div.play', null, btn, bar, clock), h('ul.who-is', null, (['elrich', 'runner', 'tracker', 'expert'] as RoleId[]).map(key)));
+  return h('figure.replay', null, cv, h('div.play', null, btn, bar, clock), h('ul.who-is', null, (['elrich', ...FRIEND_ROLES] as RoleId[]).map(key)));
 }
-export function resultScreen(r: MatchResult, isElrich: boolean, map: MapView, again: () => void, menu: () => void, solo = false) {
-  const e = r.winner === 'elrich', none = r.winner === 'none', won = none ? null : e === isElrich, s = r.stats; const lines = none ? ['MATCH ABANDONED'] : e ? ['ELRICH HAS REACHED HOME!', '7 KM WALK COMPLETED.', '3 FRIENDS. ZERO SUCCESS.'] : ['ELRICH HAS BEEN CAUGHT!', 'THE SEARCH OPERATION WAS SUCCESSFUL.', 'BETTER LUCK NEXT TIME, ELRICH.']; const st = (v: string, k: string) => h('div', null, h('strong', null, v), h('small', null, k));
-  return h('div.screen.result' + (e ? '.home' : '.caught'), null, h('div.sheet', null, h('div.top', null,
-    h('div', null, won === null ? null : h('span.verdict', null, won ? 'YOU WIN' : 'YOU LOSE'), h('h1', null, lines[0]), lines.slice(1).map(t => h('h2', null, t)), h('p', null, r.reason), r.awards?.length ? h('ul.awards', null, r.awards.map(w => h('li', null, h('b', null, w.title), h('span', null, `${w.name}, ${w.why}`)))) : null),
+export function resultScreen(r: MatchResult, map: MapView, again: () => void, menu: () => void, solo = false) {
+  const won = r.winner === 'friends', none = r.winner === 'none', s = r.stats, all = r.alive.length === Object.keys(r.names).length - 1, lines = none ? ['MATCH ABANDONED'] : won ? ['ELRICH IS HOME', all ? 'Everybody came back.' : 'Not everybody came back.'] : ['NOBODY CAME HOME', 'Dad is still waiting by the phone.']; const st = (v: string, k: string) => h('div', null, h('strong', null, v), h('small', null, k));
+  return h('div.screen.result' + (won ? '.found' : '.lost'), null, h('div.sheet', null, h('div.top', null,
+    h('div', null, none ? null : h('span.verdict', null, won ? 'YOU MADE IT' : 'IT WON'), h('h1', null, lines[0]), lines.slice(1).map(t => h('h2', null, t)), h('p', null, r.reason), r.awards?.length ? h('ul.awards', null, r.awards.map(w => h('li', null, h('b', null, w.title), h('span', null, `${w.name}, ${w.why}`)))) : null),
     r.paths?.elrich?.length ? replay(r, map) : null),
-    h('div.stats', null, st(mmss(s.time), 'match time'), st(s.distanceKm.toFixed(1) + ' km', 'walked by Elrich'), st(String(s.locationUpdates), 'late locations'), st(String(s.wrongTurns), 'wrong turns'), st(String(s.hides), 'times hidden'), st(String(s.sightings), 'times spotted'), st(String(s.misses), 'walked past him'), st(String(s.whiffs), 'missed grabs')), h('div.acts', null, h('button.primary.big', { onclick: again }, solo ? 'Play again' : 'Back to lobby'), h('button', { onclick: menu }, 'Leave to menu'))));
+    h('div.stats', null, st(mmss(s.time), 'match time'), st(s.distanceKm.toFixed(1) + ' km', 'longest walk'), st(String(s.locationUpdates), 'late locations'), st(String(s.hunts), 'times it hunted'), st(String(s.knocks), 'knocked down'), st(String(s.revives), 'helped up'), st(String(s.taken), 'taken'), st(String(s.burned), 'driven off')), h('div.acts', null, h('button.primary.big', { onclick: again }, solo ? 'Play again' : 'Back to lobby'), h('button', { onclick: menu }, 'Leave to menu'))));
 }

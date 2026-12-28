@@ -4,7 +4,7 @@ import { Match } from '../gameplay/Match';
 
 export interface Member extends LobbyPlayer { token: string; leftAt: number }
 export type Emit = (playerId: string, ev: string, data: unknown) => void;
-const ALL: RoleId[] = ['elrich', ...FRIEND_ROLES];
+const ALL: RoleId[] = FRIEND_ROLES; // nobody plays Elrich
 const BOT_LOOK: Look = { skin: 1, hair: 0, hairColor: '#14100d', top: 0, topColor: '#5b6b7a', topAccent: '#e8e2d5', pattern: 1, bottom: 0, bottomColor: '#30343c', shoeColor: '#d9d4c8', beard: 0, glasses: 0, bag: false, build: 0, who: 0 };
 
 /** Allowlist of what other players may learn about a member. Session tokens never leave the server. */
@@ -38,16 +38,16 @@ export class Room {
   setReady(id: string, v: boolean) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby') return; m.ready = !!v; this.sync(); }
   apply(id: string, s: Partial<RoomSettings>) {
     const m = this.members.find(p => p.id === id); if (!m?.host || this.phase !== 'lobby' || !s) return; const o = this.settings;
-    if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty; if (s.time && ['evening', 'afternoon', 'night', 'monsoon'].includes(s.time)) o.time = s.time;
+    if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty;
     if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean' && !this.isPublic) o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; this.sync();
   }
   start(id: string | null): Ack {
     const m = this.members.find(p => p.id === id); if (id !== null && !m?.host) return { ok: false, error: 'Only the host can start the game.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'Already playing.' };
     const all = this.members.length; this.members = this.members.filter(p => p.bot || p.connected); if (this.members.length < all) this.sync(); const h = this.humans;
-    if (h.length < 4 && !this.settings.bots) return { ok: false, error: `Needs 4 players (${h.length} here). Turn on practice bots to test with fewer.` };
+    if (h.length < 2 && !this.settings.bots) return { ok: false, error: 'Nobody could help you up if you fall. Invite a friend, or let bots fill the empty seats.' };
     const waiting = h.filter(p => !p.ready && !p.host); if (id !== null && waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
-    this.members = [...h]; while (this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK } }); }
+    this.members = [...h]; while (this.settings.bots && this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK } }); }
     const free = ALL.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
     for (const p of this.members) if (!p.role) p.role = free.splice(Math.floor(Math.random() * free.length), 1)[0];
     this.rounds++; this.phase = 'playing'; this.sync();

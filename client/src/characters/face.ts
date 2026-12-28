@@ -9,7 +9,7 @@ const MOODS: Record<Mood, Pose> = {
   surprise: { wide: 1, browUp: 1, open: 0.45, purse: 0.2 }, frustrated: { browDown: 0.9, sneer: 0.45, sad: 0.6, purse: 0.15 }, effort: { open: 0.28, browDown: 0.4, stretch: 0.25, sneer: 0.2 }, asleep: { blink: 1 },
 };
 /** The mood that goes with an animation when nothing else sets one. */
-const BY_ANIM: Record<number, Mood> = { [ANIM.celebrate]: 'laugh', [ANIM.caught]: 'frustrated', [ANIM.stumble]: 'surprise', [ANIM.sprint]: 'effort', [ANIM.hide]: 'fear', [ANIM.tired]: 'effort', [ANIM.search]: 'confused', [ANIM.grab]: 'effort' };
+const BY_ANIM: Record<number, Mood> = { [ANIM.celebrate]: 'laugh', [ANIM.caught]: 'frustrated', [ANIM.stumble]: 'surprise', [ANIM.sprint]: 'effort', [ANIM.hide]: 'fear', [ANIM.tired]: 'effort', [ANIM.search]: 'confused', [ANIM.grab]: 'effort', [ANIM.down]: 'asleep' };
 const V = new THREE.Vector3(), H = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion(), P = new THREE.Quaternion(), T = new THREE.Quaternion();
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 

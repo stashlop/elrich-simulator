@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Match } from '../../server/src/gameplay/Match'; import { BTN, HEAD_START } from '../../shared/constants';
 
-const start = () => { const roles = ['elrich', 'runner', 'tracker', 'expert'] as const, m = new Match(roles.map(r => ({ id: r, name: r, role: r, ready: true, host: false, connected: true, bot: false, look: {} as never })), { difficulty: 'easy', time: 'night', minutes: 15, destination: 0, bots: false }, () => {}, () => {}); while (m.t < HEAD_START + 1) m.tick(); return m; };
+const start = () => { const roles = ['medic', 'runner', 'tracker', 'expert'] as const, m = new Match(roles.map(r => ({ id: r, name: r, role: r, ready: true, host: false, connected: true, bot: false, look: {} as never })), { difficulty: 'easy', time: 'night', minutes: 15, destination: 0, bots: false }, () => {}, () => {}); while (m.t < HEAD_START + 1) m.tick(); return m; };
 
 test('after a connection hiccup a player is soon back in step, not late for the rest of the match', () => {
   const m = start(), p = m.get('runner')!; let seq = 0, held: { seq: number; b: number; yaw: number }[] = []; const run = (ticks: number, stalled: boolean) => { for (let i = 0; i < ticks; i++) { held.push({ seq: ++seq, b: BTN.fwd, yaw: 1.35 }); if (!stalled) { for (let k = 0; k < held.length; k += 12) m.input('runner', held.slice(k, k + 12)); held = []; } m.tick(); } };
@@ -12,5 +12,5 @@ test('a client that sends faster than real time gains no speed and is not left b
   const fair = far(1), fast = far(3); assert.ok(fast.d < fair.d * 1.12, `${fast.d.toFixed(1)} m against ${fair.d.toFixed(1)} m`); assert.ok(fast.behind <= 14);
 });
 test('a key tapped during the hiccup still counts', () => {
-  const m = start(), p = m.get('elrich')!; p.credit = 0; m.input('elrich', Array.from({ length: 12 }, (_, i) => ({ seq: i + 1, b: i === 3 ? BTN.jump : 0, yaw: 0 }))); m.tick(); assert.ok(p.ack >= 9); assert.ok(!p.st.ground, 'the jump was lost');
+  const m = start(), p = m.get('medic')!; p.credit = 0; m.input('medic', Array.from({ length: 12 }, (_, i) => ({ seq: i + 1, b: i === 3 ? BTN.jump : 0, yaw: 0 }))); m.tick(); assert.ok(p.ack >= 9); assert.ok(!p.st.ground, 'the jump was lost');
 });

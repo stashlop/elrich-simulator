@@ -1,4 +1,4 @@
-import type { RoleId } from '../../../shared/constants';
+import { FRIEND_ROLES, type RoleId } from '../../../shared/constants';
 import type { Look } from '../../../shared/types';
 import { Rng } from '../../../shared/rng';
 
@@ -13,10 +13,10 @@ export const PEOPLE: Look[] = [
 export const PERSON = ['', 'Fringe', 'Crop', 'Curls', 'Cap', 'Swept'];
 /** Face shape seed per character. */
 export const FACES = [3.1, 3.1, 7.7, 12.4, 21.9, 34.2];
-export const ROLE_LOOK: Record<RoleId, Look> = { elrich: PEOPLE[0], runner: PEOPLE[1], tracker: PEOPLE[2], expert: PEOPLE[3] };
+export const ROLE_LOOK: Record<RoleId, Look> = { elrich: PEOPLE[0], runner: PEOPLE[1], tracker: PEOPLE[2], expert: PEOPLE[3], medic: PEOPLE[4] };
 /** Until someone picks a character, theirs follows the role, so four new players never look identical. */
 export const DEFAULT_LOOK: Look = { ...PEOPLE[0], who: 0 };
-export function resolveLook(role: RoleId | null, custom: Look, slot = 0): Look { const l = custom.who ? custom : ROLE_LOOK[role ?? (['elrich', 'runner', 'tracker', 'expert'] as RoleId[])[slot % 4]]; return { ...l, build: PEOPLE[l.who - 1].build, bag: role ? role === 'elrich' : l.bag }; }
+export function resolveLook(role: RoleId | null, custom: Look, slot = 0): Look { const l = custom.who ? custom : ROLE_LOOK[role ?? FRIEND_ROLES[slot % 4]]; return { ...l, build: PEOPLE[l.who - 1].build, bag: role ? role === 'elrich' : l.bag }; }
 
 const SHIRTS = ['#e9e4d8', '#5d7d96', '#a7563f', '#6b7f58', '#c9a65a', '#3e4a5e', '#8b4b66', '#b9c4c8', '#d6cbb2', '#355e57'], SAREE = ['#a51f3b', '#1f6b57', '#d1791f', '#4a3a86', '#c23a78', '#1d5c8c', '#8a2f1f', '#d8b032'], PANTS = ['#2e3440', '#4b4237', '#6a6558', '#25344d', '#8a8270'];
 export function npcLook(seed: number, female: boolean): { look: Look; saree: boolean; face: number } {

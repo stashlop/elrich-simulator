@@ -85,7 +85,7 @@ export class World {
   roads: Road[] = []; grounds: Ground[] = []; areas: Area[] = []; signs: Sign[] = []; autos: { x: number; z: number }[] = [];
   /** pedestrian circuits (rectangular sidewalk loops) */
   loops: { x0: number; z0: number; x1: number; z1: number }[] = [];
-  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }] };
+  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }, { x: 54, z: -28.6, yaw: -0.4 }] };
   /** Traffic police cameras on the signal posts of the main road. */
   readonly cctv = SIGNALS.map((x, id) => ({ id, x: x - 5.4, z: -9.2 }));
   private cells = new Map<number, number[]>();

@@ -1,4 +1,4 @@
-// Films the opening for Elrich and for a friend. usage: npx tsx tests/e2e/cutscene.ts out-dir [url]
+// Films the opening for two of the four friends. usage: npx tsx tests/e2e/cutscene.ts out-dir [url]
 import { chromium } from 'playwright-core';
 const [dir, url = 'http://localhost:5173'] = process.argv.slice(2);
 const film = async (role: string, at: number[]) => {
@@ -10,4 +10,4 @@ const film = async (role: string, at: number[]) => {
     for (const t of at) { await p.waitForFunction(`window.__app.game&&window.__app.game.now>${t}`, undefined, { timeout: 40000 }); await p.screenshot({ path: `${dir}/${role}-${t}.jpg`, type: 'jpeg', quality: 85 }); }
   } catch (e) { errs.add(String(e).slice(0, 400)); } console.log(role, [...errs].join('\n') || 'no errors'); await b.close();
 };
-await Promise.all([film('runner', [1.5, 3.2, 4.4, 7.6, 10, 17, 25, 33]), film('elrich', [1.6, 5.4, 8, 14])]);
+await Promise.all([film('runner', [1.5, 3.2, 4.4, 7.6, 10, 17, 25, 33]), film('medic', [1.6, 5.4, 12, 19])]);

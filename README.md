@@ -1,25 +1,30 @@
-# Elrich Simulator: The 7 KM Escape
+# Elrich Simulator: Something Answered
 
-**3 friends. 1 lost guy. 7 kilometres. 0% battery.**
+**Elrich never got home. You are going out to find him. Something is already out there.**
 
-A browser game for exactly four players. Elrich gets off the train at Virar with a dead phone and walks to a friend's house. Three friends hunt for him using a location that his dad shares, which is always out of date.
+A co-op horror game in the browser for two to four players, or one player with bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, his dad's location for him is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
 
 **Play it now: https://elrich-simulator.onrender.com** (between 2 am and 10 am India time the free server may be asleep, and the first load can take a minute)
 
-![The five playable characters: Fringe, Crop, Curls, Cap and Swept](docs/images/characters.jpg)
+![The anomaly, inches from your face](docs/images/anomaly.jpg)
 
 ![An auto-rickshaw, a Mumbai taxi, a painted lorry and evening traffic](docs/images/vehicles.jpg)
 
 | | |
 |---|---|
-| ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![Three friends with torches at an empty bus stand with street dogs](docs/images/bus-stand.jpg)<br>The three friends start at an empty bus stand. |
-| ![First-person view of a dark street lit by a hand torch](docs/images/searching.jpg)<br>Searching the streets by torchlight. | ![First-person view of the dark platform at Virar station](docs/images/platform.jpg)<br>Elrich's side: 7 km to go, 0% battery. |
+| ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![A tall dark figure standing on an empty road](docs/images/road.jpg)<br>Somebody is standing on the road. |
+| ![Lying on the ground, waiting for a friend](docs/images/down.jpg)<br>Knocked down. Crawl, and call for help. | ![Helping a friend up](docs/images/revive.jpg)<br>Hold E to get a friend back on their feet. |
+| ![The lobby, with a room code and match settings](docs/images/lobby.jpg)<br>The lobby. | ![The main menu](docs/images/menu.jpg)<br>The menu. |
 
-| | |
-|---|---|
-| ![The main menu, styled like a railway ticket](docs/images/menu.jpg)<br>The menu. | ![The lobby, with a room code and match settings](docs/images/lobby.jpg)<br>The lobby. |
+## How it plays
 
-![The result screen, with titles for the players and a replay of everybody's route on the map](docs/images/result.jpg)
+1. **Find Elrich.** The yellow marker is where he *was*. He moves from one hiding place to the next, so search them (hold `E`), check the CCTV cameras and answer when his dad calls.
+2. **Survive the anomaly.** One touch knocks you down. Crawl and call for help: a friend has to hold `E` next to you within 60 seconds (45 the second time, then 30), or it takes you.
+3. **Fight it with light.** A torch held on it slows it down and in the end burns it away for a while. The camera flash (left mouse button) stops it at once and then needs 40 seconds. Or break its line of sight and hide (`H`).
+4. **Do not trust your eyes.** Sometimes it stands there looking exactly like Elrich. Two seconds of torchlight give it away.
+5. **Walk him home.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win. Friends who were taken come back the first time somebody finds Elrich.
+
+If your torch flickers and the crickets go quiet, it is close. The game has sudden scares, flashing light and loud noises; camera shake can be switched off in Settings.
 
 ## The town
 
@@ -74,40 +79,41 @@ Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-P
 
 ## Start a match
 
-1. Press **Create room**, then **Copy invite link**, and send it to three friends.
+1. Press **Create room**, then **Copy invite link**, and send it to one, two or three friends.
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
 **Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
 
-**Play solo** is a match for one person. Pick Elrich or one of the friends, a difficulty and the time of day, and bots play everybody else.
+**Play solo** is a match for one person. Pick a role and how strong the anomaly is, and three bots make up the rest of the team.
 
-**Practice bots** is a host option that fills the empty seats of a private room, with their skill next to it. Bots are always named `[BOT]`.
+**Practice bots** is a host option that fills the empty seats of a private room. Bots are always named `[BOT]`.
 
 ## Roles
 
 | Role | Strength |
 |---|---|
-| Elrich | Hides, crouches, throws stones, buys chai, takes an auto, swaps shirts, borrows power banks, and sends out a clone (X, three per match) that friends cannot tell from him. ₹50 in total. |
 | Fast Runner | Sprints 14% faster |
 | Tracker | Sees the trail and heading of old locations |
 | Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
+| Medic | Gets a fallen friend up in 2 s instead of 4 s |
 
-Friends can also check **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, and take a short **auto ride**. After a match the result screen replays everybody's route.
+Everybody can check **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
 
-Location delay is 30, 90 or 180 seconds (Easy, Normal, Hard). The town is about 1.2 km long so that a match fits in 5 to 15 minutes; the distance shown is scaled to 7 km.
+Location delay is 30, 90 or 180 seconds. The anomaly has its own setting (Easy, Normal, Hard) and gets worse as the night goes on. The town is about 1.2 km long so that a match fits in 5 to 15 minutes.
 
 Controls are listed in the game under **How to play**. F3 shows the debug overlay.
 
-## How Elrich's position stays secret
+## How positions stay secret
 
-- The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting, speed hacks and remote catches do not work.
+- The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting and speed hacks do not work.
 - `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
-- `Match.snapshotFor()` builds a separate message for each player. Elrich is included for a friend only while the server's own line-of-sight test says that friend can see him.
-- There are five characters (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, and any player can pick any of the five under "Outfit" in the lobby.
+- `Match.snapshotFor()` builds a separate message for each player. Elrich and the anomaly are included only while the server's own line-of-sight test says that player can see them. When the anomaly looks like Elrich, both carry the same fields, and their ids are swapped at random.
+- Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. Its sounds are calculated when the game loads (`client/src/audio/AudioEngine.ts`).
+- There are five characters (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
 - The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
-- At midnight (the default) everyone carries a torch, toggled with `L`. With his torch off, Elrich's model is only sent to friends within 26 m.
-- `tests/e2e/four-browsers.ts` records every WebSocket frame the friends receive and checks all of this.
+- It is always midnight. Everyone carries a torch, toggled with `L`. Without it, Elrich is only sent to players within 26 m.
+- `tests/e2e/four-browsers.ts` records every WebSocket frame the players receive and checks all of this.
 
 ## Put it online
 
@@ -156,7 +162,7 @@ Vercel cannot run the game server, because matches need one long-lived process. 
 `GET /health` reports rooms, players and tick time. To play a real four-browser match against the public address:
 
 ```
-npx tsx tests/e2e/four-browsers.ts caught https://your-address
+npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 ```
 
 ## Tests
@@ -164,13 +170,14 @@ npx tsx tests/e2e/four-browsers.ts caught https://your-address
 ```
 npm run typecheck
 npm test
-npm run test:e2e -- caught
+npm run build
 npm run test:e2e -- home
+npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
-npx tsx tests/e2e/solo.ts elrich http://127.0.0.1:8787
+npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` walks the full route and takes about six minutes.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself.
 
 ## Move the destination
 

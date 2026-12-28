@@ -1,9 +1,9 @@
 import { REPLAY_STEP, type MatchResult } from '../../../shared/types';
 import { bend, CROSS_W, RURAL_X, type World } from '../../../shared/world';
 
-export interface MapItem { x: number; z: number; kind: 'me' | 'mate' | 'last' | 'sus' | 'noise' | 'npc' | 'spotted' | 'home' | 'station' | 'trail' | 'elrich' | 'auto' | 'stall' | 'cctv' | 'bank'; label?: string; yaw?: number; color?: string; r?: number }
-export const MATE_COLOR: Record<string, string> = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9' };
-const NAMES: Partial<Record<MapItem['kind'], string>> = { home: 'Friend’s house', last: 'Dad’s old location', sus: 'Marked', auto: 'Auto stand', stall: 'Food stall', cctv: 'CCTV camera', bank: 'Power bank' };
+export interface MapItem { x: number; z: number; kind: 'me' | 'mate' | 'last' | 'sus' | 'noise' | 'npc' | 'spotted' | 'home' | 'station' | 'trail' | 'elrich' | 'auto' | 'stall' | 'cctv' | 'down'; label?: string; yaw?: number; color?: string; r?: number }
+export const MATE_COLOR: Record<string, string> = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9', medic: '#c9a227' };
+const NAMES: Partial<Record<MapItem['kind'], string>> = { home: 'Friend’s house', last: 'Dad’s old location', sus: 'Marked', auto: 'Auto stand', stall: 'Food stall', cctv: 'CCTV camera', down: 'Friend down', npc: 'Unknown number' };
 const S = 2, XA = -70, XB = 1290, ZE = 180; // 2 px per metre; the stretch of town that is drawn
 
 /** Where the centre line of the walk lies on a north-up map, one entry per metre of x. */
@@ -35,7 +35,7 @@ export class MapView {
       case 'me': case 'mate': case 'elrich': { const a = bend(i.x) - (i.yaw ?? 0) - up; g.rotate(a); g.beginPath(); g.moveTo(0, 11); g.lineTo(7.5, -7); g.lineTo(0, -3); g.lineTo(-7.5, -7); g.closePath(); g.fillStyle = i.kind === 'me' ? '#ffffff' : i.color ?? '#2f7d5a'; g.fill(); g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = '#14110c'; g.stroke(); g.rotate(-a); break; }
       case 'last': dot('#f5c518', 10); txt('?', '#14110c', 17, 6); break; case 'sus': dot('#d63a26', 8); txt('!', '#fff', 14, 5); break; case 'noise': dot('#fff', 7); txt('♪', '#14110c', 12, 4); break; case 'npc': dot('#8a5a9c', 8); txt('?', '#fff', 13, 5); break; case 'spotted': dot('#ff3b1f', 11, '#fff'); txt('!', '#fff', 17, 6); break;
       case 'home': dot('#1f7a4d', 10, '#fff'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -6); g.lineTo(6, 0); g.lineTo(4, 0); g.lineTo(4, 5); g.lineTo(-4, 5); g.lineTo(-4, 0); g.lineTo(-6, 0); g.fill(); break;
-      case 'station': g.fillStyle = '#14110c'; g.fillRect(-17, -8, 34, 16); g.fillStyle = '#f5c518'; g.fillRect(-15, -6, 30, 12); txt('VIRAR', '#14110c', 11, 4); break; case 'auto': dot('#f5c518', 4); break; case 'stall': dot('#c8641e', 3.4); break; case 'cctv': g.fillStyle = '#1d4f91'; g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(-6.5, -5, 13, 10, 2); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 2.6, 0, 7); g.fillStyle = '#fff'; g.fill(); break; case 'bank': dot('#2f9e5b', 9, '#fff'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(1.5, -6.5); g.lineTo(-4, 1); g.lineTo(-0.5, 1); g.lineTo(-1.5, 6.5); g.lineTo(4, -1); g.lineTo(0.5, -1); g.fill(); break; case 'trail': dot('rgba(245,197,24,.75)', 3.4); break;
+      case 'station': g.fillStyle = '#14110c'; g.fillRect(-17, -8, 34, 16); g.fillStyle = '#f5c518'; g.fillRect(-15, -6, 30, 12); txt('VIRAR', '#14110c', 11, 4); break; case 'auto': dot('#f5c518', 4); break; case 'stall': dot('#c8641e', 3.4); break; case 'cctv': g.fillStyle = '#1d4f91'; g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(-6.5, -5, 13, 10, 2); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 2.6, 0, 7); g.fillStyle = '#fff'; g.fill(); break; case 'down': dot('#d63a26', 9, '#fff'); g.fillStyle = '#fff'; g.fillRect(-1.8, -5.5, 3.6, 11); g.fillRect(-5.5, -1.8, 11, 3.6); break; case 'trail': dot('rgba(245,197,24,.75)', 3.4); break;
     }
     if (i.label) { g.font = '700 12px Khand'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#f7f1e1'; g.strokeText(i.label, 0, -14); g.fillStyle = '#14110c'; g.fillText(i.label, 0, -14); } g.restore();
   }
@@ -56,12 +56,12 @@ export class MapView {
     cv.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true); return w;
   }
   private fit(cv: HTMLCanvasElement) { const v = this.view(cv), s = Math.min(cv.width / BOX.w, cv.height / BOX.h) * v.z; return { s, ox: cv.width / 2 - v.x * s, oy: cv.height / 2 - v.y * s }; }
-  /** The finished match at time t: who walked where, dad's locations and every time he was spotted. */
+  /** The finished match at time t: who walked where, dad's locations and where people were knocked down. */
   replay(cv: HTMLCanvasElement, r: MatchResult, t: number) {
     const g = cv.getContext('2d')!, lines = Object.entries(r.paths).map(([role, p]) => ({ role, pts: Array.from({ length: p.length >> 1 }, (_, i) => warp(p[i * 2], p[i * 2 + 1])) })); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const l of lines) for (const [x, y] of l.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const pad = 45, s = Math.min(cv.width / (x1 - x0 + pad * 2), cv.height / (y1 - y0 + pad * 2)), k = 2 / s; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#cbbd98'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, cv.width / 2 - (x0 + x1) / 2 * s, cv.height / 2 - (y0 + y1) / 2 * s); this.town(g); g.lineJoin = g.lineCap = 'round';
     for (const l of lines.reverse()) { const n = Math.min(l.pts.length - 1, t / REPLAY_STEP), i = Math.floor(n), a = l.pts[i], b = l.pts[Math.min(i + 1, l.pts.length - 1)], head: [number, number] = [a[0] + (b[0] - a[0]) * (n - i), a[1] + (b[1] - a[1]) * (n - i)], c = MATE_COLOR[l.role] ?? '#14110c'; for (const [w, col] of [[4.2, 'rgba(255,255,255,.8)'], [2.4, c]] as const) { g.beginPath(); for (let q = 0; q <= i; q++) g.lineTo(...l.pts[q]); g.lineTo(...head); g.lineWidth = w * k; g.strokeStyle = col; g.stroke(); } g.beginPath(); g.arc(head[0], head[1], 5.5 * k, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 1.8 * k; g.strokeStyle = '#fff'; g.stroke(); }
-    for (const f of r.fixes) if (f.t <= t) this.icon(g, { x: f.x, z: f.z, kind: 'last' }, k * 0.72, 0); for (const f of r.spots) if (f.t <= t) this.icon(g, { x: f.x, z: f.z, kind: 'spotted' }, k * 0.8, 0);
+    for (const f of r.fixes) if (f.t <= t) this.icon(g, { x: f.x, z: f.z, kind: 'last' }, k * 0.72, 0); for (const f of r.spots) if (f.t <= t) this.icon(g, { x: f.x, z: f.z, kind: 'down' }, k * 0.8, 0);
   }
   /** The whole route, north up. */
   full(cv: HTMLCanvasElement, items: MapItem[]) {

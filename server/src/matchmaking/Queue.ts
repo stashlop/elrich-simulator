@@ -15,8 +15,8 @@ export class Queue {
   private starting = new Set<Room>();
   /** Public rooms have no start button: four people in the lobby start by themselves, also for the next round. */
   private countdown(room: Room) {
-    if (this.starting.has(room) || room.humans.filter(h => h.connected).length < 4) return; this.starting.add(room);
-    setTimeout(() => { this.starting.delete(room); if (room.phase !== 'lobby') return; const r = room.start(null); if (!r.ok) console.log('[queue] room waits for players', room.code, r.error); }, room.rounds ? 12000 : 6000);
+    const full = () => room.humans.filter(h => h.connected).length >= 4; if (this.starting.has(room) || !full()) return; this.starting.add(room);
+    setTimeout(() => { this.starting.delete(room); if (room.phase !== 'lobby' || !full()) return; const r = room.start(null); if (!r.ok) console.log('[queue] room waits for players', room.code, r.error); }, room.rounds ? 12000 : 6000);
   }
   private tick() {
     while (this.q.length >= 4) { const four = this.q.splice(0, 4), room = this.rooms.create(true); for (const w of four) this.seat(room, w); }

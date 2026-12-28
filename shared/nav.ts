@@ -30,6 +30,8 @@ export class NavGrid {
     return D;
   }
   distAt(D: Float32Array, x: number, z: number): number { const k = this.idx(x, z); if (D[k] < 1e8) return D[k]; let m = 1e9; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const n = k + j * this.w + i; if (n >= 0 && n < D.length) m = Math.min(m, D[n] + Math.hypot(i, j) * this.cell); } return m; }
+  /** Somebody at a can simply walk straight to b. */
+  direct(ax: number, az: number, bx: number, bz: number) { return this.clear(ax, az, bx, bz) && this.fits(ax, az, bx, bz); }
   /** Straight line between two points stays on walkable cells. */
   private clear(x0: number, z0: number, x1: number, z1: number) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let i = 1; i <= n; i++) if (this.blocked[this.idx(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)]) return false; return true; }
   /** Where to head for right now: the farthest of the next few steps that does not cut a corner. */

@@ -9,19 +9,19 @@ export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'result
 export interface InputCmd { seq: number; b: number; yaw: number }
 
 /** Entity as seen by one specific client. Elrich is only ever included for a friend with verified line of sight. */
-export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string; torch?: boolean; /** Wearing a stranger's shirt; the number picks which. */ guise?: number }
-/** Elrich and his clone reach friends as his id and his id plus this. Which is which is shuffled for every clone. */
+export interface EntityState { id: string; x: number; y: number; z: number; yaw: number; anim: number; spotted?: boolean; bubble?: string; torch?: boolean; /** Knocked down, with this many seconds left. */ down?: number; /** The anomaly while it hunts. */ rage?: boolean }
+/** Elrich, and the anomaly when it looks like him, reach players as his id and his id plus this. Which is which is shuffled every time. */
 export const TWIN = '~';
-export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; anim: number }
-export interface ElrichHud { alert: number; dist: number; health: number; cash: number; hideLeft: number; throwCd: number; /** Where a power bank waits. */ bank?: { x: number; z: number }; /** Seconds of battery left. */ phone: number; radar?: { id: string; x: number; z: number; yaw: number }[]; guise: number; canSwap: boolean; /** Clones left, seconds this one has left, seconds until the next. */ clone: { uses: number; left: number; cd: number } }
-export interface FriendHud { searching: number; catchCd: number; gateBlocked: boolean; gateOpen: boolean }
-export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; dog?: { x: number; z: number; yaw: number }; clock: number; head: number; elrich?: ElrichHud; friend?: FriendHud; prompt?: string; torch: boolean }
+export const ELRICH = 'elrich', ANOMALY = 'anomaly';
+export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
+export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
+export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
 export interface LocationSnapshot { n: number; x: number; z: number; at: number; area: string; heading?: number; trail?: { x: number; z: number; at: number }[] }
 
-export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; wrongTurns: number; hides: number; sightings: number; misses: number; searches: number; whiffs: number; events: number }
-export interface MatchResult { winner: 'elrich' | 'friends' | 'none'; reason: string; caughtBy?: string; stats: MatchStats; names: Record<string, string>; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[] }
+export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number }
+export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[] }
 export const REPLAY_STEP = 2;
 export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number }
 
@@ -29,18 +29,23 @@ export type GameEvent =
   | { k: 'toast'; title?: string; text: string; tone?: 'info' | 'good' | 'bad' | 'dad' | 'funny' }
   | { k: 'call'; ms: number } | { k: 'callEnd' }
   | { k: 'location'; loc: LocationSnapshot }
-  | { k: 'mark'; id: string; by: string; x: number; z: number; kind: 'sus' | 'noise' | 'npc' | 'spotted' | 'cam'; ttl: number }
+  | { k: 'mark'; id: string; by: string; x: number; z: number; kind: 'sus' | 'npc' | 'cam'; ttl: number }
   | { k: 'chat'; from: string; text: string }
-  | { k: 'mistake'; npc: number; ms: number }
-  | { k: 'confused'; ms: number }
-  | { k: 'jam'; ms: number }
   | { k: 'announce'; text: string }
-  | { k: 'offer'; ms: number }
   | { k: 'sfx'; s: string; x?: number; z?: number }
-  | { k: 'fx'; f: 'throw'; x: number; z: number; tx: number; tz: number }
-  | { k: 'poof'; x: number; y: number; z: number }
-  | { k: 'phase'; p: 'go' };
-
+  | { k: 'phase'; p: 'go' }
+  /** Something bad right in your face: you were knocked down, or that was never Elrich. */
+  | { k: 'scare'; s: 'down' | 'reveal' | 'taken' }
+  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'taken'; id: string }
+  | { k: 'found'; by: string } | { k: 'ran' }
+  | { k: 'flash'; by: string; x: number; z: number; hit: boolean }
+  /** The anomaly bursts into dust. */
+  | { k: 'poof'; x: number; y: number; z: number; burned: boolean }
+  /** Every street light goes out. */
+  | { k: 'blackout'; ms: number }
+  /** A figure that is gone when you look again. Harmless, and only for you. */
+  | { k: 'glimpse'; x: number; z: number; ms: number }
+  | { k: 'whisper'; text: string };
 export interface ClientToServer {
   hello: (d: { v: number; token: string; name: string; look: Look }, cb: (r: { resumed: boolean; id: string }) => void) => void;
   createRoom: (cb: (r: Ack) => void) => void;
@@ -55,7 +60,7 @@ export interface ClientToServer {
   backToLobby: () => void;
   queue: (on: boolean) => void;
   input: (cmds: InputCmd[]) => void;
-  action: (a: { a: 'catch' | 'throw' | 'answer' | 'acceptRide' | 'mark' | 'torch' | 'swap' | 'clone'; x?: number; z?: number; yaw?: number }) => void;
+  action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
   ping_: (t: number, cb: (t: number) => void) => void;
 }

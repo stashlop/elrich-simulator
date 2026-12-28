@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Elrich Simulator: The 7 KM Escape - 1v3 online stealth game",
+  "description": "Elrich Simulator: online co-op horror for two to four players",
   "engines": {
     "node": ">=20"
   },
