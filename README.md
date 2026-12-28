@@ -2,19 +2,33 @@
 
 **Elrich never got home. You are going out to find him. Something is already out there.**
 
-A co-op horror game in the browser for two to four players, or one player with bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, his dad's location for him is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
+A co-op horror game for the browser and Windows, for two to four players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
 
-**Play it now: https://elrich-simulator.onrender.com** (between 2 am and 10 am India time the free server may be asleep, and the first load can take a minute)
+### [Play in the browser](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
+
+Between 2 am and 10 am India time the free server may be asleep, and the first load can take a minute.
+
+> **Warning:** sudden scares, flashing light and loud noises. Camera shake can be switched off in Settings.
 
 ![The anomaly, inches from your face](docs/images/anomaly.jpg)
-
-![An auto-rickshaw, a Mumbai taxi, a painted lorry and evening traffic](docs/images/vehicles.jpg)
 
 | | |
 |---|---|
 | ![A phone on a bed at midnight showing 18 missed calls from Elrich's dad](docs/images/missed-calls.jpg)<br>Midnight. 18 missed calls from Elrich's dad. | ![A tall dark figure standing on an empty road](docs/images/road.jpg)<br>Somebody is standing on the road. |
 | ![Lying on the ground, waiting for a friend](docs/images/down.jpg)<br>Knocked down. Crawl, and call for help. | ![Helping a friend up](docs/images/revive.jpg)<br>Hold E to get a friend back on their feet. |
 | ![The lobby, with a room code and match settings](docs/images/lobby.jpg)<br>The lobby. | ![The main menu](docs/images/menu.jpg)<br>The menu. |
+
+**Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
+**Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
+
+## What's new in 1.5.0
+
+- **Voices.** Quick chat is spoken out loud, and the medic calls out while helping a friend.
+- **Cleaner picture.** Road paint no longer flickers, wet ground and water no longer glow under a black sky, and skin no longer shows through clothes.
+- **Better details.** New hair for the woman in white, and softer headlights.
+- **Small screens.** Messages and map markers no longer cover the team list.
+
+Older versions are on the [releases page](https://github.com/stashlop/elrich-simulator/releases).
 
 ## How it plays
 
@@ -26,7 +40,76 @@ A co-op horror game in the browser for two to four players, or one player with b
 6. **Take a motorbike.** Six are parked along the way, two beside the bus stand. `E` gets on and off, `W` is the throttle, `S` the brake, `Shift` goes faster, and the mouse or `A` and `D` steer. The tank lasts a little over a minute, everything can hear the engine, and Elrich has to walk.
 7. **Walk him home.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win. Friends who were taken come back the first time somebody finds Elrich.
 
-If your torch flickers and the crickets go quiet, it is close. The game has sudden scares, flashing light and loud noises; camera shake can be switched off in Settings.
+If your torch flickers and the crickets go quiet, it is close.
+
+## Start a match
+
+1. Press **Create room**, then **Copy invite link**, and send it to one, two or three friends.
+2. Everyone picks a role or leaves it random, then presses **I am ready**.
+3. The host presses **Start game**.
+
+**Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
+
+**Play solo** is a match for one person. Pick a role and how strong the anomaly is, and three bots make up the rest of the team.
+
+**Practice bots** is a host option that fills the empty seats of a private room. Bots are always named `[BOT]`.
+
+The host chooses how old the locations are (30, 90 or 180 seconds), how strong the anomaly is (Easy, Normal or Hard), the time limit (10, 15 or 20 minutes) and which friend's house is the goal (A, B or C). The anomaly gets worse as the night goes on.
+
+## Roles
+
+| Role | Strength |
+|---|---|
+| Fast Runner | Sprints 14% faster |
+| Tracker | Sees the trail and heading of old locations |
+| Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
+| Medic | Gets a fallen friend up in 2 s instead of 4 s |
+
+Everybody can check the **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| `W` `A` `S` `D`, mouse | Move, look around |
+| `Shift` | Sprint |
+| `Space` | Jump low walls |
+| `C` | Crouch on or off |
+| `Q` | Walk slowly and quietly |
+| `E` | Hold to search, help a friend up or take Elrich's hand. Press to eat, ride or ring the bell |
+| Left mouse button | Camera flash |
+| `F` | Answer dad. Camera flash when nobody is calling |
+| `L` | Torch on or off |
+| `H` | Hide in the nearest hiding place |
+| `V` | Mark what you are looking at |
+| `M` | Map. Scroll to zoom, drag to move |
+| `T`, then `1` to `8` | Quick chat |
+| `Esc` | Pause menu |
+| `F3` | Debug overlay |
+
+The same list is in the game under **How to play**.
+
+## Voices
+
+Press `T` and a number to call out to your friends. They hear you from where you stand, or faintly if you are far away.
+
+| Key | Line | Key | Line |
+|---|---|---|---|
+| `1` | Found him! Come fast! | `5` | Lights on it, now! |
+| `2` | It is behind you! | `6` | That is not Elrich! |
+| `3` | Help me up! | `7` | Run! |
+| `4` | Stay together! | `8` | Did you hear that? |
+
+The medic also speaks without being asked:
+
+| When | Line |
+|---|---|
+| A friend has just fallen | "Hold on, I'm coming!" |
+| Starting to help | "Stay still, I've got you." |
+| Starting to help with an enemy close | "Somebody hold a light on us!" |
+| The friend is back up | "Up you get, quickly!" or "You're okay. Keep moving." |
+
+The Effects slider in Settings sets how loud they are.
 
 ## The town
 
@@ -34,7 +117,7 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 | | |
 |---|---|
-| ![North-up map of the route from Virar station to Agashi](docs/images/map.jpg)<br>The route, north up. | ![The creek beside Agashi Road, with the sky and palms mirrored in the water](docs/images/creek.jpg)<br>The creek beside Agashi Road. |
+| ![North-up map of the route from Virar station to Agashi](docs/images/map.jpg)<br>The route, north up. | ![Rain on Agashi Road at night, with lit shops and an auto-rickshaw](docs/images/monsoon.jpg)<br>The main road on a monsoon night. |
 
 **Explore Virar** on the main menu lets you walk the whole map alone, with no match or timer. Press `M` and click the map to jump somewhere, `N` to switch between midnight and a monsoon night, and `F` to fly: `Space` goes up, `Q` down, `Shift` faster.
 
@@ -46,18 +129,6 @@ Beyond the town there are eroded hills in the east and the Arabian Sea in the we
 - **Windows app:** [download `Elrich-Simulator-Setup.exe`](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe), or press **Download for Windows** on the website's menu. It installs in one click without an administrator password, with the whole game inside. On its menu, **Game server** chooses between **Online** and **This PC**. With **This PC**, friends on the same Wi-Fi open the address it shows, and no internet server is involved.
 
 The .exe is not signed with a paid certificate. Windows SmartScreen therefore warns about it (**More info > Run anyway**), and PCs with **Smart App Control** switched on refuse to run it. Use the first way on those.
-
-To build the .exe yourself:
-
-```
-npm install
-npm run build
-cd desktop
-npm install
-npm run dist
-```
-
-It appears in `release/`. To publish a new version as the website's download, raise the version in `desktop/package.json` on `main`, then press **Run workflow** under Actions > Windows app on GitHub. Pushing a tag such as `app-v1.2.0` does the same. Set `ELRICH_SERVER` to point it at another online server.
 
 ## Run it from the source
 
@@ -79,44 +150,19 @@ npm start
 
 Open http://localhost:8787. Friends on the same Wi-Fi can join at `http://YOUR-PC-ADDRESS:8787` if your firewall allows it.
 
-## Start a match
+## Tests
 
-1. Press **Create room**, then **Copy invite link**, and send it to one, two or three friends.
-2. Everyone picks a role or leaves it random, then presses **I am ready**.
-3. The host presses **Start game**.
+```
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e -- home
+npm run test:e2e -- lost
+npx tsx tests/e2e/reconnect.ts
+npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
+```
 
-**Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
-
-**Play solo** is a match for one person. Pick a role and how strong the anomaly is, and three bots make up the rest of the team.
-
-**Practice bots** is a host option that fills the empty seats of a private room. Bots are always named `[BOT]`.
-
-## Roles
-
-| Role | Strength |
-|---|---|
-| Fast Runner | Sprints 14% faster |
-| Tracker | Sees the trail and heading of old locations |
-| Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
-| Medic | Gets a fallen friend up in 2 s instead of 4 s |
-
-Everybody can check **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
-
-Location delay is 30, 90 or 180 seconds. The anomaly has its own setting (Easy, Normal, Hard) and gets worse as the night goes on. The town is about 1.2 km long so that a match fits in 5 to 15 minutes.
-
-Controls are listed in the game under **How to play**. F3 shows the debug overlay.
-
-## How positions stay secret
-
-- The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting and speed hacks do not work.
-- `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
-- `Match.snapshotFor()` builds a separate message for each player. Elrich and the anomaly are included only while the server's own line-of-sight test says that player can see them. When the anomaly looks like Elrich, both carry the same fields, and their ids are swapped at random.
-- Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them. Its sounds are calculated when the game loads (`client/src/audio/AudioEngine.ts`).
-- Quick chat and the medic's own calls (`QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`) are spoken with the recordings `public/assets/audio/say_*.ogg`; `VOICE` in `client/src/audio/AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
-- There are five characters (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
-- The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
-- It is always midnight. Everyone carries a torch, toggled with `L`. Without it, Elrich is only sent to players within 26 m.
-- `tests/e2e/four-browsers.ts` records every WebSocket frame the players receive and checks all of this.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself.
 
 ## Put it online
 
@@ -168,23 +214,43 @@ Vercel cannot run the game server, because matches need one long-lived process. 
 npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 ```
 
-## Tests
+## Release the Windows app
+
+1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
+2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
+
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v1.5.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+
+To build the .exe on your own PC:
 
 ```
-npm run typecheck
-npm test
+npm install
 npm run build
-npm run test:e2e -- home
-npm run test:e2e -- lost
-npx tsx tests/e2e/reconnect.ts
-npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
+cd desktop
+npm install
+npm run dist
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself.
+It appears in `release/`. Set `ELRICH_SERVER` to point it at another online server.
 
-## Move the destination
+## How it works
 
-Friends' houses are invented buildings, not real addresses. The host picks A, B or C in the lobby. To change them, edit the destinations in `shared/world.ts`.
+### Positions stay secret
+
+- The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting and speed hacks do not work.
+- `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
+- `Match.snapshotFor()` builds a separate message for each player. Elrich and the anomaly are included only while the server's own line-of-sight test says that player can see them. When the anomaly looks like Elrich, both carry the same fields, and their ids are swapped at random.
+- It is always midnight in a match. Everyone carries a torch, toggled with `L`. Without it, Elrich is only sent to players within 26 m.
+- `tests/e2e/four-browsers.ts` records every WebSocket frame the players receive and checks all of this.
+
+### Where things are
+
+- **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
+- **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads.
+- **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
+- **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
+- **Drawing.** The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
+- **Destinations.** Friends' houses are invented buildings, not real addresses. To change them, edit the destinations in `shared/world.ts`.
 
 ## Project layout
 
@@ -196,7 +262,7 @@ Friends' houses are invented buildings, not real addresses. The host picks A, B 
 | `server/src` | Gateway, rooms, matchmaking, match rules, location delay, events, bots |
 | `shared` | World layout, physics and rules used by both sides |
 | `desktop` | The Windows app |
-| `scripts` | Asset download, processing and credits |
+| `scripts` | Asset download, processing and credits, and the Blender step for characters |
 | `tests` | Unit and browser tests |
 
 `/?view` opens a free camera for inspecting the town without a server.
