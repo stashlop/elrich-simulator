@@ -57,7 +57,7 @@ npm install
 npm run dist
 ```
 
-It appears in `release/`. Pushing a tag such as `app-v1.2.0` makes GitHub build it and publish it as the website's download. Set `ELRICH_SERVER` to point it at another online server.
+It appears in `release/`. To publish a new version as the website's download, raise the version in `desktop/package.json` on `main`, then press **Run workflow** under Actions > Windows app on GitHub. Pushing a tag such as `app-v1.2.0` does the same. Set `ELRICH_SERVER` to point it at another online server.
 
 ## Run it from the source
 

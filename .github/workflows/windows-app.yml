@@ -1,12 +1,15 @@
-# Builds the Windows installer from a tag such as app-v1.2.0 and publishes it as a release, which the website's download button points to.
+# Builds the Windows installer and publishes it as a release, which the website's download button points to.
+# Starts from a pushed tag such as app-v1.2.0, or from "Run workflow" on the Actions page, which makes the tag from the version in desktop/package.json.
 name: Windows app
 on:
   push:
     tags: ['app-v*']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -14,6 +17,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Choose the version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME } else { 'app-v' + (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
+          $known = gh release list --limit 100 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE) { exit 1 }
+          if ($known -contains $tag) { Write-Output "::error::$tag is already released. Raise the version in desktop/package.json first."; exit 1 }
+          "TAG=$tag" >> $env:GITHUB_ENV
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -29,5 +42,5 @@ jobs:
           $f = 'release/Elrich-Simulator-Setup.exe'
           $sum = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
           $notes = "Elrich Simulator for Windows 10 and 11, 64-bit.`n`nThe installer is not signed with a paid certificate, so Windows SmartScreen warns about it: More info > Run anyway. PCs with Smart App Control switched on refuse to run it; play in the browser there.`n`nSHA-256: $sum"
-          gh release create $env:GITHUB_REF_NAME $f --verify-tag --latest --title "Elrich Simulator for Windows $($env:GITHUB_REF_NAME -replace '^app-v')" --notes $notes
+          gh release create $env:TAG $f --target $env:GITHUB_SHA --latest --title "Elrich Simulator for Windows $($env:TAG -replace '^app-v')" --notes $notes
           if ($LASTEXITCODE) { exit 1 }
