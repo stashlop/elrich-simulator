@@ -14,7 +14,8 @@ export class Net {
   status: NetStatus = 'connecting'; rtt = 0; id = ''; private s: Socket<ServerToClient, ClientToServer>; private h: { [K in keyof Events]?: Events[K][] } = {};
   constructor(private who: () => { name: string; look: Look }) {
     const url = serverUrl();
-    this.s = io(url ?? '/', { transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 4000, timeout: 20000 });
+    // some networks and security programs block WebSockets; without tryAllTransports the client would retry them forever and never reach polling
+    this.s = io(url ?? '/', { transports: ['websocket', 'polling'], tryAllTransports: true, reconnectionDelay: 500, reconnectionDelayMax: 4000, timeout: 20000 });
     this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); const l = [...this.said.values()]; this.said.clear(); if (!r.resumed) return this.fire('lost', null); for (const c of l) if (performance.now() - c.at < 60000) c.send(); }); });
     this.s.on('disconnect', why => this.set(why === 'io server disconnect' ? 'closed' : 'offline')); this.s.on('connect_error', () => this.set('offline'));
     for (const e of ['lobby', 'kicked', 'queue', 'start', 'snap', 'ev', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => { if (e === 'start' || e === 'kicked') this.said.clear(); this.fire(e, d); });
