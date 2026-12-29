@@ -2,12 +2,13 @@ import { Rng } from '../../../shared/rng';
 import { BOUNDS, CROSS, CROSS_W, LONG, LONG_W, PROP_BOX, RURAL_X, type Prop, type Wall, type World } from '../../../shared/world';
 import { Side } from './buildings';
 import { DECAL, decalUV, type Decal } from './decals';
+import type { Color } from 'three';
 import { col, GeoBuilder } from './GeoBuilder';
 import { holes } from './holes';
 import { signUV } from './signs';
 
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
-const WHITE = col('#ffffff'), YELLOW = col('#f0c02a', 1.25), BLACK = col('#2a2a2a'), STONE = col('#8b8479'), DUST = col('#8f8168'), LID = col('#918b82'), ALL = { u0: 0, v0: 0, u1: 1, v1: 1 };
+const WHITE = col('#ffffff'), YELLOW = col('#f0c02a', 1.25), BLACK = col('#2a2a2a'), STONE = col('#8b8479'), DUST = col('#8f8168'), LID = col('#918b82'), PAINT = col('#d8d4c8'), AMBER = col('#d9a828', 1.1), PENNANT = ['#c8641e', '#cfc8b6', '#2f6b45', '#8e2434'].map(c => col(c)), ALL = { u0: 0, v0: 0, u1: 1, v1: 1 };
 const inside = (q: Rect, x: number, z: number) => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1;
 const clear = (all: typeof holes, x: number, z: number, r: number) => !all.some(h => Math.abs(h.x - x) < r + h.r + 0.3 && Math.abs(h.z - z) < r + h.r + 0.3);
 
@@ -28,14 +29,31 @@ export function addStreet(g: GeoBuilder, w: World, q: Rect, props: Prop[], far: 
   if (far) return;
   const pits = holes.filter(h => h.x > q.x0 - 3 && h.x < q.x1 + 3 && h.z > q.z0 - 3 && h.z < q.z1 + 3), homes = w.buildings.filter(h => Math.abs(h.x - (q.x0 + q.x1) / 2) < h.w / 2 + 33 && Math.abs(h.z - (q.z0 + q.z1) / 2) < h.d / 2 + 41), spots: [number, number, number][] = [], free = (x: number, z: number, s: number) => { if (!inside(q, x, z) || !clear(pits, x, z, s) || spots.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2] + s)) return false; spots.push([x, z, s]); return true; }, mid = (q.x0 + q.x1) / 2;
   // yards, playgrounds and the station forecourt: tread, drips and rubbish where people stand about
-  for (const y of w.grounds) { const a = Math.max(q.x0, y.x0 + 1), b = Math.min(q.x1, y.x1 - 1), c = Math.max(q.z0, y.z0 + 1), d = Math.min(q.z1, y.z1 - 1); if (y.kind === 'water' || y.kind === 'marsh' || b - a < 2 || d - c < 2) continue; const n = Math.min(26, (b - a) * (d - c) / (y.kind === 'park' ? 90 : 45)), kinds = (y.kind === 'park' ? ['leaves', 'leaves', 'litter'] : y.kind === 'dirt' ? ['grit', 'leaves', 'litter', 'damp', 'ring', 'tyres'] : ['crack', 'crack', 'oil', 'leaves', 'litter', 'grit', 'patch', 'damp']) as Decal[];
-    for (let i = 0; i < n; i++) { const x = r.range(a, b), z = r.range(c, d), k = r.pick(kinds), s = k === 'litter' ? r.range(0.8, 1.4) : r.range(1.2, 2.8); if (homes.some(h => Math.abs(h.x - x) < h.w / 2 + s / 2 && Math.abs(h.z - z) < h.d / 2 + s / 2) || !free(x, z, s * 0.5)) continue; lay(g, k, r.int(0, 7), x, z, s, s, r.range(0, 6), 0.0265, k === 'ring' ? col('#6b6459') : k === 'grit' ? DUST : WHITE); } }
-  if (mid < 66 || mid > 1262) return things(g, props, r);
+  for (const y of w.grounds) { const a = Math.max(q.x0, y.x0 + 1), b = Math.min(q.x1, y.x1 - 1), c = Math.max(q.z0, y.z0 + 1), d = Math.min(q.z1, y.z1 - 1); if (y.kind === 'water' || y.kind === 'marsh' || b - a < 2 || d - c < 2) continue; const n = Math.min(y.kind === 'paved' ? 64 : 26, (b - a) * (d - c) / (y.kind === 'park' ? 90 : 45)), kinds = (y.kind === 'park' ? ['leaves', 'leaves', 'litter'] : y.kind === 'dirt' ? ['grit', 'leaves', 'litter', 'damp', 'ring', 'tyres'] : ['crack', 'crack', 'oil', 'leaves', 'litter', 'grit', 'patch', 'damp']) as Decal[];
+    for (let i = 0; i < n; i++) { const x = r.range(a, b), z = r.range(c, d), k = r.pick(kinds), s = k === 'litter' ? r.range(0.8, 1.4) : r.range(1.3, y.kind === 'paved' ? 3.8 : 2.8); if (homes.some(h => Math.abs(h.x - x) < h.w / 2 + s / 2 && Math.abs(h.z - z) < h.d / 2 + s / 2) || !free(x, z, s * 0.5)) continue; lay(g, k, r.int(0, 7), x, z, s, s, r.range(0, 6), 0.0265, k === 'ring' ? col('#6b6459') : k === 'grit' ? DUST : WHITE); } }
+  if (q.x0 < 66) forecourt(g, w, q, props, r); if (mid < 66 || mid > 1262) return things(g, props, r);
   // worn tar: patches where pipes were laid, cracks, oil, lids
   for (let j = 0; j < LONG.length; j++) { const lz = LONG[j], h = LONG_W[j] / 2; if (lz < q.z0 || lz >= q.z1) continue; const main = j === 2, n = main ? 1.7 : 1, at = (s: number) => [r.range(q.x0 + 1, q.x1 - 1), lz + r.range(-h + s, h - s)] as const, put = (k: Decal, times: number, lo: number, hi: number, f = 1, tint = WHITE) => { for (let t = 0; t < times * n; t++) { const s = r.range(lo, hi), [x, z] = at(s * 0.55 + 0.4); if (main && Math.abs(z) < s * 0.5 + 0.5) continue; if (free(x, z, s * 0.5)) lay(g, k, r.int(0, 7), x, z, s * f, s, r.range(-0.12, 0.12) + (r.chance(0.5) ? Math.PI : 0), 0.026, tint); } };
     put('patch', 3, 1.2, 2.8, 1.35); put('manhole', 1.3, 0.82, 0.9, 1, LID); put('crack', 4, 1.6, 3.4); put('oil', 2.4, 0.7, 1.9); put('ring', 1, 1, 2, 1, col('#6b6459')); if (r.chance(0.4)) put('tyres', 1, 2.6, 3.6, 1.6); put('litter', 1, 0.7, 1.2); }
   for (const c of CROSS) if (c >= q.x0 && c < q.x1) for (const [k, t, lo, hi] of [['crack', 3, 1.4, 3], ['patch', 2, 1.2, 2.4], ['oil', 1, 0.8, 1.6], ['manhole', 1, 0.8, 0.86]] as [Decal, number, number, number][]) for (let u = 0; u < t; u++) { const s = r.range(lo, hi), x = c + r.range(-2.6, 2.6), z = r.range(Math.max(q.z0, -150), Math.min(q.z1, 150)); if (free(x, z, s * 0.5)) lay(g, k, r.int(0, 7), x, z, s, s, r.range(0, 6), 0.026, k === 'manhole' ? LID : WHITE); }
   things(g, props, r);
+}
+
+/** The yard in front of the station: painted ranks for whatever waits there, a yellow path for blind travellers from the doors to the bus stand and the road, covered drains and strings of pennants. All of it lies flat or hangs well overhead. */
+function forecourt(g: GeoBuilder, w: World, q: Rect, props: Prop[], r: Rng) {
+  const line = (p: Prop, x0: number, z0: number, x1: number, z1: number, c = PAINT) => { const a = p.r + Math.PI / 2, s = Math.sin(a), k = Math.cos(a), at = (x: number, z: number) => [p.x + x * k + z * s, 0.021, p.z - x * s + z * k]; g.quad('mark', at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0), c); };
+  /** A box painted round a parking place, open at the front, with what may stand there written on the ground. */
+  const bay = (p: Prop, w: number, l: number, c: Color, n = -1) => { for (const s of [-1, 1]) line(p, s * w / 2 - 0.05, -l / 2, s * w / 2 + 0.05, l / 2, c); line(p, -w / 2, -l / 2 - 0.05, w / 2, -l / 2 + 0.05, c); if (n >= 0) { const f = l / 2 + 0.95; lay(g, 'bay', n, p.x + Math.cos(p.r) * f, p.z - Math.sin(p.r) * f, Math.min(w, 2.4), 1.7, p.r + Math.PI / 2, 0.0255); } };
+  for (const p of props) { if (p.x > 66 || p.x < 6 || p.y) continue; if (p.k === 'auto') bay(p, 1.9, 3.1, AMBER); else if (p.k === 'bus') { bay(p, 3.6, 12.4, AMBER, 1); for (let i = -5; i < 6; i++) line(p, 1.8, i * 1.1, 2.7, i * 1.1 + 0.12, AMBER); } else if (p.k.startsWith('car_')) bay(p, 2.5, 5, PAINT, p.k === 'car_taxi' ? 2 : -1); else if (/scooter|motorcycle/.test(p.k)) bay(p, 1.24, 2.3, PAINT); }
+  // raised tiles to follow with a cane, bars along the way and studs where it turns
+  const tile = (x: number, z: number) => { if (inside(q, x, z) && !r.chance(0.02)) g.box('concrete', x - 0.197, 0.01, z - 0.197, x + 0.197, 0.036 + r.range(0, 0.006), z + 0.197, AMBER.clone().multiplyScalar(r.range(0.62, 0.95)), 1.2); };
+  for (let x = 6.4; x < 64.4; x += 0.4) tile(x, -2.2); for (let z = -2.6; z > -26; z -= 0.4) tile(48.4, z); for (const [x, z] of [[48.4, -2.2], [64.2, -2.2], [48.4, -26]]) for (const a of [-0.4, 0.4]) tile(x + a, z - 0.4 * Math.sign(z + 3));
+  // drains: one takes the water off the roof, the other crosses the way out
+  for (const [x, a, b] of [[7.1, -44, -11.5], [7.1, 11.5, 44], [62.4, -84, 84]]) for (let z = Math.max(a, Math.ceil(q.z0)); z < Math.min(b, q.z1); z++) { if (!inside(q, x, z)) continue; g.floor('flat', x - 0.19, z, x + 0.19, z + 1, 0.022, col('#070707')); for (const s of [-1, 1]) g.box('concrete', x + s * 0.26 - 0.07, 0, z + 0.006, x + s * 0.26 + 0.07, 0.034 + r.range(0, 0.006), z + 0.994, STONE.clone().multiplyScalar(r.range(0.8, 1.05)), 0.6); if (!r.chance(0.04)) lay(g, 'grate', 0, x, z + 0.5, 0.99, 0.4, Math.PI / 2, 0.03); }
+  for (let i = 0; i < 3; i++) { const x = r.range(26, 60), z = r.range(-16, 16); if (inside(q, x, z)) lay(g, 'tyres', 0, x, z, 5.4, 3.2, r.range(-0.5, 0.5), 0.0262); }
+  // pennants left over from the last festival, from lamp post to lamp post
+  const L = w.props.filter(p => p.k === 'lamp' && p.x < 66).sort((a, b) => a.z - b.z); for (let i = 0; i + 1 < L.length; i++) { const a = L[i], b = L[i + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.round(d / 0.62); if (d > 40 || !inside(q, (a.x + b.x) / 2, (a.z + b.z) / 2)) continue; const at = (t: number) => [a.x + (b.x - a.x) * t, 6.3 - d * 0.16 * t * (1 - t), a.z + (b.z - a.z) * t], ux = (b.x - a.x) / d * 0.17, uz = (b.z - a.z) / d * 0.17; g.tube('flat', Array.from({ length: 13 }, (_, k) => at(k / 12)), 0.008, col('#2b2620'), 3);
+    for (let k = 1; k < n; k++) { if (r.chance(0.16)) continue; const [x, y, z] = at(k / n), h = r.range(0.3, 0.4), o = r.range(-0.1, 0.1), c = PENNANT[k % 4].clone().multiplyScalar(r.range(0.7, 1)), tip = [x + uz * o * 4, y - h, z - ux * o * 4]; g.quad('cloth', [x - ux, y, z - uz], tip, tip, [x + ux, y, z + uz], c, 1); } }
 }
 
 /** Kerb stones, the covered drain behind them, and what the last rain washed up against them. `s` points away from the road. */

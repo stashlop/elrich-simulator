@@ -8,5 +8,4 @@ for (const [n, c] of [['main', '80,3,2,160,3,-4'], ['lane', '300,2,75,360,2,75']
     const m=(k)=>{const cpu=[];const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);for(let i=0;i<25;i++){e.render(.016);sync();}const t=performance.now();for(let i=0;i<20;i++){const a=performance.now();e.render(.016);cpu.push(performance.now()-a);sync();}out[k]=+((performance.now()-t)/20).toFixed(1)+'ms (cpu '+(cpu.reduce((a,b)=>a+b)/20).toFixed(1)+') calls '+e.renderer.info.render.calls;};
     m('warmup');m('high');for(const q of ['medium','low']){e.setQuality(q);m(q);}e.setQuality('high');return out;})()`)));
 }
-console.log(await p.evaluate(`JSON.stringify([...__v.a.models].filter(q=>/tree|palm|bush/.test(q[0])).map(([k,g])=>{const l=[];g.scene.traverse(o=>{if(o.isMesh){const m=o.material;l.push([m.name,!!m.map,m.metalness,m.color.getHexString(),Object.keys(o.geometry.attributes).join('/'),m.alphaTest,m.transparent].join(' '))}});return k+': '+l.join(' | ')}),null,1)`));
 await b.close();
