@@ -40,7 +40,17 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 6. **Take a motorbike.** Six are parked along the way, two beside the bus stand. `E` gets on and off, `W` is the throttle, `S` the brake, `Shift` goes faster, and the mouse or `A` and `D` steer. The tank lasts a little over a minute, and everything can hear the engine. Two fit on a bike: press `E` next to a friend who has stopped to sit behind them and handle the torch and the flash. If you have Elrich by the hand, he climbs on behind you.
 7. **Bring him home, all of you.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win, but the door only opens once everybody is there and on their feet. Only friends who were taken or lost their connection are not waited for. Friends who were taken come back the first time somebody finds Elrich.
 
-If your torch flickers and the crickets go quiet, it is close.
+If blood creeps in from the edges of the picture and the crickets go quiet, it is close.
+
+The anomaly starts small and grows in five phases. Each adds one thing to the ones before, and the game tells you when a new one begins (every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard):
+
+| Phase | What is new when it is near |
+|---|---|
+| 1 | Blood at the edges of the picture |
+| 2 | The colours drain away, whispers, and it can look like Elrich |
+| 3 | Street lights and torches fail |
+| 4 | The picture tears and shakes, and it goes from one of you straight to the next |
+| 5 | Every street light goes out, and all of the above at full strength |
 
 ## Start a match
 

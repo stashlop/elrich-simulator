@@ -1,4 +1,4 @@
-import { ANIM, DT, FLASH, HEAD_START, LIGHT } from '../../../shared/constants';
+import { PHASE, ANIM, DT, FLASH, HEAD_START, LIGHT } from '../../../shared/constants';
 import { angDiff, clamp } from '../../../shared/rng';
 import { Body } from './Body';
 import { pick, type Match, type MPlayer } from './Match';
@@ -18,6 +18,9 @@ export class Haunt {
   get here() { return this.mode !== 'gone'; }
   /** 0 at the start of an easy night, 1 at its worst. */
   get anger() { const m = this.m; return clamp((m.t - HEAD_START) / (m.settings.minutes * 60) * 0.85 + LEVEL[m.settings.level ?? 'normal'] + (m.lost.found ? 0.22 : 0), 0, 1); }
+  private visits = 0;
+  /** Which of the five phases it is in. It starts small on every level and gets there by coming back. */
+  get phase() { return Math.min(PHASE.last, 1 + Math.floor(this.visits / PHASE.visits[this.m.settings.level ?? 'normal'])); }
   /** How much light it takes to burn it away, in torch seconds. */
   get tough() { return 2.4 + 3.6 * this.anger + 0.7 * this.m.up.length; }
   get anim() { const v = Math.hypot(this.st.vx, this.st.vz); return this.mode === 'mimic' ? ANIM.idle : this.stunned > this.m.t ? ANIM.tired : v < 0.3 ? ANIM.idle : v < 4.4 ? ANIM.creep : ANIM.sprint; }
@@ -32,7 +35,7 @@ export class Haunt {
   /** Somebody who can be hurt right now. */
   free(f: MPlayer) { return f.connected && !f.st.down && f.st.hidden < 0 && f.safeUntil < this.m.t && f.st.ride <= 0; }
   leave(pause = 1, burned = false) {
-    if (!this.here) return; const { m, st: s } = this; for (const f of m.friends) if (this.shows(f) || Math.hypot(f.st.x - s.x, f.st.z - s.z) < 25) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned });
+    if (!this.here) return; const { m, st: s } = this, was = this.phase; this.visits++; if (this.phase > was) m.toFriends({ k: 'phase', p: this.phase }); for (const f of m.friends) if (this.shows(f) || Math.hypot(f.st.x - s.x, f.st.z - s.z) < 25) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned });
     this.last = this.mode; this.mode = 'gone'; this.target = null; this.seen.clear(); this.alert = 0; const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * pause * (crew < 3 ? 1.35 : 1) * (0.8 + Math.random() * 0.4);
   }
   /** Somewhere a street away. `open` asks for a place the target can see; otherwise nobody may see it arrive. */
@@ -48,14 +51,14 @@ export class Haunt {
   /** It prefers people who are on their own, and an engine can be heard from far away. */
   choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + (f.st.bike >= 0 ? 25 : 0) + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
   appear(as?: 'stalk' | 'mimic', at?: MPlayer) {
-    const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? (!m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 ? 'mimic' : 'stalk');
+    const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? (this.phase > 1 && !m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 ? 'mimic' : 'stalk');
     if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = false; this.bubble = null; if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
   }
   /** From now on it runs. */
   rush(f: MPlayer, delay = 0.7) {
     const { m, st: s } = this, was = this.mode; this.mode = 'hunt'; this.target = f; this.born = m.t; this.wait = m.t + delay; this.lost = 0; m.stats.hunts++;
     if (was === 'mimic') for (const q of m.friends) if (this.shows(q)) { m.ev(q, { k: 'scare', s: 'reveal' }); m.ev(q, { k: 'toast', title: 'THAT IS NOT ELRICH', text: 'Run, or put your light on it!', tone: 'bad' }); }
-    for (const q of m.friends) if (Math.hypot(q.st.x - s.x, q.st.z - s.z) < 70) m.ev(q, { k: 'sfx', s: 'scream', x: s.x, z: s.z }); if (this.anger > 0.3 && Math.random() < 0.3) { f.torchDead = m.t + 3.5; m.ev(f, { k: 'toast', text: 'Your torch dies in your hand.', tone: 'bad' }); }
+    for (const q of m.friends) if (Math.hypot(q.st.x - s.x, q.st.z - s.z) < 70) m.ev(q, { k: 'sfx', s: 'scream', x: s.x, z: s.z }); if (this.phase > 2 && Math.random() < 0.3) { f.torchDead = m.t + 3.5; m.ev(f, { k: 'toast', text: 'Your torch dies in your hand.', tone: 'bad' }); }
   }
   flash(f: MPlayer): boolean { if (!this.here || Math.hypot(this.st.x - f.st.x, this.st.z - f.st.z) > FLASH.range || !this.facing(f, 0.75) || !this.sight(f)) return false; if (this.mode !== 'hunt') this.rush(f, 0); this.stunned = this.m.t + FLASH.stun; this.burn += 1.4; return true; }
 
@@ -75,12 +78,12 @@ export class Haunt {
     }
     if (this.burn >= this.tough) { m.stats.burned++; m.toFriends({ k: 'toast', title: 'IT BURNED AWAY', text: 'The light drove it off. It will be back.', tone: 'good' }); return this.leave(1.35, true); }
     // half burned, it chokes the torches that hold it: standing still and shining is not enough, they have to move or flash
-    if (!this.choked && this.lit && this.anger > 0.12 && this.burn > this.tough * 0.45) { this.choked = true; for (const q of lights) { q.torchDead = m.t + mix(1.6, 3, this.anger); m.ev(q, { k: 'sfx', s: 'choke' }); } }
+    if (!this.choked && this.lit && this.phase > 2 && this.burn > this.tough * 0.45) { this.choked = true; for (const q of lights) { q.torchDead = m.t + mix(1.6, 3, this.anger); m.ev(q, { k: 'sfx', s: 'choke' }); } }
     if (this.stunned > m.t || this.wait > m.t) return body.look(f.st.x, f.st.z);
     const other = m.up.filter(q => q !== f && this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (other && this.gap(other) < d - 5) { this.target = other; return; }
     if (this.sight(f)) this.lost = 0; else if ((this.lost += DT) > 5.5) return this.leave(0.7); if (m.t - this.born > 24) return this.leave();
     if (!body.go(f.st.x, f.st.z, mix(6.4, 8, this.anger) * (this.lit ? LIGHT.slow : 1), 130)) return this.leave(0.5);
-    if (d < 1.4 && Math.abs(f.st.y - s.y) < 1.5) { m.knock(f); const n = m.up.filter(q => this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (n && this.gap(n) < 20 && this.anger > 0.38) { this.target = n; this.wait = m.t + mix(2.6, 1.4, this.anger); this.choked = false; this.born = m.t; this.burn = 0; } else this.leave(0.75); }
+    if (d < 1.4 && Math.abs(f.st.y - s.y) < 1.5) { m.knock(f); const n = m.up.filter(q => this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (n && this.gap(n) < 20 && this.phase > 3) { this.target = n; this.wait = m.t + mix(2.6, 1.4, this.anger); this.choked = false; this.born = m.t; this.burn = 0; } else this.leave(0.75); }
   }
   private gap(f: MPlayer) { return Math.hypot(f.st.x - this.st.x, f.st.z - this.st.z); }
 }

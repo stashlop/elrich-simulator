@@ -31,6 +31,8 @@ export const HIDE_AGAIN = 40;
 export const DOWN = { bleed: [60, 45, 30], revive: 4, medic: 2, safe: 4 };
 /** The phone's camera flash: the only thing that stops the anomaly at once. */
 export const FLASH = { pause: 40, range: 14, stun: 3.5 };
+/** The anomaly grows in five phases, and each adds one thing to the ones before: blood at the edges of the picture, then the colours go, then lights fail, then the picture tears and shakes, then everything at once. After how many visits the next phase begins, and what everybody is told. */
+export const PHASE = { last: 5, visits: { easy: 3, normal: 2, hard: 1.5 }, says: ['', '', 'The colours drain away when it is near. And it has learned his face.', 'Lights fail when it comes close. Yours too.', 'It no longer stops at one of you.', 'Nothing holds it back any more. Get out of here.'] } as const;
 /** A torch held on the anomaly slows it, and burns it away after a while. */
 export const LIGHT = { range: 16, angle: 0.32, slow: 0.45 };
 /** The crying woman: how far light bothers her, how close is too close (on foot, with an engine running), seconds to turn round and to run. */

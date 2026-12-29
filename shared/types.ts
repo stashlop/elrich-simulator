@@ -15,7 +15,7 @@ export interface EntityState { id: string; x: number; y: number; z: number; yaw:
 export const TWIN = '~';
 export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; /** They sit behind the rider and do not steer. */ back: boolean; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
-export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
+export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
 export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
@@ -34,7 +34,7 @@ export type GameEvent =
   | { k: 'chat'; id: string; from: string; text: string }
   | { k: 'announce'; text: string }
   | { k: 'sfx'; s: string; x?: number; z?: number }
-  | { k: 'phase'; p: 'go' }
+  | { k: 'phase'; /** The search begins, or the anomaly has reached this phase. */ p: 'go' | number }
   /** Something bad right in your face: you were knocked down, or that was never Elrich. */
   | { k: 'scare'; s: 'down' | 'reveal' | 'taken'; /** Whose face it is, when it is not the anomaly. */ by?: string }
   /** Where a motorbike stands, or who rides it and who sits behind them. */
