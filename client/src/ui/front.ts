@@ -7,7 +7,7 @@ import { h, mmss } from './dom';
 import { MATE_COLOR, type MapView } from './MapView';
 
 /** Everything a player sees before and after a match: loading, menu, queue, the short wait and the result. */
-export interface MenuActions { play(): void; solo(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; credits(): void; name(v: string): void }
+export interface MenuActions { play(): void; solo(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; specs(): void; credits(): void; name(v: string): void }
 
 const TIPS = ['Dad’s location is always old. Ask where Elrich could have walked since then.', 'Hold your torch on it. Light slows it down, and enough light burns it away.', 'The camera flash stops it for a moment. Then it needs 40 seconds to charge.', 'Blood at the edges of what you see means it is close.', 'It gets stronger every few visits. Later on it makes your torch flicker, too.', 'If the crickets go quiet, turn around.', 'It can look like Elrich. The real one never asks you to come closer.', 'Shine a torch at him before you take his hand.', 'A friend on the ground has a minute. The second time it is less.', 'Nobody can help themselves up. Do not walk alone.', 'Somebody should hold a light while somebody else helps a friend up.', 'It cannot see you inside a hiding place unless it watched you go in.', 'You cannot stay hidden for longer than 20 seconds.', 'Elrich follows whoever took his hand. Leave him alone and he runs.', 'A CCTV camera tells you when he last walked past it.', 'The Search Expert checks a hiding place more than twice as fast.', 'The Medic gets people up twice as fast.', 'If somebody is crying, switch your torch off and walk past.', 'Do not turn your back on the plaster figure.', 'Two motorbikes stand beside the bus stand. Whatever is out there can hear them.', 'A bike is quick, but Elrich has to be walked home.'];
 /** One tip at a time, changing by itself until the screen is gone. */
@@ -42,7 +42,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
   const root = h('div.screen.side.menu', { onkeydown: arrows },
     h('div.title', null, h('h1', null, h('span', null, 'ELRICH'), ' ', h('span', null, 'SIMULATOR')), h('p', null, 'Something Answered')),
     h('nav.choices', { 'aria-label': 'Play', onpointerover: own }, list), err,
-    h('div.links', null, link('How to play', a.how), link('Settings', a.settings), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
+    h('div.links', null, link('How to play', a.how), link('Settings', a.settings), link('PC requirements', a.specs), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
     h('footer', null, h('label.who', null, 'Your name', name), status));
   root.querySelector('.choices')!.addEventListener('focusin', own); pick(prefill ? join : create);
   setTimeout(() => (prefill ? root.querySelector('.join button') as HTMLElement | null : create)?.focus({ preventScroll: true }));

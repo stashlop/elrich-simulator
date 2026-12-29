@@ -147,6 +147,23 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. The roads have potholes that jolt the view and the traffic but slow nobody down, and in dry weather the air is dusty. Look out for the one rider in a pink half helmet, black mask and cream kurta: he goes up and down the main road all night and stops for nobody. Clouds are left out on Low, and motion blur (High and Ultra) can be switched off in Settings.
 
+## PC requirements
+
+| | Minimum | Recommended | Ultra |
+|---|---|---|---|
+| Runs at | Low, 720p, about 30 fps | High, 1080p, about 60 fps | Ultra, 1440p, about 60 fps |
+| System | Windows 10 or 11, 64-bit | Windows 10 or 11, 64-bit | Windows 10 or 11, 64-bit |
+| Processor | Intel Core i3-8100 or AMD Ryzen 3 2200G | Intel Core i5-10400 or AMD Ryzen 5 3600 | Intel Core i5-12400 or AMD Ryzen 5 5600 |
+| Memory | 8 GB | 8 GB | 16 GB |
+| Graphics card | Intel UHD 620 or AMD Vega 8, built in | NVIDIA GTX 1650 or AMD RX 6400, 4 GB | NVIDIA RTX 3060 or AMD RX 6600, 8 GB |
+
+- **Browser:** An up-to-date Chrome or Edge works best, Firefox works too. WebGL 2 and graphics acceleration must be on. Mac and Linux play in the browser.
+- **Windows app:** The installer is a 137 MB download. It needs 1 GB of free disk space while installing, and the game takes about 360 MB afterwards.
+- **Internet:** The browser version always needs it, solo too, and downloads about 27 MB on the first visit. The Windows app plays without it when Game server is set to This PC.
+- **Controls:** A keyboard and a mouse. Phones and tablets are not supported.
+
+The frame rates are estimates: the game has not been timed on these cards yet. **Lower quality automatically when slow** in Settings adjusts the picture to your PC.
+
 ## Install it on a PC
 
 - **Easiest, works on every PC:** open the game in Chrome or Edge and press **Install on this PC** on the menu. It gets its own icon and window, and always stays up to date.

@@ -55,11 +55,11 @@ export class App {
   private closeOver = () => { this.over?.remove(); this.over = null; };
   private applyPrefs = () => { const e = this.stage.engine; e.autoScale = prefs.autoQuality; if (e.quality !== prefs.quality) { e.setQuality(prefs.quality); this.stage.quality(); } else if (this.blurred !== prefs.blur) { e.buildComposer(); e.resize(); } this.blurred = prefs.blur; };
   private blurred = prefs.blur;
-  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs, this.gpu)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
+  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs, this.gpu)); private specs = () => this.openOver(S.specsScreen(this.closeOver, this.gpu)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
 
   private toMenu(code = '', err = '') {
     this.starting++; this.solo = null; this.endGame(); if (this.queued) { this.queued = false; this.net.queue(false); } this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('song');
-    const u = this.menuUi = F.menuScreen({ play: () => this.toQueue(), solo: () => this.show(F.soloScreen(o => void this.playSolo(o), () => this.toMenu())), explore: () => this.explore(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
+    const u = this.menuUi = F.menuScreen({ play: () => this.toQueue(), solo: () => this.show(F.soloScreen(o => void this.playSolo(o), () => this.toMenu())), explore: () => this.explore(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, specs: this.specs, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
   }
   /** One person against bots: a private room is opened, set up and started without showing its lobby. */
   private async playSolo(o: Solo) {

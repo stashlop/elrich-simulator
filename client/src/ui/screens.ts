@@ -5,6 +5,7 @@ import { prefs, savePrefs } from '../game/prefs';
 import { desktop, onWindows, publicUrl } from '../game/desktop';
 import { gpuHelp, type Gpu } from '../game/gpu';
 import { h } from './dom';
+import { NEEDS, SPECS, TIERS } from './specs';
 import { LEVEL_TEXT } from './front';
 import { CAST, CREDITS } from './credits';
 
@@ -52,6 +53,14 @@ export function settingsScreen(close: () => void, apply: () => void, gpu: Gpu) {
   const steps = gpuHelp(gpu.power, !!desktop, onWindows);
   return panel('Settings', close, h('section', null, h('h3', null, 'Picture'), h('div.opt.gpu', null, h('span', null, 'Graphics card'), h('b', null, gpu.name)), steps.length ? h('div.slow', null, h('p', null, gpu.power === 'none' ? 'No graphics card is helping, so the game will be slow.' : 'This one is built into the processor. If your computer also has an NVIDIA or AMD card, the game can run on that instead:'), h('ol', null, steps.map(t => h('li', null, t)))) : null, h('div.opt', null, h('span', null, 'Quality'), q), tick('Lower quality automatically when slow', 'autoQuality'), range('Field of view', 'fov', 60, 95, 1, v => v + '°'), tick('Camera shake and head movement', 'shake'), tick('Motion blur (High and Ultra)', 'blur')), h('section', null, h('h3', null, 'Sound'), range('Overall', 'master', 0, 1, 0.05), range('Music', 'music', 0, 1, 0.05), range('Effects', 'sfx', 0, 1, 0.05), tick('Spoken announcements', 'voice')), h('section', null, h('h3', null, 'Controls'), range('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), tick('Invert vertical look', 'invertY'), tick('Debug overlay (F3)', 'debug')));
 }
+const VERDICT: Record<Gpu['power'], string> = { none: 'No graphics card is in use. Settings shows how to fix that.', light: 'Built into the processor. Start with Low quality.', strong: 'Compare it with the table below.', unknown: 'Your browser keeps the name of the card to itself.' };
+/** What a computer needs, with the card of this one on top to compare. */
+export const specsScreen = (close: () => void, gpu: Gpu) => panel('PC requirements', close,
+  h('section.mine', null, h('h3', null, 'Your graphics card'), h('p', null, gpu.power === 'none' || gpu.power === 'unknown' ? null : h('b', null, gpu.name + '. '), VERDICT[gpu.power])),
+  h('table.specs', null, h('thead', null, h('tr', null, h('td'), TIERS.map(t => h('th', { scope: 'col' }, t)))), h('tbody', null, SPECS.map(([k, ...v]) => h('tr', null, h('th', { scope: 'row' }, k), v.map(t => h('td', null, t)))))),
+  h('dl.needs', null, NEEDS.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+  h('p.note', null, 'The frame rates are estimates. If the game is slow, keep “Lower quality automatically when slow” switched on in Settings.'));
+
 /** Credits that roll by themselves, like at the end of a film. The wheel or a finger moves them too, and holding the mouse button stops them. */
 export function creditsScreen(close: () => void) {
   const box = h('div.reel', { tabindex: '0', 'aria-label': 'Credits' }, h('div.lead'), h('h2', null, 'Elrich Simulator'), h('p.sub', null, 'Something Answered'), h('p.by', null, 'A game by ', h('b', null, 'Stash')),
