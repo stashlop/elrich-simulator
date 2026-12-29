@@ -4,6 +4,8 @@ import { AudioEngine } from '../audio/AudioEngine';
 import { resolveLook } from '../characters/looks';
 import { Net } from '../multiplayer/Net';
 import { h } from '../ui/dom';
+import { bookScreen } from '../ui/book';
+import { album } from './photos';
 import { desktop, DOWNLOAD } from './desktop';
 import { MapView } from '../ui/MapView';
 import * as F from '../ui/front';
@@ -27,7 +29,7 @@ export class App {
     try {
       await assets.loadAll(); load.set(0.82, 'Building the town'); await new Promise(r => setTimeout(r, 30)); this.stage = new Stage(canvas, assets, this.audio); await this.stage.setTime('night'); load.set(0.9, 'Opening the shops'); await this.stage.settle(25, 0, p => load.set(0.9 + p * 0.06)); load.set(0.97, 'Switching on the lights'); this.menu = new MenuScene(this.stage); this.stage.crowd.rehearse(); await this.stage.engine.warm();
     } catch (e) { console.error(e); this.show(S.errorScreen('The game could not load', e instanceof Error ? e.message : 'Something went wrong while loading. WebGL 2 is required.', () => location.reload())); return; }
-    this.map = new MapView(this.stage.world); this.input = new Input(canvas); this.input.onKey = c => this.key(c); this.input.onClick = b => { this.game?.click(b); this.tour?.click(b); }; this.input.onLock = l => { if (!l && this.tour && !this.tour.mapOpen && this.wasLocked) this.setPause(true); if (!l && this.game && !this.game.result && !this.game.hud.mapOpen && !this.game.cinematic && this.wasLocked) this.setPause(true); this.wasLocked = l; };
+    this.map = new MapView(this.stage.world); this.input = new Input(canvas); this.input.onKey = c => this.key(c); this.input.onClick = b => { this.game?.click(b); this.tour?.click(b); }; this.input.onLock = l => { if (this.book) { this.wasLocked = l; return; } if (!l && this.tour && !this.tour.mapOpen && this.wasLocked) this.setPause(true); if (!l && this.game && !this.game.result && !this.game.hud.mapOpen && !this.game.cinematic && this.wasLocked) this.setPause(true); this.wasLocked = l; };
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.show(S.errorScreen('Graphics stopped', 'Your graphics driver reset. Reload to return, your seat is kept for a minute.', () => location.reload())); });
     this.stage.engine.onDowngrade = q => { this.stage.quality(); this.tip(`Picture quality set to ${q} to keep the game smooth.`); }; this.connect(); this.toMenu(new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 5) ?? ''); this.checkGpu();
     this.ui.addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')) this.audio.play('click', { gain: 0.5 }); }); this.ui.addEventListener('pointerover', e => { const b = (e.target as HTMLElement).closest('.dep'); if (b && !b.contains((e as PointerEvent).relatedTarget as Node)) this.audio.play('hover', { gain: 0.25 }); });
@@ -46,20 +48,26 @@ export class App {
   private early: Parameters<GameSession['onEvent']>[0][] = [];
 
   /** Reloaded after the match ended: go straight to the result instead of leaving the player on the menu. */
-  private lateResult(r: MatchResult) { this.starting++; this.show(F.resultScreen(r, this.map, () => this.net.lobbyAgain(), () => { this.net.leave(); this.toMenu(); }, this.credits)); }
+  private lateResult(r: MatchResult) { this.starting++; this.show(F.resultScreen(r, this.map, () => this.net.lobbyAgain(), () => { this.net.leave(); this.toMenu(); }, this.credits, false, [], this.openBook)); }
 
   // ---------- screens ----------
   private show(el: HTMLElement | null) { this.screen?.remove(); this.screen = el; if (el) this.ui.append(el); }
   tip(t: string, ms = 4500) { const el = h('div', null, t); this.tips.append(el); setTimeout(() => el.remove(), ms); }
-  private openOver(el: HTMLElement) { this.over?.remove(); this.over = el; this.ui.append(el); (el.querySelector('button') as HTMLElement | null)?.focus(); }
-  private closeOver = () => { this.over?.remove(); this.over = null; };
+  private openOver(el: HTMLElement) { if (this.over) this.closeOver(); this.over = el; this.ui.append(el); (el.querySelector('button') as HTMLElement | null)?.focus(); }
+  private closeOver = () => { this.over?.remove(); this.over = null; const b = this.book; this.book = null; if (!b) return; b.done(); this.audio.play('page', { gain: 0.5 }); const g = this.game; if (!g || g.result || !g.reading) return; g.reading = false; if (!this.pause) { this.input.enabled = true; this.input.lock(); } };
+  private book: ReturnType<typeof bookScreen> | null = null;
+  /** The photo book: from the menu, after a match, or in the middle of one, while the night goes on around the reader. */
+  private openBook = () => {
+    if (this.book || this.over) return; const g = this.game, tonight = g?.result?.film ?? g?.film; const b = bookScreen(this.closeOver, { photos: album.list.slice(), points: album.points, film: tonight, newest: !!g }); b.onTurn(() => this.audio.play('page', { gain: 0.45, rate: 0.92 + Math.random() * 0.16 })); this.book = b; this.openOver(b.root); b.focus(); this.audio.play('page', { gain: 0.5 });
+    if (g && !g.result) { g.reading = true; this.input.reset(); this.input.enabled = false; this.input.unlock(); }
+  };
   private applyPrefs = () => { const e = this.stage.engine; e.autoScale = prefs.autoQuality; if (e.quality !== prefs.quality) { e.setQuality(prefs.quality); this.stage.quality(); } else if (this.blurred !== prefs.blur) { e.buildComposer(); e.resize(); } this.blurred = prefs.blur; };
   private blurred = prefs.blur;
   private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs, this.gpu)); private specs = () => this.openOver(S.specsScreen(this.closeOver, this.gpu)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
 
   private toMenu(code = '', err = '') {
     this.starting++; this.solo = null; this.endGame(); if (this.queued) { this.queued = false; this.net.queue(false); } this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('song');
-    const u = this.menuUi = F.menuScreen({ play: () => this.toQueue(), solo: () => this.show(F.soloScreen(o => void this.playSolo(o), () => this.toMenu())), explore: () => this.explore(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, specs: this.specs, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
+    const u = this.menuUi = F.menuScreen({ play: () => this.toQueue(), solo: () => this.show(F.soloScreen(o => void this.playSolo(o), () => this.toMenu())), explore: () => this.explore(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, specs: this.specs, book: this.openBook, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
   }
   /** One person against bots: a private room is opened, set up and started without showing its lobby. */
   private async playSolo(o: Solo) {
@@ -83,13 +91,13 @@ export class App {
   private async begin(m: MatchStart) {
     if (this.game && !this.game.result && this.game.resume(m)) return; // only the connection dropped: carry on, with every held key still held
     const n = ++this.starting; this.endGame(); this.mode = 'game'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.closeOver(); this.early = []; this.audio.music('song', 0.55); this.show(F.waitScreen(m.role));
-    if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map); for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game !== g || !g.result) return; this.audio.music('song', 0.8); this.show(F.resultScreen(g.result, this.map, () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, this.credits, !!this.solo)); };
+    if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map); g.onBook = on => { if (on) this.openBook(); else if (this.book) this.closeOver(); }; for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game !== g || !g.result) return; this.audio.music('song', 0.8); this.show(F.resultScreen(g.result, this.map, () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, this.credits, !!this.solo, album.list.filter(p => p.at >= g.since), this.openBook)); };
     this.show(null); this.input.enabled = true; this.input.lock(); if (!prefs.debug) { const g = this.game, w = setInterval(() => { if (this.game !== g) clearInterval(w); else if (g && !g.cinematic) { clearInterval(w); if (!document.pointerLockElement) this.tip('Click the game to look around with the mouse.'); } }, 300); }
   }
   private finish(r: MatchResult) { this.setPause(false); this.game!.onResult(r); }
-  private endGame() { this.setPause(false); this.input.enabled = false; this.input.unlock(); this.game?.dispose(); this.game = null; this.tour?.dispose(); this.tour = null; this.badge?.root.remove(); this.badge = null; this.wasLocked = false; }
+  private endGame() { if (this.book) this.closeOver(); this.setPause(false); this.input.enabled = false; this.input.unlock(); this.game?.dispose(); this.game = null; this.tour?.dispose(); this.tour = null; this.badge?.root.remove(); this.badge = null; this.wasLocked = false; }
   private setPause(on: boolean) { if (!on) { this.pause?.remove(); this.pause = null; if (this.tour || this.game && !this.game.result) this.input.enabled = true; return; } if (this.pause || !(this.game || this.tour)) return; this.input.enabled = false; this.input.reset(); this.pause = S.pauseScreen({ resume: () => { this.setPause(false); this.input.lock(); }, settings: this.settings, how: this.how, leave: () => { if (!this.tour) this.net.leave(); this.toMenu(); } }, !!this.tour); this.ui.append(this.pause); }
-  private key(c: string) { if (c === 'KeyP') { this.input.unlock(); this.setPause(true); return; } this.game?.key(c); this.tour?.key(c); }
+  private key(c: string) { if (this.book) return; if (c === 'KeyP') { this.input.unlock(); this.setPause(true); return; } this.game?.key(c); this.tour?.key(c); }
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame); const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; this.clock += dt;

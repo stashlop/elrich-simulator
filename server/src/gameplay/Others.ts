@@ -1,5 +1,6 @@
 import { ANIM, DT, FLASH, HEAD_START, LADY_RULE, LIGHT, STILL_RULE } from '../../../shared/constants';
 import { LADY, STILL } from '../../../shared/types';
+import { PHOTO, type Shot } from '../../../shared/photos';
 import { angDiff, clamp } from '../../../shared/rng';
 import { Body } from './Body';
 import type { Match, MPlayer } from './Match';
@@ -27,6 +28,8 @@ abstract class Prowler {
   private busy() { const m = this.m; return m.haunt.anger < 0.7 && (m.haunt.mode === 'hunt' || m.others.some(o => o.id !== this.id && o.here)); }
   appear(f = this.m.haunt.choose()) { const m = this.m; if (!f || !m.haunt.arrive(f, this.open, this.body)) { this.next = m.t + 4; return false; } this.here = true; this.target = f; this.born = m.t; this.stunned = 0; this.begin(f); return true; }
   protected abstract begin(f: MPlayer): void; protected abstract act(): void;
+  /** What a photo taken right now shows. */
+  shot(f: MPlayer): Shot | null { const d = this.gap(f), off = Math.abs(angDiff(Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z), f.camYaw)); return !this.here || d > PHOTO.range || off > PHOTO.view || !(this.sight(f) || this.sight(f, 0.7)) ? null : { of: this.id as 'lady' | 'still', d, off, hunt: this.angry }; }
   flash(f: MPlayer): boolean { if (!this.here || this.gap(f) > FLASH.range || !this.facing(f, 0.75) || !this.sight(f)) return false; this.leave(); return true; }
   tick() {
     const m = this.m; if (m.t < HEAD_START) return; if (!this.here) { if (m.t >= this.next) { if (this.busy()) this.next = m.t + 5; else this.appear(); } return; }

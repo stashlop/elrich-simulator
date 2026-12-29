@@ -1,4 +1,5 @@
 import type { Difficulty, Level, RoleId } from './constants';
+import type { Subject } from './photos';
 
 export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the five characters this is based on; 0 follows the role. */ who: number }
 /** Midnight, or midnight in the rain. It is always dark. */
@@ -16,13 +17,14 @@ export const TWIN = '~';
 export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; /** They sit behind the rider and do not steer. */ back: boolean; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
 export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
-export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean }
+export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film }
+export interface Film { got: number; pts: number }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
 export interface LocationSnapshot { n: number; x: number; z: number; at: number; area: string; heading?: number; trail?: { x: number; z: number; at: number }[] }
 
 export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number }
-export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[] }
+export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[]; /** The photo mission, and who took how many pictures. */ film?: Film & { by: { id: string; name: string; n: number; pts: number }[] } }
 export const REPLAY_STEP = 2;
 export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number }
 
@@ -42,6 +44,8 @@ export type GameEvent =
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'taken'; id: string }
   | { k: 'found'; by: string } | { k: 'ran' }
   | { k: 'flash'; by: string; x: number; z: number; hit: boolean }
+  /** A photo you took shows something that should not be there. `tasks` are the mission pictures it was the first of. */
+  | { k: 'photo'; of: Subject; d: number; hunt: boolean; parts: [string, number][]; tasks: number[] }
   /** The anomaly bursts into dust. */
   | { k: 'poof'; x: number; y: number; z: number; burned: boolean }
   /** Every street light goes out. */

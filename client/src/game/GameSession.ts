@@ -5,9 +5,11 @@ import { ANIM, BIKE, BTN, DOWN, DT, FLASH, HEAD_START, PHASE, ROLES, type RoleId
 import { stepPlayer } from '../../../shared/physics';
 import { BUS_STAND } from '../../../shared/world';
 import { gatePush } from '../../../shared/rules';
+import { PHOTO, TASKS, total } from '../../../shared/photos';
 import { ANOMALY, ELRICH, LADY, STILL, TWIN, type GameEvent, type InputCmd, type LocationSnapshot, type MatchResult, type MatchStart, type SelfState, type Snapshot } from '../../../shared/types';
 import type { Net } from '../multiplayer/Net';
 import type { Input } from './Input';
+import { album, type Photo } from './photos';
 import { prefs } from './prefs';
 import type { Stage } from './Stage';
 import { FACES, resolveLook } from '../characters/looks';
@@ -35,10 +37,11 @@ export class GameSession {
   private callUntil = 0; private ringT = 0; private heartT = 0; private intro = HEAD_START; private skipped: boolean; private cue = -1; result: MatchResult | null = null; private endT = 0; private snapCount = 0; private corr = 0; private gone = false; reconnected: boolean;
   private bed: Bedroom | null = null; private bedLen = 8.5;
   private ghost: Actor; /** A second copy for things only this player sees: in your face, or at the end of the street for a moment. */ private mask: Ghost; /** Whose face jumps at you. */ private grin: Avatar & { rage: number }; private lunge = 9; private glimpseUntil = 0; private darkUntil = 0; private fear = 0; private jolt = 0; private burst = 0; private roll = 0; private fallen = 0; private lying = { x: 0, z: 0, yaw: 0 }; private watch = 0; private open = NaN; private eyeAt = new THREE.Vector3(); private warm = 10;
-  onFinale: () => void = () => {};
+  onFinale: () => void = () => {}; /** The player wants to look at the photo book, or something happens that needs their eyes. */ onBook: (open: boolean) => void = () => {}; /** Looking at the photo book: the legs stand still. */ reading = false;
+  /** This match began at this time by this computer's clock: photos after it are tonight's. */ readonly since: number; private shotAt = -9; private flashing = 0; private focus: Actor | null = null; private taken: { pic: Promise<HTMLCanvasElement>; area: string; clock: string } | null = null;
 
   constructor(private s: Stage, private net: Net, private input: Input, readonly m: MatchStart, ui: HTMLElement, map: MapView) {
-    this.role = m.role; const team = m.players.filter(p => p.id !== ELRICH), mine = team.find(p => p.id === m.you)!, i = team.indexOf(mine); for (const p of m.players) this.actors.set(p.id, new Actor(s, p.id, s.avatar(p.role, p.look, team.indexOf(p)))); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = this.elrichLook;
+    this.since = Date.now() - m.elapsed * 1000 - 3000; this.role = m.role; const team = m.players.filter(p => p.id !== ELRICH), mine = team.find(p => p.id === m.you)!, i = team.indexOf(mine); for (const p of m.players) this.actors.set(p.id, new Actor(s, p.id, s.avatar(p.role, p.look, team.indexOf(p)))); this.me = this.actors.get(m.you)!; s.crowd.elrichLook = this.elrichLook;
     this.ghost = new Actor(s, ANOMALY, new Ghost(s.assets)); this.ghost.heavy = true; this.actors.set(ANOMALY, this.ghost); this.mask = new Ghost(s.assets); this.mask.root.visible = false; this.grin = this.mask; for (const [id, av] of [[LADY, new Lady(s.assets)], [STILL, new Still(s.assets)]] as const) { const a = new Actor(s, id, av); a.heavy = id === STILL; this.actors.set(id, a); this.things.add(a); } this.things.add(this.ghost); for (const a of this.actors.values()) a.crowd = [...this.actors.values()]; this.bikes = new Bikes(s.lib); this.me.chrome = this.bikes.list; s.engine.scene.add(this.mask.root, this.bikes.root, this.burstFx.mesh);
     const sp = s.world.spawns.friends[i] ?? s.world.spawns.friends[0]; this.st = { x: sp.x, y: 0, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: sp.yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: true, hidden: -1, ride: 0, bike: -1, back: false, fuel: 0, anim: 0, down: 0 }; this.prev.set(sp.x, 0, sp.z);
     input.reset(); input.yaw = 1.35; input.pitch = 0.03; this.reconnected = m.elapsed > 3; this.skipped = this.reconnected && m.elapsed > HEAD_START; this.now = m.elapsed;
@@ -49,6 +52,7 @@ export class GameSession {
   private get elrichLook() { return resolveLook('elrich', this.m.players.find(p => p.id === ELRICH)!.look); }
   get cinematic() { return !this.skipped && this.now < this.intro && !this.result; }
   get position() { return this.me.pos; }
+  get film() { return this.snap?.film ?? { got: 0, pts: 0 }; }
   private name(id: string) { return this.m.players.find(p => p.id === id)?.name ?? 'Somebody'; }
 
   // ---------- network ----------
@@ -83,14 +87,15 @@ export class GameSession {
       case 'announce': a.announce(e.text); h.caption('STATION ANNOUNCEMENT: ' + e.text, 9); break;
       case 'sfx': { const at = e.x !== undefined ? { x: e.x, z: e.z! } : undefined; if (e.s === 'steps') { for (let i = 0; i < 6; i++) setTimeout(() => { if (!this.dead) a.play('step' + i, { at, ref: 4, gain: 0.75, rate: 0.7 }); }, i * 330); break; } const map: Record<string, [string, number, number]> = { doorbell: ['doorbell', 1, 10], auto: ['auto', 0.6, 10], scream: ['scream', 1, 16], whisper: ['whisper', 1.1, 3], crying: ['crying', 0.9, 12], howl: ['howl', 0.5, 10], choke: ['choke', 0.8, 10] }, [n, g, ref] = map[e.s] ?? [e.s, 0.7, 10]; a.play(n, { gain: g, at, ref }); if (e.s === 'scream') this.jolt = Math.max(this.jolt, 0.45); break; }
       case 'bike': { this.bikes.set(e.i, { x: e.x, z: e.z, yaw: e.yaw, by: e.by, back: e.back }); if (e.by === this.m.you && this.st.bike !== e.i || e.back === this.m.you) this.swing = 0.45; break; }
-      case 'phase': if (e.p !== 'go') { h.toast('IT IS GETTING STRONGER', PHASE.says[e.p] ?? '', 'bad'); a.play('swell', { gain: 0.45, rate: 0.8 }); break; } if (this.st.down === 0) h.toast('BIKES', 'Two are parked beside the bus stand. Press E to ride. There is room for one more behind you. Everything out here can hear the engine.', 'info'); h.banner('FIND ELRICH', 'Stay close together. Something else is looking for you.', 3.6); a.play('open', { gain: 0.6 }); break;
+      case 'phase': if (e.p !== 'go') { h.toast('IT IS GETTING STRONGER', PHASE.says[e.p] ?? '', 'bad'); a.play('swell', { gain: 0.45, rate: 0.8 }); break; } if (this.st.down === 0) h.toast('BIKES', 'Two are parked beside the bus stand. Press E to ride. There is room for one more behind you. Everything out here can hear the engine.', 'info'); h.banner('FIND ELRICH', 'Stay close together. Something else is looking for you.', 3.6); a.play('open', { gain: 0.6 }); setTimeout(() => { if (!this.dead && !this.result) h.toast('PHOTO MISSION', `Photograph what walks here with the right mouse button. ${TASKS.length} pictures to get tonight. Press B for your photo book.`, 'dad'); }, 11000); break;
       case 'scare': { const a = e.by ? this.actors.get(e.by) : undefined; this.grin = a && this.things.has(a) ? a.av as Lady | Still : this.mask; this.scare(e.s); break; }
       case 'down': a.play('scream', { gain: 0.45, rate: 0.8 }); h.banner(`${this.name(e.id).toUpperCase()} IS DOWN`, 'Get to them and hold E.', 2.4, 'bad'); break;
       case 'up': h.toast('BACK ON THEIR FEET', e.id === this.m.you ? `${this.name(e.by) === e.by ? e.by : e.by} got you up. Move.` : `${e.by} got ${this.name(e.id)} up.`, 'good'); a.play('spotted', { gain: 0.4 }); if (e.id === this.m.you) this.fallen = 0; break;
       case 'taken': if (e.id !== this.m.you) a.play('howl', { gain: 0.5, rate: 0.7 }); break;
       case 'found': h.banner('YOU FOUND HIM', e.by ? `${e.by} has Elrich by the hand. Take him home, all of you.` : 'Take him home, all of you.', 4, 'good'); a.play('spotted', { gain: 0.8 }); break;
       case 'ran': h.banner('ELRICH RAN OFF', 'He was alone for too long. Find him again.', 3.4, 'bad'); a.play('crying', { gain: 0.5 }); break;
-      case 'flash': { const mine = e.by === this.m.you, d = Math.hypot(e.x - this.me.pos.x, e.z - this.me.pos.z); a.play('camera', { gain: 0.9, at: mine ? undefined : { x: e.x, z: e.z }, ref: 8 }); if (mine) { this.burst = 1; h.white(0.85); } else if (d < 25) h.white(0.25); if (e.hit) a.play('scream', { gain: 0.7, rate: 1.4, at: mine ? undefined : { x: e.x, z: e.z }, ref: 12 }); break; }
+      case 'flash': { const mine = e.by === this.m.you, d = Math.hypot(e.x - this.me.pos.x, e.z - this.me.pos.z); if (!mine) a.play('camera', { gain: 0.9, at: { x: e.x, z: e.z }, ref: 8 }); if (mine) { if (t - this.shotAt > 2) this.shutter(); } else if (d < 25) h.white(0.25); if (e.hit) a.play('scream', { gain: 0.7, rate: 1.4, at: mine ? undefined : { x: e.x, z: e.z }, ref: 12 }); break; }
+      case 'photo': void this.keep(e); break;
       case 'poof': this.poof(e); break;
       case 'blackout': this.darkUntil = t + e.ms / 1000; a.play('choke', { gain: 0.8 }); a.play('thump', { gain: 0.9, rate: 0.7 }); break;
       case 'glimpse': this.show(e.x, e.z, Math.atan2(this.me.pos.x - e.x, this.me.pos.z - e.z)); this.glimpseUntil = t + e.ms / 1000; a.play('sting', { gain: 0.12, rate: 0.6 }); break;
@@ -101,20 +106,35 @@ export class GameSession {
   /** The things that make you jump. With camera shake switched off they stay, but without the shaking. */
   private scare(s: 'down' | 'reveal' | 'taken') {
     const a = this.s.audio; a.hush(); a.play('hit', { gain: s === 'reveal' ? 0.6 : 0.9 }); if (s === 'reveal') { a.play('sting', { gain: 0.8, rate: 1.1 }); this.jolt = 1; this.kick = 1; return; }
-    a.play('sting', { gain: 1 }); a.play('scream', { gain: 0.8, rate: 1.15 }); this.lunge = 0; this.kick = 2; this.jolt = 1; this.fallen = 0; this.hud.toggleMap(false); this.hud.toggleChat(false); if (this.input.enabled) this.input.lock(); if (s === 'taken') { this.hud.black(2.6); this.eyeAt.copy(this.s.engine.camera.position); }
+    a.play('sting', { gain: 1 }); a.play('scream', { gain: 0.8, rate: 1.15 }); this.lunge = 0; this.kick = 2; this.jolt = 1; this.fallen = 0; this.onBook(false); this.hud.toggleMap(false); this.hud.toggleChat(false); if (this.input.enabled) this.input.lock(); if (s === 'taken') { this.hud.black(2.6); this.eyeAt.copy(this.s.engine.camera.position); }
   }
   private dad() { const t = 'Beta, Elrich station varun nighala aahe. Phone uchalat nahi. Tyala shodha!'; this.hud.caption('ELRICH’S DAD: “' + t + '”', 6); this.s.audio.say(t, 150, 0.95, 0.7); }
-  onResult(r: MatchResult) { this.result = r; this.endT = 0; this.input.enabled = false; this.input.unlock(); const h = this.hud; h.call(false); h.toggleMap(false); h.toggleChat(false); h.cinema(true); this.s.audio.hush(); this.s.audio.music(null); if (r.winner === 'friends') setTimeout(() => this.s.audio.play('victory', { gain: 0.35, rate: 0.8 }), 900); else if (r.winner === 'anomaly') { this.s.audio.play('sting', { gain: 0.9, rate: 0.7 }); } this.input.yaw = 0; this.mask.root.visible = false; this.lunge = 9; this.pace = 0; this.grin = this.mask; const c = this.actors.get(ELRICH + TWIN); if (c) { c.dispose(); this.actors.delete(c.id); } for (const a of this.actors.values()) a.torch = a.rage = false; }
+  onResult(r: MatchResult) { this.onBook(false); this.result = r; this.endT = 0; this.input.enabled = false; this.input.unlock(); const h = this.hud; h.call(false); h.toggleMap(false); h.toggleChat(false); h.cinema(true); this.s.audio.hush(); this.s.audio.music(null); if (r.winner === 'friends') setTimeout(() => this.s.audio.play('victory', { gain: 0.35, rate: 0.8 }), 900); else if (r.winner === 'anomaly') { this.s.audio.play('sting', { gain: 0.9, rate: 0.7 }); } this.input.yaw = 0; this.mask.root.visible = false; this.lunge = 9; this.pace = 0; this.grin = this.mask; const c = this.actors.get(ELRICH + TWIN); if (c) { c.dispose(); this.actors.delete(c.id); } for (const a of this.actors.values()) a.torch = a.rage = false; }
 
   // ---------- player actions ----------
   key(c: string) {
     if (this.result || this.cinematic) return; const h = this.hud;
     if (h.chatOpen && /^Digit[1-8]$/.test(c)) { this.net.chat(+c[5] - 1); h.toggleChat(false); return; }
-    switch (c) { case 'KeyL': this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else this.shoot(); break; case 'KeyH': this.net.action({ a: 'hide' }); break; case 'KeyV': this.markAhead(); break; }
+    switch (c) { case 'KeyL': this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else this.shoot(); break; case 'KeyH': this.net.action({ a: 'hide' }); break; case 'KeyB': this.onBook(true); break; case 'KeyV': this.markAhead(); break; }
   }
-  click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen) return; if (this.st.down === 2) this.watch += b === 2 ? -1 : 1; else if (b === 0) this.key('KeyL'); else if (b === 2) this.shoot(); else if (b === 1) this.markAhead(); }
+  click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen || this.reading) return; if (this.st.down === 2) this.watch += b === 2 ? -1 : 1; else if (b === 0) this.key('KeyL'); else if (b === 2) this.shoot(); else if (b === 1) this.markAhead(); }
   /** The camera flash: stops the anomaly for a moment, if it is in front of you and close. */
-  private shoot() { if (this.st.down || (this.snap?.friend.flashCd ?? 0) > 0) return; this.net.action({ a: 'flash' }); }
+  private shoot() {
+    const s = this.st, c = this.s.engine.camera; if (s.down || s.hidden >= 0 || s.frozen || this.net.status !== 'online' || this.now - this.shotAt < 1.5 || (this.snap?.friend.flashCd ?? 0) > 0) return; this.net.action({ a: 'flash' }); this.shotAt = this.now; this.shutter();
+    // the phone focuses on whatever stands nearest to the middle of the picture. The server decides afterwards whether that counts
+    let best = 9; this.focus = null; for (const a of [...this.things, ...this.elrichs()]) { if (!a.visible) continue; const x = a.pos.x - c.position.x, z = a.pos.z - c.position.z, d = Math.hypot(x, z), q = Math.atan2(x, z) - this.input.yaw, k = Math.abs(Math.atan2(Math.sin(q), Math.cos(q))) + d * 0.004, r = this.things.has(a) ? k : k + 1; /* somebody who looks like Elrich only if nothing else is there */ if (d < PHOTO.range + 3 && k < PHOTO.view + 0.12 && r < best) { best = r; this.focus = a; } }
+    const f = this.focus as Actor | null, d = f ? f.pos.distanceTo(c.position) : 0, fov = f ? Math.max(9, Math.min(62, 2 * Math.atan(1.75 / d) * 180 / Math.PI)) : 55, p = this.me.pos; let at: THREE.Vector3 | null = null;
+    if (f) { /* a badly aimed picture has it off to one side */ const q = Math.atan2(f.pos.x - c.position.x, f.pos.z - c.position.z), off = Math.atan2(Math.sin(this.input.yaw - q), Math.cos(this.input.yaw - q)), y = q + Math.max(-0.2, Math.min(0.2, off * 0.6)) * fov * Math.PI / 180; at = new THREE.Vector3(c.position.x + Math.sin(y) * d, f.pos.y + 1.12, c.position.z + Math.cos(y) * d); }
+    this.flashing = 2; this.taken = { pic: this.s.engine.photo(at, fov, this.me.av.root), area: this.s.world.areaName(p.x, p.z), clock: this.late12() };
+  }
+  /** The click, the light and the white in your eyes. */
+  private shutter() { this.burst = 1; this.s.audio.play('camera', { gain: 0.9 }); this.hud.white(0.85); }
+  private late12() { return `12:${String(Math.min(59, Math.floor(this.now / 60))).padStart(2, '0')} AM`; }
+  /** The server says the last photo shows something: into the book with it. */
+  private async keep(e: Extract<GameEvent, { k: 'photo' }>) {
+    const t = this.taken; this.taken = null; if (!t) return; const pic = await new Promise<Blob | null>(r => void t.pic.then(c => c.toBlob(r, 'image/jpeg', 0.88))); if (!pic) return; const p: Photo = { at: Date.now(), of: e.of, d: e.d, hunt: e.hunt, parts: e.parts, area: t.area, clock: t.clock, pic };
+    void album.add(p).then(ok => { if (!ok && !this.dead) this.hud.toast('PHOTO NOT SAVED', 'This browser keeps it only until you close the game.', 'bad'); }); if (this.dead) return; this.hud.print(p, total(e.parts)); this.s.audio.play(e.tasks.length ? 'spotted' : 'notify', { gain: 0.45 });
+  }
   private answer() { if (this.callUntil) this.net.action({ a: 'answer' }); }
   /** Marks the wall or road under the crosshair. */
   private markAhead() { const p = this.me.pos, y = this.input.yaw, R = 60, k = this.s.world.raycast(p.x, 1.6, p.z, p.x + Math.sin(y) * R, 1.4, p.z + Math.cos(y) * R); this.net.action({ a: 'mark', x: p.x + Math.sin(y) * R * k, z: p.z + Math.cos(y) * R * k }); }
@@ -122,7 +142,7 @@ export class GameSession {
 
   // ---------- frame ----------
   private tick() {
-    const cine = this.cinematic; let b = cine || this.hud.mapOpen ? 0 : this.input.sample(); if (this.st.frozen) b = 0; const c: InputCmd = { seq: ++seq, b, yaw: this.input.yaw }; this.lastB = b; this.prev.set(this.st.x, this.st.y, this.st.z); this.sim(c); this.pending.push(c); if (this.pending.length > 90) this.pending.shift(); this.net.input([c]);
+    const cine = this.cinematic; let b = cine || this.hud.mapOpen || this.reading ? 0 : this.input.sample(); if (this.st.frozen) b = 0; const c: InputCmd = { seq: ++seq, b, yaw: this.input.yaw }; this.lastB = b; this.prev.set(this.st.x, this.st.y, this.st.z); this.sim(c); this.pending.push(c); if (this.pending.length > 90) this.pending.shift(); this.net.input([c]);
   }
   private localAnim(): number { const s = this.st, sv = this.snap?.self.anim ?? 0; if (s.down) return ANIM.down; if (s.bike >= 0) return s.back ? ANIM.pillion : ANIM.bike; if (HOLD.has(sv)) return sv; if (s.hidden >= 0) return ANIM.hide; if (s.frozen) return ANIM.folded; if (s.ride > 0) return ANIM.ride; if (!s.ground) return ANIM.jump; const v = Math.hypot(s.vx, s.vz); if (this.lastB & BTN.crouch) return v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle; return v < 0.4 ? ANIM.idle : s.tired ? ANIM.tired : v < 2.3 ? ANIM.walk : v < 5.4 ? ANIM.jog : ANIM.sprint; }
 
@@ -157,7 +177,9 @@ export class GameSession {
     if (this.cinematic && !this.bed && this.warm <= 0 && this.mask.root.visible) { const c = e.camera; e.torch(0, TP.copy(c.position), V.copy(this.mask.root.position).setY(1.5).sub(c.position).normalize(), 0.7, false); return; }
     if (!this.cinematic && this.lunge < 1) { const c = e.camera; c.getWorldDirection(V); e.shaky = Math.random() < 0.3 ? 0.2 : 1; e.torch(0, TP.copy(c.position).addScaledVector(V, -0.3).setY(c.position.y - 0.35), V.setY(V.y + 0.25).normalize(), /* they are pale, the anomaly is black */ this.grin === this.mask ? 0.4 : this.grin instanceof Lady ? 0.075 : 0.045, false); return; }
     /* a torch that fell lies there and shines along the ground */ const fell = (i: number, x: number, z: number, yaw: number) => e.torch(i, TP.set(x + Math.cos(yaw) * 0.45, 0.24, z - Math.sin(yaw) * 0.45), V.set(Math.sin(yaw), 0.16, Math.cos(yaw)).normalize(), 0.34); if (this.st.down === 1) fell(0, this.lying.x, this.lying.z, this.lying.yaw);
-    let i = 1; for (const a of this.actors.values()) if (a.lit) { if (a === this.me && !this.cinematic) a.shine(e, 1 + this.burst * 14); else a.cast(e, a === this.me ? 0 : i++); } else if (a !== this.me && a.visible && a.torch && a.anim === ANIM.down) fell(i++, a.pos.x, a.pos.z, a.yaw);
+    let i = 1; for (const a of this.actors.values()) if (a.lit) { if (a === this.me && !this.cinematic) a.shine(e, 1 + this.burst * 14); else a.cast(e, a === this.me ? 0 : i++); } else if (a === this.me && this.burst > 0.05 && !this.cinematic && !this.flashing) { /* the flash works without the torch */ const c = e.camera; c.getWorldDirection(V); e.torch(0, TP.copy(c.position).setY(c.position.y - 0.12), V, this.burst * 3, false); } else if (a !== this.me && a.visible && a.torch && a.anim === ANIM.down) fell(i++, a.pos.x, a.pos.z, a.yaw);
+    // the picture itself is metered: whatever is in focus gets the right amount of light, near or far
+    if (this.flashing && --this.flashing) { const c = e.camera, f = this.focus, d = f ? f.pos.distanceTo(c.position) : 8; if (f) V.copy(f.pos).setY(f.pos.y + 1.1).sub(c.position).normalize(); else c.getWorldDirection(V); e.shaky = 1; e.torch(0, TP.copy(c.position).setY(c.position.y + 0.1), V, Math.max(0.05, Math.min(4, /* it is black, everybody else is pale */ (!f || f === this.ghost ? 1.5 : 0.6) * (d / 7) ** 1.15)), false); }
     /* flames light the street around them */ const b = this.burstFx; if (b.glow > 0 && i < 4) e.torch(3, TP.copy(b.at).setY(b.at.y + 3.4), V.set(0.02, -1, 0), b.glow * (0.32 + 0.2 * Math.random()), false);
   }
   /** Through the player's own eyes. */
@@ -229,7 +251,7 @@ export class GameSession {
       const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z), down = a.visible && a.anim === ANIM.down; team.push({ p: q, status: !a.visible ? 'missing' : down ? `down, ${a.down}s left` : this.statusOf(a.anim), dist: a.visible ? d : NaN, bad: !a.visible ? 2 : down ? 1 : 0 }); if (!a.visible) continue;
       items.push({ x: a.pos.x, z: a.pos.z, kind: down ? 'down' : 'mate', yaw: a.yaw, color: MATE_COLOR[q.role!], label: q.name }); if (down) d > 3 && add(q.id, a.pos.x, a.pos.y + 0.9, a.pos.z, `HELP ${q.name.toUpperCase()}`, 'down', `${a.down}s · ${Math.round(d)} m`, a.bubble, true); else if ((d > 1 && d < 40) || a.bubble) add(q.id, a.pos.x, a.pos.y + 2.05, a.pos.z, q.name, 'mate', undefined, a.bubble); }
     const f = sn?.friend, st = this.st, L2 = st.down === 2 ? this.standing() : [], over = L2.length ? this.name(L2[((this.watch % L2.length) + L2.length) % L2.length].id) : '';
-    this.hud.shock(this.lunge < 0.85); this.hud.setLabels(L); this.hud.update({ stamina: st.stamina, tired: st.tired, crouch: this.input.crouch, ...(st.bike >= 0 ? { fuel: Math.ceil(st.fuel / BIKE.tank * 100) } : {}), late: `12:${String(Math.min(59, Math.floor(this.now / 60))).padStart(2, '0')} AM`, clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : f?.gateBlocked ? 'The watchman shakes his head. Not without Elrich.' : f?.hideLeft ? `E  Come out   ${Math.ceil(f.hideLeft)}s` : sn?.prompt, hold: f?.hold ?? 0, what: f?.what, flashCd: f?.flashCd ?? 0, flashMax: FLASH.pause, goal: this.goal(), down: !cine && st.down && this.lunge > 0.9 ? { taken: st.down === 2, left: f?.left ?? 0, max: DOWN.bleed[0], help: f?.help ?? 0, over } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items }, dt);
+    this.hud.shock(this.lunge < 0.85); this.hud.setLabels(L); this.hud.update({ stamina: st.stamina, tired: st.tired, crouch: this.input.crouch, ...(st.bike >= 0 ? { fuel: Math.ceil(st.fuel / BIKE.tank * 100) } : {}), film: sn?.film, late: this.late12(), clock: sn?.clock ?? this.m.settings.minutes * 60, head: sn ? Math.max(0, HEAD_START - this.now) : HEAD_START, prompt: cine ? undefined : f?.gateBlocked ? 'The watchman shakes his head. Not without Elrich.' : f?.hideLeft ? `E  Come out   ${Math.ceil(f.hideLeft)}s` : sn?.prompt, hold: f?.hold ?? 0, what: f?.what, flashCd: f?.flashCd ?? 0, flashMax: FLASH.pause, goal: this.goal(), down: !cine && st.down && this.lunge > 0.9 ? { taken: st.down === 2, left: f?.left ?? 0, max: DOWN.bleed[0], help: f?.help ?? 0, over } : null, team, me: { x: p.x, z: p.z, yaw: this.input.yaw }, items }, dt);
     const g = this.s.engine; this.hud.debug(prefs.debug ? `${(1000 / g.frameMs).toFixed(0)} fps  ${g.frameMs.toFixed(1)} ms  ${g.quality}\ncalls ${g.renderer.info.render.calls}  tris ${(g.renderer.info.render.triangles / 1000).toFixed(0)}k\nrtt ${this.net.rtt.toFixed(0)} ms  unacked ${this.pending.length}  corr ${(this.corr * 100).toFixed(1)} cm\npos ${p.x.toFixed(1)}, ${p.z.toFixed(1)}  ${W.areaName(p.x, p.z)}\nt ${this.now.toFixed(1)}  snaps ${this.snapCount}` : '');
   }
   private statusOf(a: number) { return a === ANIM.search ? 'searching' : a === ANIM.bike || a === ANIM.pillion ? 'riding' : a === ANIM.hide ? 'hiding' : a === ANIM.sprint ? 'running' : a === ANIM.idle || a === ANIM.folded ? 'standing' : a === ANIM.tired ? 'exhausted' : 'moving'; }

@@ -1,11 +1,12 @@
 import { ANIM, BIKE, BTN, CCTV, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HIDE_MAX, HOME, LOCATION_INTERVAL, MEDIC_SAYS, QUICK_CHAT, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
-import type { EntityState, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, Look, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
+import type { EntityState, Film, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, Look, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
 import { ANOMALY, ELRICH, REPLAY_STEP, TWIN } from '../../../shared/types';
 import { stepPlayer } from '../../../shared/physics';
 import { gatePush } from '../../../shared/rules';
 import { World, type Dest } from '../../../shared/world';
 import { NavGrid } from '../../../shared/nav';
 import { Ambient } from '../../../shared/ambient';
+import { PHOTO, TASKS, count, score, total } from '../../../shared/photos';
 import { angDiff, clamp } from '../../../shared/rng';
 import { LocationTracker } from '../location/LocationTracker';
 import { standing } from './Body';
@@ -28,7 +29,7 @@ function parking(w: World, nav: NavGrid, D: Float32Array) {
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
   hold: { anim: number; until: number }; chaiCd: number; /** What E is being held for: a hiding place or a fallen friend. */ hold2: { spot: number; mate: string; p: number } | null; seesUntil: number; bubble: { text: string; until: number } | null; chatCd: number; careCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean; torchDead: number; rideCd: number; camCd: number; flashCd: number;
-  /** Seconds left while down. */ bleed: number; downs: number; help: number; safeUntil: number; hideUntil: number; hideExit: { x: number; z: number }; far: number; searches: number; revives: number; burned: number; path: number[];
+  /** Seconds left while down. */ bleed: number; downs: number; help: number; safeUntil: number; hideUntil: number; hideExit: { x: number; z: number }; far: number; searches: number; revives: number; burned: number; path: number[]; /** Photos that show something, and their points. */ photos: number; points: number;
 }
 type Send = (id: string, ev: 'snap' | 'ev' | 'result' | 'start', data: unknown) => void;
 const ELRICH_LOOK = { who: 1, skin: 1, hair: 4, hairColor: '#14100e', top: 0, topColor: '#6fa6dc', topAccent: '#6fa6dc', pattern: 7, bottom: 0, bottomColor: '#1b1c20', shoeColor: '#3c4b5c', beard: 3, glasses: 0, bag: true, build: 0 } as Look;
@@ -41,13 +42,13 @@ export class Match {
   readonly tracker: LocationTracker; nextLoc = HEAD_START + 8; private call: { until: number; to: string } | null = null; locations: LocationSnapshot[] = [];
   /** How sure the one with the best view is that this is Elrich, 0 to 100. */ alert = 0; private lastSeen = -99; private spottedUntil = -99; private spotCd = new Map<number, number>(); /** Which of the two ids the real Elrich is using. */ private twin = false; private path: number[] = [];
   readonly stats: MatchStats = { time: 0, distanceKm: 0, locationUpdates: 0, searches: 0, knocks: 0, revives: 0, taken: 0, hunts: 0, burned: 0, flashes: 0, ran: 0, events: 0 }; private fixes: MatchResult['fixes'] = []; private falls: MatchResult['spots'] = [];
-  private lobby: LobbyPlayer[];
+  private lobby: LobbyPlayer[]; /** The team's photo mission. */ readonly film: Film = { got: 0, pts: 0 };
 
   constructor(lobby: LobbyPlayer[], readonly settings: RoomSettings, private send: Send, private onEnd: (r: MatchResult) => void) {
     const s = sharedWorld(); this.world = s.world; this.nav = s.nav; this.ambient = s.ambient; this.dest = this.world.dests[clamp(settings.destination | 0, 0, this.world.dests.length - 1)]; this.field = s.fields.get(this.dest.id)!;
     const e = this.world.spawns.elrich; this.D0 = this.nav.distAt(this.field, e.x, e.z);
     this.friends = lobby.map((p, i) => { const sp = this.world.spawns.friends[i % this.world.spawns.friends.length];
-      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, careCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
+      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, careCd: 0, markCd: 0, gate: false, torch: settings.time === 'night', torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], photos: 0, points: 0, brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
     this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z)); this.lost = new Lost(this); this.haunt = new Haunt(this); this.others = [new Lady(this), new Still(this)]; this.bikes = s.bikes.map(b => ({ ...b, by: '', back: '', fuel: BIKE.tank })); this.director = new EventDirector(this);
     this.lobby = [...lobby, { id: ELRICH, name: 'Elrich', role: 'elrich', ready: true, host: false, connected: true, bot: true, look: ELRICH_LOOK }]; for (const p of this.friends) this.sendStart(p.id);
   }
@@ -141,7 +142,15 @@ export class Match {
     const h = this.world.hides[id], s = p.st; s.hidden = id; p.hideExit = { x: h.ox, z: h.oz }; s.x = h.x; s.z = h.z; s.y = 0; s.vx = s.vz = 0; p.hideUntil = this.t + HIDE_MAX;
   }
   unhide(p: MPlayer) { const s = p.st; if (s.hidden < 0) return; this.spotCd.set(s.hidden, this.t + HIDE_AGAIN); s.hidden = -1; s.x = p.hideExit.x; s.z = p.hideExit.z; }
-  private flash(p: MPlayer) { if (p.flashCd > this.t || p.st.hidden >= 0) return; p.flashCd = this.t + FLASH.pause; this.stats.flashes++; this.act(p, ANIM.grab, 0.5); const hit = [this.haunt, ...this.others].filter(o => o.flash(p)).length > 0; for (const f of this.friends) if (Math.hypot(f.st.x - p.st.x, f.st.z - p.st.z) < 70) this.ev(f, { k: 'flash', by: p.id, x: p.st.x, z: p.st.z, hit }); }
+  private flash(p: MPlayer) { if (p.flashCd > this.t || p.st.hidden >= 0) return; p.flashCd = this.t + FLASH.pause; this.stats.flashes++; this.act(p, ANIM.grab, 0.5); this.photo(p); const hit = [this.haunt, ...this.others].filter(o => o.flash(p)).length > 0; for (const f of this.friends) if (Math.hypot(f.st.x - p.st.x, f.st.z - p.st.z) < 70) this.ev(f, { k: 'flash', by: p.id, x: p.st.x, z: p.st.z, hit }); }
+
+  /** Judged before the flash drives anything away. A bot has no picture to show for it, so its flashes are not photos. */
+  private photo(p: MPlayer) {
+    if (p.bot) return; const best = [this.haunt, ...this.others].map(o => o.shot(p)).filter(s => !!s).map(s => ({ s, parts: score(s) })).sort((a, b) => total(b.parts) - total(a.parts))[0]; if (!best) return;
+    const { s, parts } = best, tasks = TASKS.flatMap((t, i) => (t.is(s) && !(this.film.got >> i & 1) ? [i] : [])); for (const i of tasks) { this.film.got |= 1 << i; parts.push([`Mission: ${TASKS[i].name}`, PHOTO.first]); } const n = count(this.film.got); if (tasks.length && n === TASKS.length) parts.push(['All six pictures', PHOTO.all]);
+    const pts = total(parts); this.film.pts += pts; p.photos++; p.points += pts; this.ev(p, { k: 'photo', of: s.of, d: Math.round(s.d * 10) / 10, hunt: s.hunt, parts, tasks });
+    if (tasks.length) for (const f of this.friends) if (f !== p) this.ev(f, { k: 'toast', title: `PHOTO MISSION ${n} OF ${TASKS.length}`, text: `${p.name} got “${TASKS[tasks[tasks.length - 1]].name}”. ${pts} points for the team.`, tone: 'good' });
+  }
 
   action(id: string, a: { a: string; x?: number; z?: number }) {
     const p = this.get(id); if (!p || this.over || p.st.frozen || !a) return; if (a.a === 'answer' && this.call) return this.answerCall(p); if (p.st.down) return;
@@ -227,7 +236,7 @@ export class Match {
   /** Per-recipient snapshot: filtering happens here, on the server, before anything is serialised. */
   snapshotFor(p: MPlayer): Snapshot {
     const ents: EntityState[] = []; for (const q of this.friends) if (q !== p && q.st.down < 2) ents.push({ ...this.ent(q.id, q.st, this.animOf(q), q.bubble), ...(this.shining(q) ? { torch: true } : {}), ...(q.st.down ? { down: Math.ceil(q.bleed) } : {}), ...(q.st.back ? { on: this.bikes[q.st.bike].by } : {}) }); ents.push(...this.unknown(p));
-    const s = p.st, H = this.haunt, e = this.lost.at; return { t: this.t, ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), fuel: r4(s.fuel), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p),
+    const s = p.st, H = this.haunt, e = this.lost.at; return { t: this.t, ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), fuel: r4(s.fuel), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: Math.max(0, HEAD_START - this.t), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p), film: this.film,
       friend: { hold: p.hold2 ? clamp(p.hold2.p, 0, 1) : 0, ...(p.hold2 ? { what: p.hold2.mate ? 'revive' as const : 'search' as const } : {}), flashCd: Math.max(0, p.flashCd - this.t), gateBlocked: p.gate, gateOpen: this.gateOpen, hideLeft: s.hidden >= 0 ? Math.max(0, p.hideUntil - this.t) : 0, left: s.down === 1 ? Math.max(0, p.bleed) : 0, help: p.help, fear: Math.max(H.fear(p), ...this.others.map(o => o.fear(p))), phase: H.phase, hunted: (H.mode === 'hunt' && H.target === p) || this.others.some(o => o.hunting(p)), lead: this.lost.leader === p, home: this.lost.found ? Math.round(this.nav.distAt(this.field, e.x, e.z)) : 0 } };
   }
   /** Elrich, his double and the anomaly, each only while this player can see them. Ids and order say nothing about which Elrich is real. */
@@ -238,12 +247,12 @@ export class Match {
   private broadcast() { for (const p of this.friends) if (!p.bot && p.connected) this.send(p.id, 'snap', this.snapshotFor(p)); }
   /** A few titles from what each person really did. */
   private awards(): MatchResult['awards'] {
-    const out: MatchResult['awards'] = [], top = (k: 'far' | 'searches' | 'revives' | 'burned' | 'downs') => this.friends.reduce((a, b) => (b[k] > a[k] ? b : a)), add = (p: MPlayer, title: string, why: string) => { if (!out.some(o => o.name === p.name)) out.push({ name: p.name, title, why }); }, times = (n: number) => (n === 1 ? 'once' : n + ' times');
-    const a = top('revives'), b = top('burned'), c = top('downs'), d = top('searches'), e = top('far'); if (a.revives) add(a, 'Guardian Angel', `got somebody back up ${times(a.revives)}`); if (b.burned > 1.5) add(b, 'Torch Bearer', `held the light on it for ${Math.round(b.burned)} seconds`); if (c.downs) add(c, 'Its Favourite', `knocked down ${times(c.downs)}`); if (d.searches) add(d, 'Dustbin Inspector', `searched ${d.searches} hiding ${d.searches === 1 ? 'place' : 'places'}`); add(e, 'Marathon Runner', `covered ${Math.round(e.far)} m`); return out;
+    const out: MatchResult['awards'] = [], top = (k: 'far' | 'searches' | 'revives' | 'burned' | 'downs' | 'points') => this.friends.reduce((a, b) => (b[k] > a[k] ? b : a)), add = (p: MPlayer, title: string, why: string) => { if (!out.some(o => o.name === p.name)) out.push({ name: p.name, title, why }); }, times = (n: number) => (n === 1 ? 'once' : n + ' times');
+    const a = top('revives'), b = top('burned'), c = top('downs'), d = top('searches'), e = top('far'), g = top('points'); if (a.revives) add(a, 'Guardian Angel', `got somebody back up ${times(a.revives)}`); if (b.burned > 1.5) add(b, 'Torch Bearer', `held the light on it for ${Math.round(b.burned)} seconds`); if (g.photos) add(g, 'Night Photographer', `took ${g.photos} ${g.photos === 1 ? 'photo' : 'photos'} worth ${g.points} points`); if (c.downs) add(c, 'Its Favourite', `knocked down ${times(c.downs)}`); if (d.searches) add(d, 'Dustbin Inspector', `searched ${d.searches} hiding ${d.searches === 1 ? 'place' : 'places'}`); add(e, 'Marathon Runner', `covered ${Math.round(e.far)} m`); return out;
   }
   finish(winner: MatchResult['winner'], reason: string) {
     if (this.over) return; this.log(); this.broadcast(); this.over = true; const s = this.stats, last = this.falls[this.falls.length - 1]; s.time = Math.round(this.t); s.distanceKm = Math.round(Math.max(...this.friends.map(f => f.far)) / this.D0 * DISPLAY_KM * 10) / 10;
-    const r: MatchResult = this.result = { winner, reason, stats: s, alive: this.up.map(f => f.id), names: Object.fromEntries([['elrich', ROLES.elrich.name], ...this.friends.map(p => [p.role, p.name])]), at: winner === 'friends' || !last ? { x: this.lost.at.x, z: this.lost.at.z } : { x: last.x, z: last.z }, paths: Object.fromEntries([['elrich', this.path], ...this.friends.map(p => [p.role, p.path] as [string, number[]])]), fixes: this.fixes, spots: this.falls, awards: this.awards() };
+    const r: MatchResult = this.result = { winner, reason, stats: s, alive: this.up.map(f => f.id), names: Object.fromEntries([['elrich', ROLES.elrich.name], ...this.friends.map(p => [p.role, p.name])]), at: winner === 'friends' || !last ? { x: this.lost.at.x, z: this.lost.at.z } : { x: last.x, z: last.z }, paths: Object.fromEntries([['elrich', this.path], ...this.friends.map(p => [p.role, p.path] as [string, number[]])]), fixes: this.fixes, spots: this.falls, awards: this.awards(), film: { ...this.film, by: this.friends.filter(p => p.photos).sort((a, b) => b.points - a.points).map(p => ({ id: p.id, name: p.name, n: p.photos, pts: p.points })) } };
     for (const p of this.friends) if (!p.bot) this.send(p.id, 'result', r); this.onEnd(r);
   }
 }

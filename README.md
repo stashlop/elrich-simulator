@@ -55,6 +55,23 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 
 If blood creeps in from the edges of the picture and the crickets go quiet, it is close.
 
+### The photo mission
+
+The camera flash takes a real photo. Every picture of the anomaly, the woman or the plaster figure goes into your **photo book**, a flip book you open with `B` during a match or from the menu. Turn the pages with the arrow keys, the mouse wheel or a click, or press **Flick through** to run them all.
+
+| In the picture | Points |
+|---|---|
+| The anomaly | 100 |
+| The crying woman or the plaster figure | 150 |
+| The anomaly looking like Elrich (from 14 metres or closer) | 200 |
+| How close you were | up to 100 |
+| It was hunting | 100 |
+| Well aimed | 50 |
+
+Your team also has six pictures to get in one night: the anomaly, the anomaly within 5 metres, the anomaly while it hunts, the anomaly looking like Elrich, the woman, and the plaster figure. The first of each pays 150 extra, and all six pay 500. The flash still needs its 40 seconds, so choose between a good picture and an escape.
+
+A photo reaches 30 metres, but the flash only stops things within 14. The mission and its points belong to the whole team. The pictures stay on the computer of whoever took them: they are never sent to the server or to other players, and clearing the browser's site data deletes them.
+
 The anomaly starts small and grows in five phases. Each adds one thing to the ones before, and the game tells you when a new one begins (every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard):
 
 | Phase | What is new when it is near |
@@ -101,12 +118,13 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 | `Q` | Walk slowly and quietly |
 | `E` | Hold to search, help a friend up or take Elrich's hand. Press to eat, ride or ring the bell |
 | Left mouse button | Torch on or off |
-| Right mouse button | Camera flash |
+| Right mouse button | Camera flash, which also takes a photo |
 | `F` | Answer dad. Camera flash when nobody is calling |
 | `L` | Torch on or off, same as the left mouse button |
 | `H` | Hide in the nearest hiding place |
 | `V` or middle mouse button | Mark what you are looking at |
 | `M` | Map. Scroll to zoom, drag to move |
+| `B` | Photo book |
 | `T`, then `1` to `8` | Quick chat |
 | `Esc` | Pause menu |
 | `F3` | Debug overlay |
@@ -200,10 +218,11 @@ npm run build
 npm run test:e2e -- home
 npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
+npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result.
 
 ## Put it online
 
@@ -287,6 +306,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 ### Where things are
 
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
+- **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.

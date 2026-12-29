@@ -1,4 +1,5 @@
 import { PHASE, ANIM, DT, FLASH, HEAD_START, LIGHT } from '../../../shared/constants';
+import { PHOTO, type Shot } from '../../../shared/photos';
 import { angDiff, clamp } from '../../../shared/rng';
 import { Body } from './Body';
 import { pick, type Match, type MPlayer } from './Match';
@@ -60,6 +61,8 @@ export class Haunt {
     if (was === 'mimic') for (const q of m.friends) if (this.shows(q)) { m.ev(q, { k: 'scare', s: 'reveal' }); m.ev(q, { k: 'toast', title: 'THAT IS NOT ELRICH', text: 'Run, or put your light on it!', tone: 'bad' }); }
     for (const q of m.friends) if (Math.hypot(q.st.x - s.x, q.st.z - s.z) < 70) m.ev(q, { k: 'sfx', s: 'scream', x: s.x, z: s.z }); if (this.phase > 2 && Math.random() < 0.3) { f.torchDead = m.t + 3.5; m.ev(f, { k: 'toast', text: 'Your torch dies in your hand.', tone: 'bad' }); }
   }
+  /** What a photo taken right now shows. Looking like Elrich it only counts where the flash gives it away as well, or a photo from far off would be a safe way to tell the two apart. */
+  shot(f: MPlayer): Shot | null { const mask = this.mode === 'mimic', d = this.gap(f), off = Math.abs(angDiff(Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z), f.camYaw)); return !this.here || d > (mask ? FLASH.range : PHOTO.range) || off > PHOTO.view || !(this.sight(f) || (!mask && this.sight(f, 0.7))) ? null : { of: mask ? 'mimic' : 'anomaly', d, off, hunt: this.mode === 'hunt' }; }
   flash(f: MPlayer): boolean { if (!this.here || Math.hypot(this.st.x - f.st.x, this.st.z - f.st.z) > FLASH.range || !this.facing(f, 0.75) || !this.sight(f)) return false; if (this.mode !== 'hunt') this.rush(f, 0); this.stunned = this.m.t + FLASH.stun; this.burn += 1.4; return true; }
 
   tick() {
