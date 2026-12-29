@@ -16,16 +16,18 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 export const wetness = { value: 0 };
 /** The town's electricity, 0 to 1, for everything that glows without being a lamp. */
 export const mains = { value: 1 };
+/** On the lowest setting surfaces keep their dirt, damp and rust but lose the fine relief that only shows from a step away. */
+export const coarse = { on: false };
 /** What a surface is made of, beyond its textures. `arm` reads the shade in cracks and joints from the red channel of the roughness texture. `bump` gives plain colours a skin of fine grain. */
 export interface Skin { dirt?: number; ground?: boolean; metal?: boolean; road?: boolean; wall?: boolean; arm?: boolean; bump?: number }
 
 /** Worn metal: rust creeps up from the ground and runs down in streaks, and fine scratches show bare steel. */
-const RUST = `vec4 m1=nz(vNP.xz*.21+vNP.y*vec2(.17,.23)),m2=nz(vec2((vNP.x+vNP.z)*.37,vNP.y*.028)),m3=nz(vec2((vNP.x+vNP.z)*1.9,vNP.y*.21));float rust=smoothstep(.62,.86,m2.r*.55+m1.b*.45+.22*exp(-max(vWP.y,0.)*1.6)),bare=smoothstep(.93,.98,m3.g)*smoothstep(.5,.75,m1.r)*(1.-rust)*.7;
+const RUST = `vec4 m1=nz(vNP.xz*.21+vNP.y*vec2(.17,.23)),m2=nz(vec2((vNP.x+vNP.z)*.37,vNP.y*.028)),m3=nz(vec2((vNP.x+vNP.z)*1.9,vNP.y*.21));gr=m1.b*.6+m1.r*.4;diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);float rust=smoothstep(.62,.86,m2.r*.55+m1.b*.45+.22*exp(-max(vWP.y,0.)*1.6)),bare=smoothstep(.93,.98,m3.g)*smoothstep(.5,.75,m1.r)*(1.-rust)*.7;
   diffuseColor.rgb=mix(mix(diffuseColor.rgb*(.82+.3*m1.g),mix(vec3(.19,.07,.027),vec3(.07,.03,.017),m3.r),rust*.85),vec3(.5,.5,.49),bare);skinH=rust*m3.g*.0016-bare*.0004;`;
 /** Painted plaster after many monsoons: black streaks under every ledge, damp and moss near the ground, hair cracks, and flakes that leave bare cement. */
-const WALL = `vec2 sp=vec2(vWP.x+vWP.z,vWP.y);vec4 w1=nz(sp*.043),w2=nz(vec2(sp.x*.41,sp.y*.021+.3)),w3=nz(sp*.31+.17);float fy=fract((vWP.y-.18)/3.1),lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+const WALL = `vec2 sp=vec2(vWP.x+vWP.z,vWP.y);vec4 w1=nz(sp*.043),w2=nz(vec2(sp.x*.41,sp.y*.021+.3)),w3=nz(sp*.31+.17);gr=w1.b*.6+w3.r*.4;diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);float fy=fract((vWP.y-.18)/3.1),lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));
   diffuseColor.rgb*=.8+.34*w1.r+.1*(w3.g-.5);
-  float flake=smoothstep(.985,1.005,w3.r*.5+w1.b*.62+.06*w3.g+.1*exp(-max(vWP.y,0.)*1.1)),hair=smoothstep(.03,.004,nz(sp*.47+.6).a+.018*w3.g)*smoothstep(.62,.86,w1.b*.7+w2.b*.3)*(1.-flake);
+  float flake=smoothstep(.985,1.005,w3.r*.5+w1.b*.62+.06*w3.g+.1*exp(-max(vWP.y,0.)*1.1)),hair=smoothstep(.022,.003,w3.a+.012*w3.g)*smoothstep(.62,.86,w1.b*.7+w2.b*.3)*(1.-flake);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.285,.255)*(.7+.5*w3.g)*(.6+lum),flake*.85);
   float run=smoothstep(.56,.9,w2.r+.22*fy*fy)*smoothstep(.1,1.,fy)*(.45+.55*w1.b);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.032,.027),run*.62);
   float damp=smoothstep(1.5*w1.g+.35,.0,vWP.y)*(.55+.45*w3.r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.46,.36)+vec3(.004,.007,.002),damp*.85);diffuseColor.rgb*=1.-.55*hair;
@@ -34,9 +36,9 @@ const WALL = `vec2 sp=vec2(vWP.x+vWP.z,vWP.y);vec4 w1=nz(sp*.043),w2=nz(vec2(sp.
 const TAR = `{float a=abs(abs(vWP.z)-4.65),t=smoothstep(.42,.05,abs(abs(a-1.55)-.78))*step(abs(vWP.z),7.6)*step(66.,vWP.x);t*=.45+.55*nz(vec2(vWP.x*.011,vWP.z*.21)).r;diffuseColor.rgb*=1.-.2*t;wallR-=.16*t;}`;
 
 export function weather<T extends THREE.MeshStandardMaterial>(m: T, skin: Skin | number = 0.25): T {
-  const { dirt = 0.25, ground = false, metal = false, road = false, wall = false, arm = false, bump = 0 } = typeof skin === 'number' ? { dirt: skin } : skin, relief = metal || wall || bump > 0;
+  const { dirt = 0.25, ground = false, metal = false, road = false, wall = false, arm = false, bump = 0 } = typeof skin === 'number' ? { dirt: skin } : skin, relief = metal || wall || bump > 0; if (ground) m.userData.ground = true;
   m.onBeforeCompile = s => {
-    s.uniforms.uWet = wetness; s.uniforms.uNz = grain; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t, uSkyK: mirror.sky }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
+    const fine = !coarse.on, bumps = fine && bump > 0; s.uniforms.uWet = wetness; s.uniforms.uNz = grain; if (ground) Object.assign(s.uniforms, { uMir: mirror.tex, uMirM: mirror.mat, uMirOn: mirror.on, uTime: mirror.t, uSkyK: mirror.sky }); if (road) Object.assign(s.uniforms, { uHole: holeTex, uPit: pitTex });
     // vWP is where the surface is in the world; vNP is where its stains are, which on props and vehicles must travel with them
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vNP;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 wp=vec4(transformed,1.);
@@ -55,11 +57,11 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, skin: Skin |
       }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vNP; uniform float uWet;${ground ? 'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirOn,uTime,uSkyK;' : ''}${GRAIN}${road ? NOISE + PIT_HEAD : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float skinH=0.,wallR=0.;vec2 gp=vNP.xz+vNP.y*vec2(.73,.81);float gr=nz(gp*${ground ? '.031' : '.083'}).b*.6+nz(gp*.37).r*.4; diffuseColor.rgb*=1.-${dirt.toFixed(2)}*smoothstep(.42,.95,gr);${road ? TAR + PIT : ''}${wall ? WALL : ''}
-        ${ground ? `float pud=smoothstep(.62,.84,nz(vWP.xz*.043+.31).r)*uWet; ${road ? 'pud=max(pud,smoothstep(.35,.7,pd)*uWet);' : ''} diffuseColor.rgb*=1.-.38*uWet-.2*pud;` : 'diffuseColor.rgb*=1.-.18*uWet;'}
-        ${metal ? RUST : ''}${bump ? `{float f=nz(gp*2.3).g;skinH+=${bump.toFixed(5)}*f;diffuseColor.rgb*=.93+.14*f;wallR+=.12*(gr-.5);}` : ''}`)
+        float skinH=0.,wallR=0.;vec2 gp=vNP.xz+vNP.y*vec2(.73,.81);float gr;const float DIRT=${dirt.toFixed(2)};${wall || metal ? '' : `{${bump ? 'vec4 q=nz(gp*.13);gr=q.b*.6+q.r*.4;' : `gr=nz(gp*${ground ? '.031' : '.083'}).b*.6+nz(gp*.37).r*.4;`}diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);}`}${road ? (fine ? TAR : '') + PIT : ''}${wall ? WALL : ''}
+        ${ground ? `float pud=uWet>0.?smoothstep(.62,.84,nz(vWP.xz*.043+.31).r)*uWet:0.; ${road ? 'pud=max(pud,smoothstep(.35,.7,pd)*uWet);' : ''} diffuseColor.rgb*=1.-.38*uWet-.2*pud;` : 'diffuseColor.rgb*=1.-.18*uWet;'}
+        ${metal ? RUST : ''}${bumps ? `{float f=nz(gp*2.3).g;skinH+=${bump.toFixed(5)}*f;diffuseColor.rgb*=.93+.14*f;wallR+=.12*(gr-.5);}` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${arm ? 'diffuseColor.rgb*=mix(1.,texelRoughness.r,.8);' : ''}roughnessFactor=clamp(roughnessFactor+wallR,.04,1.);${road ? 'roughnessFactor=mix(roughnessFactor,.97,pd);' : ''}${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}${metal ? 'roughnessFactor=mix(mix(roughnessFactor,.95,rust),.3,bare);' : ''}`);
-    if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float nd=length(vViewPosition);if(nd<16.)normal=normalize(mix(normal,bumped(normal,-vViewPosition,skinH),smoothstep(16.,5.,nd)));}');
+    if (relief && fine) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float nd=length(vViewPosition);if(nd<16.)normal=normalize(mix(normal,bumped(normal,-vViewPosition,skinH),smoothstep(16.,5.,nd)));}');
     if (road) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(pd+crumb>.01)normal=normalize(mix(normal,normalize((viewMatrix*vec4(pn+vec3(vn(vWP*31.)-.5,0.,vn(vWP*31.+9.)-.5)*crumb,0.)).xyz),clamp(pd*4.+crumb,0.,1.)*(1.-pud)));');
     if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.9,bare);');
     // puddles mirror the street, broken up by falling rain
@@ -67,7 +69,7 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, skin: Skin |
       if(uMirOn>.5&&uWet>.01&&pud>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(nz(vWP.xz*.6+uTime*vec2(.31,.17)).g,nz(vWP.zx*.6-uTime*vec2(.23,.29)).g)-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'w' + [dirt, ground, metal, road, wall, arm, bump].join(); return m;
+  m.customProgramCacheKey = () => 'w' + [dirt, ground, metal, road, wall, arm, bump, coarse.on].join(); return m;
 }
 
 /** Windows. One flat pane each, but the room behind it is worked out in the shader: back wall, side walls, ceiling, a tube light and curtains, all shifting correctly as you walk past.
@@ -127,4 +129,4 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
   };
 }
 /** Road paint, rubbed away by traffic until the tar shows through. */
-function markMaterial() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); weather(m, { dirt: 0.35 }); const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', '{vec4 k=nz(vWP.xz*.19),j=nz(vWP.xz*1.3);diffuseColor.a*=.9*smoothstep(1.02,.62,k.r*.62+j.g*.5)*smoothstep(.0,.05,k.a+j.r*.04);}\n#include <alphatest_fragment>'); }; m.customProgramCacheKey = () => 'mark'; return m; }
+function markMaterial() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); weather(m, { dirt: 0.35 }); const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', '{vec4 k=nz(vWP.xz*.19),j=nz(vWP.xz*1.3);diffuseColor.a*=.9*smoothstep(1.02,.62,k.r*.62+j.g*.5)*smoothstep(.0,.05,k.a+j.r*.04);}\n#include <alphatest_fragment>'); }; m.customProgramCacheKey = () => 'mark' + coarse.on; return m; }

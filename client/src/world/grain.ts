@@ -18,7 +18,7 @@ function sheet(): THREE.DataTexture {
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const a = ((ci + i) % K + K) % K, c = ((cj + j) % K + K) % K; let dx = Math.abs(((wx % 1) + 1) % 1 - px(a, c)), dy = Math.abs(((wy % 1) + 1) % 1 - py(a, c)); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); const d = Math.hypot(dx, dy) * K; if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
     out[q * 4] = r[q]; out[q * 4 + 1] = g[q]; out[q * 4 + 2] = b[q]; out[q * 4 + 3] = Math.min(255, (d2 - d1) * 255);
   }
-  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 export const grain = { value: sheet() };
 
