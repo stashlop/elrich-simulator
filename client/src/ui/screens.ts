@@ -2,7 +2,8 @@ import { DELAYS, FRIEND_ROLES, ROLES, type RoleId } from '../../../shared/consta
 import { DEFAULT_LOOK, PEOPLE, PERSON } from '../characters/looks';
 import type { LobbyState, Look, RoomSettings } from '../../../shared/types';
 import { prefs, savePrefs } from '../game/prefs';
-import { publicUrl } from '../game/desktop';
+import { desktop, onWindows, publicUrl } from '../game/desktop';
+import { gpuHelp, type Gpu } from '../game/gpu';
 import { h } from './dom';
 import { LEVEL_TEXT } from './front';
 import { CAST, CREDITS } from './credits';
@@ -44,11 +45,12 @@ export const howScreen = (close: () => void) => panel('How to play', close,
   h('section', null, h('h3', null, 'Controls'), keys([['W A S D', 'Move'], ['Mouse', 'Look around'], ['Shift', 'Sprint'], ['Space', 'Jump low walls'], ['C', 'Crouch on or off'], ['Q', 'Walk slowly and quietly'], ['E', 'Search, help up, take his hand (hold). Eat, ride, ring the bell'], ['LMB', 'Torch on or off'], ['RMB', 'Camera flash'], ['F', 'Answer dad. Camera flash when nobody is calling'], ['L', 'Torch on or off, same as LMB'], ['H', 'Hide in the nearest hiding place'], ['V', 'Mark what you are looking at'], ['M', 'Map. Scroll to zoom, drag to move'], ['T', 'Quick chat'], ['Esc', 'Pause menu']])),
   h('section', null, h('h3', null, 'Fair play'), h('p', null, 'Where Elrich and the anomaly really are stays on the server. Your computer only learns it when the server confirms that you can see them.')));
 
-export function settingsScreen(close: () => void, apply: () => void) {
+export function settingsScreen(close: () => void, apply: () => void, gpu: Gpu) {
   const range = (t: string, k: 'master' | 'music' | 'sfx' | 'sens' | 'fov', min: number, max: number, step: number, f = (v: number) => Math.round(v * 100) + '%') => { const out = h('output', null, f(prefs[k])); return h('label.opt', null, h('span', null, t), h('input', { type: 'range', min, max, step, value: prefs[k], oninput: (e: Event) => { const v = +(e.target as HTMLInputElement).value; out.textContent = f(v); savePrefs({ [k]: v }); } }), out); };
   const tick = (t: string, k: 'voice' | 'invertY' | 'shake' | 'blur' | 'debug' | 'autoQuality') => h('label.opt', null, h('span', null, t), h('input', { type: 'checkbox', checked: prefs[k], onchange: (e: Event) => { savePrefs({ [k]: (e.target as HTMLInputElement).checked }); apply(); } }));
   const q = h('div.seg', null, (['low', 'medium', 'high', 'ultra'] as const).map(v => h('button', { 'aria-pressed': prefs.quality === v ? 'true' : 'false', onclick: (e: Event) => { savePrefs({ quality: v }); for (const b of q.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); apply(); } }, v[0].toUpperCase() + v.slice(1))));
-  return panel('Settings', close, h('section', null, h('h3', null, 'Picture'), h('div.opt', null, h('span', null, 'Quality'), q), tick('Lower quality automatically when slow', 'autoQuality'), range('Field of view', 'fov', 60, 95, 1, v => v + '°'), tick('Camera shake and head movement', 'shake'), tick('Motion blur (High and Ultra)', 'blur')), h('section', null, h('h3', null, 'Sound'), range('Overall', 'master', 0, 1, 0.05), range('Music', 'music', 0, 1, 0.05), range('Effects', 'sfx', 0, 1, 0.05), tick('Spoken announcements', 'voice')), h('section', null, h('h3', null, 'Controls'), range('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), tick('Invert vertical look', 'invertY'), tick('Debug overlay (F3)', 'debug')));
+  const steps = gpuHelp(gpu.power, !!desktop, onWindows);
+  return panel('Settings', close, h('section', null, h('h3', null, 'Picture'), h('div.opt.gpu', null, h('span', null, 'Graphics card'), h('b', null, gpu.name)), steps.length ? h('div.slow', null, h('p', null, gpu.power === 'none' ? 'No graphics card is helping, so the game will be slow.' : 'This one is built into the processor. If your computer also has an NVIDIA or AMD card, the game can run on that instead:'), h('ol', null, steps.map(t => h('li', null, t)))) : null, h('div.opt', null, h('span', null, 'Quality'), q), tick('Lower quality automatically when slow', 'autoQuality'), range('Field of view', 'fov', 60, 95, 1, v => v + '°'), tick('Camera shake and head movement', 'shake'), tick('Motion blur (High and Ultra)', 'blur')), h('section', null, h('h3', null, 'Sound'), range('Overall', 'master', 0, 1, 0.05), range('Music', 'music', 0, 1, 0.05), range('Effects', 'sfx', 0, 1, 0.05), tick('Spoken announcements', 'voice')), h('section', null, h('h3', null, 'Controls'), range('Mouse sensitivity', 'sens', 0.2, 3, 0.05, v => v.toFixed(2)), tick('Invert vertical look', 'invertY'), tick('Debug overlay (F3)', 'debug')));
 }
 /** Credits that roll by themselves, like at the end of a film. The wheel or a finger moves them too, and holding the mouse button stops them. */
 export function creditsScreen(close: () => void) {

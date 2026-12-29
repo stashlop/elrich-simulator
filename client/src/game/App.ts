@@ -10,6 +10,7 @@ import * as F from '../ui/front';
 import * as S from '../ui/screens';
 import { Explore } from './Explore';
 import { GameSession } from './GameSession';
+import { gpuOf, type Gpu } from './gpu';
 import { Input } from './Input';
 import { prefs, savePrefs, type Solo } from './prefs';
 import { LobbyScene, MenuScene, Stage } from './Stage';
@@ -28,12 +29,14 @@ export class App {
     } catch (e) { console.error(e); this.show(S.errorScreen('The game could not load', e instanceof Error ? e.message : 'Something went wrong while loading. WebGL 2 is required.', () => location.reload())); return; }
     this.map = new MapView(this.stage.world); this.input = new Input(canvas); this.input.onKey = c => this.key(c); this.input.onClick = b => { this.game?.click(b); this.tour?.click(b); }; this.input.onLock = l => { if (!l && this.tour && !this.tour.mapOpen && this.wasLocked) this.setPause(true); if (!l && this.game && !this.game.result && !this.game.hud.mapOpen && !this.game.cinematic && this.wasLocked) this.setPause(true); this.wasLocked = l; };
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.show(S.errorScreen('Graphics stopped', 'Your graphics driver reset. Reload to return, your seat is kept for a minute.', () => location.reload())); });
-    this.stage.engine.onDowngrade = q => { this.stage.quality(); this.tip(`Picture quality set to ${q} to keep the game smooth.`); }; this.connect(); this.toMenu(new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 5) ?? '');
+    this.stage.engine.onDowngrade = q => { this.stage.quality(); this.tip(`Picture quality set to ${q} to keep the game smooth.`); }; this.connect(); this.toMenu(new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 5) ?? ''); this.checkGpu();
     this.ui.addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')) this.audio.play('click', { gain: 0.5 }); }); this.ui.addEventListener('pointerover', e => { const b = (e.target as HTMLElement).closest('.dep'); if (b && !b.contains((e as PointerEvent).relatedTarget as Node)) this.audio.play('hover', { gain: 0.25 }); });
     addEventListener('keydown', e => { if (e.code === 'Escape') { if (this.over) this.closeOver(); else if (this.tour?.mapOpen) this.tour.toggleMap(false); else if ((this.tour || this.game && !this.game.result) && !this.input.locked) this.setPause(!this.pause); } if (e.code === 'F3') { e.preventDefault(); savePrefs({ debug: !prefs.debug }); } });
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as Record<string, unknown>).__app = this; this.last = performance.now(); requestAnimationFrame(this.frame);
   }
-  private wasLocked = false;
+  private wasLocked = false; private gpu: Gpu = { name: '', power: 'unknown' };
+  /** Says once per card when the game runs on a weak one, and every time when it runs on none. */
+  private checkGpu() { const g = this.gpu = gpuOf(this.stage.engine.renderer.getContext()); if (g.power === 'none') this.tip('The game is not using your graphics card, so it will be slow. Settings shows how to fix it.', 11000); else if (g.power === 'light' && prefs.gpuTold !== g.name) { savePrefs({ gpuTold: g.name }); this.tip(`Playing on built-in graphics (${g.name}). If you have a stronger card, Settings shows how to use it.`, 11000); } }
   private connect() {
     const n = this.net = new Net(() => ({ name: prefs.name, look: prefs.look }));
     n.on('status', s => { this.menuUi?.net(s); if (s === 'online' && this.queued) this.net.queue(true); this.game?.hud.offline(s !== 'online'); if (s !== 'online' && this.mode === 'lobby') this.tip('Connection lost. Reconnecting…'); }); n.on('kicked', why => { this.tip(why); if (/newer version/.test(why)) this.show(desktop ? S.errorScreen('Update needed', 'A newer version of the game is out. Download it, then run the installer.', () => void window.open(DOWNLOAD), 'Download the new version') : S.errorScreen('Update needed', why, () => location.reload())); if (/another tab/.test(why)) this.show(S.errorScreen('Opened somewhere else', why, () => location.reload())); });
@@ -47,12 +50,12 @@ export class App {
 
   // ---------- screens ----------
   private show(el: HTMLElement | null) { this.screen?.remove(); this.screen = el; if (el) this.ui.append(el); }
-  tip(t: string) { const el = h('div', null, t); this.tips.append(el); setTimeout(() => el.remove(), 4500); }
+  tip(t: string, ms = 4500) { const el = h('div', null, t); this.tips.append(el); setTimeout(() => el.remove(), ms); }
   private openOver(el: HTMLElement) { this.over?.remove(); this.over = el; this.ui.append(el); (el.querySelector('button') as HTMLElement | null)?.focus(); }
   private closeOver = () => { this.over?.remove(); this.over = null; };
   private applyPrefs = () => { const e = this.stage.engine; e.autoScale = prefs.autoQuality; if (e.quality !== prefs.quality) { e.setQuality(prefs.quality); this.stage.quality(); } else if (this.blurred !== prefs.blur) { e.buildComposer(); e.resize(); } this.blurred = prefs.blur; };
   private blurred = prefs.blur;
-  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
+  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs, this.gpu)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
 
   private toMenu(code = '', err = '') {
     this.starting++; this.solo = null; this.endGame(); if (this.queued) { this.queued = false; this.net.queue(false); } this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('song');

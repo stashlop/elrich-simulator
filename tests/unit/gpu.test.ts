@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { gpuHelp, readGpu, type Power } from '../../client/src/game/gpu';
+
+test('graphics cards are read by name and strength from what browsers report', () => {
+  const cases: [string, string | null, Power][] = [
+    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Laptop GPU (0x00002520) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'NVIDIA GeForce RTX 3060 Laptop GPU', 'strong'],
+    ['ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00003EA0) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Intel UHD Graphics 620', 'light'],
+    ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Intel Iris Xe Graphics', 'light'],
+    ['ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics (0x000056A0) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Intel Arc A770 Graphics', 'strong'],
+    ['ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Intel Arc Graphics', 'light'],
+    ['ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon Graphics', 'light'],
+    ['ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon 780M Graphics', 'light'],
+    ['ANGLE (AMD, AMD Radeon(TM) RX Vega 10 Graphics (0x000015D8) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon RX Vega 10 Graphics', 'light'],
+    ['ANGLE (AMD, AMD Radeon RX 6600M (0x000073FF) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon RX 6600M', 'strong'],
+    ['ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)', 'Apple M2', 'strong'],
+    ['NVIDIA GeForce GTX 980, or similar', 'NVIDIA GeForce GTX 980', 'strong'], ['GeForce GTX 1650/PCIe/SSE2', 'GeForce GTX 1650', 'strong'], ['Intel(R) HD Graphics, or similar', 'Intel HD Graphics', 'light'],
+    ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', null, 'none'], ['ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)', null, 'none'], ['', null, 'unknown'],
+  ];
+  for (const [raw, name, power] of cases) { const g = readGpu(raw); assert.equal(g.power, power, raw); if (name) assert.equal(g.name, name); }
+});
+test('only somebody on a slow card is told what to do, and only what fits their computer', () => {
+  assert.deepEqual(gpuHelp('strong', false, true), []); assert.deepEqual(gpuHelp('unknown', false, true), []);
+  assert.match(gpuHelp('light', false, true).join(' '), /your browser.*Windows app/); assert.doesNotMatch(gpuHelp('light', true, true).join(' '), /browser/); assert.doesNotMatch(gpuHelp('light', false, false).join(' '), /Windows/); assert.match(gpuHelp('none', false, true)[0], /acceleration/);
+});
