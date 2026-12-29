@@ -38,13 +38,18 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
   const dark = m.others.some(o => o.here && o.id === LADY && !o.angry && o.shows(p) && gap(o.st) < 19); if (dark === p.torch) m.action(p.id, { a: 'torch' });
   for (const o of m.others) if (o.shows(p) && (o.angry ? o.target === p : o.id === STILL)) { const q = gap(o.st), a = Math.atan2(o.st.x - s.x, o.st.z - s.z), seen = Math.abs(angDiff(a, p.camYaw)) < 0.9; if (o.angry && q < 12) { if (seen && q < 7 && p.flashCd < m.t && Math.random() < 0.05) m.action(p.id, { a: 'flash' }); go(s.x + (s.x - o.st.x), s.z + (s.z - o.st.z)); return { b: btn | BTN.sprint, yaw }; } if (!o.angry && q < 11 && seen) { if (p.flashCd < m.t && Math.random() < 0.02) m.action(p.id, { a: 'flash' }); return { b: BTN.back, yaw: a }; } }
 
+  // behind a person on a motorbike until they stop and get off; and on to the free seat when the only person in the team waits with one
+  if (s.back) return { b: 0, yaw: s.yaw + Math.sin(m.t * 0.6 + m.friends.indexOf(p)) * 1.1 };
+  const lift = m.friends.filter(f => !f.bot).length === 1 ? m.up.find(f => !f.bot && f.st.bike >= 0 && !m.bikes[f.st.bike].back && m.lost.leader !== f && m.lost.leader !== p && Math.hypot(f.st.vx, f.st.vz) < 1 && gap(f.st) < 2.1) : undefined; if (lift && !m.friends.some(f => f.st.down === 1)) return { b: tap(), yaw: Math.atan2(lift.st.x - s.x, lift.st.z - s.z) };
+
   // somebody is down: whoever is closest goes
   const hurt = m.friends.filter(f => f.st.down === 1 && f.connected).sort((a, c) => gap(a.st) - gap(c.st))[0]; if (hurt && !m.up.some(f => f !== p && f.bot && Math.hypot(f.st.x - hurt.st.x, f.st.z - hurt.st.z) < gap(hurt.st))) { if (gap(hurt.st) < REACH - 0.7) return { b: BTN.interact, yaw: Math.atan2(hurt.st.x - s.x, hurt.st.z - s.z) }; walk(hurt.st.x, hurt.st.z, true); return { b: btn, yaw }; }
 
   const E = m.lost, people = m.up.filter(f => !f.bot);
   if (E.found) {
-    if (E.leader === p) { const far = people.filter(f => gap(f.st) > 25 && gap(f.st) < 160); if (far.length) return { b: 0, yaw: Math.atan2(far[0].st.x - s.x, far[0].st.z - s.z) }; if (m.atDoor(p)) return { b: m.friends.some(f => f.st.down === 1 && f.connected) && m.up.length > 1 ? 0 : tap(), yaw }; const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
+    if (E.leader === p) { const far = people.filter(f => gap(f.st) > 25 && gap(f.st) < 160); if (far.length) return { b: 0, yaw: Math.atan2(far[0].st.x - s.x, far[0].st.z - s.z) }; if (m.atDoor(p)) return { b: m.waiting().length ? 0 : tap(), yaw }; const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
     if (!E.leader) { if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }
+    if (m.home(E.leader) && !m.home(p)) { const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
     const q = E.leader.st; if (gap(q) > 5 + m.friends.indexOf(p)) walk(q.x, q.z, gap(q) > 14); else yaw = q.yaw + Math.sin(m.t * 0.7 + p.id.length + m.friends.indexOf(p) * 2) * 1.6; return { b: btn, yaw };
   }
   if (p.seesUntil > m.t && m.alert > 60) { if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }

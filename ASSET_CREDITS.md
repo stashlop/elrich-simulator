@@ -103,7 +103,7 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `music_sneak.mp3` | [midnight creeping rpg orchestral essentials stealth music](https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music) | InspectorJ | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
 | `music_chase.mp3` | [perpetual tension](https://opengameart.org/content/perpetual-tension) | Zander Noriega | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
 
-The voice lines (`say_*.ogg`) were recorded for this game by its author. `music_dread.ogg`, `swell.ogg`, `hit.ogg` and `bell.ogg` were composed for it in code (`scripts/dread.py`).
+The voice lines (`say_*.ogg`) were recorded for this game by its author. `music_dread.ogg`, `music_credits.ogg`, `swell.ogg`, `hit.ogg` and `bell.ogg` were composed for it in code (`scripts/dread.py`).
 
 ## Fonts
 

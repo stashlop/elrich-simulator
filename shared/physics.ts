@@ -3,11 +3,12 @@ import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, PLAYER_HEIGHT, PLAYER_RA
 import type { SelfState } from './types';
 import { BOUNDS, type Box, type World } from './world';
 
-export type MoveState = Pick<SelfState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'yaw' | 'ground' | 'stamina' | 'tired' | 'speedMul' | 'frozen' | 'hidden' | 'ride'> & { down?: number; bike?: number; fuel?: number };
+export type MoveState = Pick<SelfState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'yaw' | 'ground' | 'stamina' | 'tired' | 'speedMul' | 'frozen' | 'hidden' | 'ride'> & { down?: number; bike?: number; back?: boolean; fuel?: number };
 
 export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, world: World, role: RoleId): void {
   if (s.down) b &= ~(BTN.sprint | BTN.jump | BTN.crouch);
   if (s.frozen || s.hidden >= 0 || s.down === 2) { s.vx = s.vz = 0; s.vy = 0; s.stamina = Math.min(STAMINA.max, s.stamina + STAMINA.regenStill * dt); if (s.stamina > 25) s.tired = false; return; }
+  if (s.back) { s.stamina = Math.min(STAMINA.max, s.stamina + STAMINA.regen * dt); if (s.stamina > 25) s.tired = false; return; } // goes where the rider goes
   if ((s.bike ?? -1) >= 0) return drive(s, b, yaw, dt, world);
   const fx = (b & BTN.right ? 1 : 0) - (b & BTN.left ? 1 : 0), fz = (b & BTN.fwd ? 1 : 0) - (b & BTN.back ? 1 : 0);
   const moving = fx !== 0 || fz !== 0, crouch = (b & BTN.crouch) !== 0 && s.ground;

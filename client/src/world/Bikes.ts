@@ -8,7 +8,7 @@ import { beams, lightsOn } from './vehicles';
 
 const MAX = 8, UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), SIDE = new THREE.Vector3(0, 0, 1);
 export interface Ridden { pos: THREE.Vector3; yaw: number; lean: number; visible: boolean }
-interface Bike { x: number; z: number; yaw: number; by: string }
+interface Bike { x: number; z: number; yaw: number; by: string; back: string }
 
 /** The motorbikes people can take. They stand where somebody left them and otherwise go wherever their rider is drawn. */
 export class Bikes {

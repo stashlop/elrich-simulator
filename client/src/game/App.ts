@@ -1,6 +1,6 @@
 import type { LobbyState, Look, MatchResult, MatchStart } from '../../../shared/types';
 import { Assets } from '../assets/Assets';
-import { AudioEngine } from '../audio/AudioEngine';
+import { AudioEngine, type Track } from '../audio/AudioEngine';
 import { resolveLook } from '../characters/looks';
 import { Net } from '../multiplayer/Net';
 import { h } from '../ui/dom';
@@ -43,16 +43,16 @@ export class App {
   private early: Parameters<GameSession['onEvent']>[0][] = [];
 
   /** Reloaded after the match ended: go straight to the result instead of leaving the player on the menu. */
-  private lateResult(r: MatchResult) { this.starting++; this.show(F.resultScreen(r, this.map, () => this.net.lobbyAgain(), () => { this.net.leave(); this.toMenu(); })); }
+  private lateResult(r: MatchResult) { this.starting++; this.show(F.resultScreen(r, this.map, () => this.net.lobbyAgain(), () => { this.net.leave(); this.toMenu(); }, this.credits)); }
 
   // ---------- screens ----------
   private show(el: HTMLElement | null) { this.screen?.remove(); this.screen = el; if (el) this.ui.append(el); }
   tip(t: string) { const el = h('div', null, t); this.tips.append(el); setTimeout(() => el.remove(), 4500); }
   private openOver(el: HTMLElement) { this.over?.remove(); this.over = el; this.ui.append(el); (el.querySelector('button') as HTMLElement | null)?.focus(); }
-  private closeOver = () => { this.over?.remove(); this.over = null; };
+  private closeOver = () => { this.over?.remove(); this.over = null; if (this.before !== undefined) { if (this.audio.playing === 'credits') this.audio.music(this.before); this.before = undefined; } };
   private applyPrefs = () => { const e = this.stage.engine; e.autoScale = prefs.autoQuality; if (e.quality !== prefs.quality) { e.setQuality(prefs.quality); this.stage.quality(); } else if (this.blurred !== prefs.blur) { e.buildComposer(); e.resize(); } this.blurred = prefs.blur; };
   private blurred = prefs.blur;
-  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs)); private credits = () => this.openOver(S.creditsScreen(this.closeOver));
+  private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs)); /** The credits have their own song. Afterwards whatever was playing goes on. */ private before: Track | undefined; private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.before = this.audio.playing; this.audio.music('credits'); };
 
   private toMenu(code = '', err = '') {
     this.starting++; this.solo = null; this.endGame(); if (this.queued) { this.queued = false; this.net.queue(false); } this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('menu');
@@ -80,7 +80,7 @@ export class App {
   private async begin(m: MatchStart) {
     if (this.game && !this.game.result && this.game.resume(m)) return; // only the connection dropped: carry on, with every held key still held
     const n = ++this.starting; this.endGame(); this.mode = 'game'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.closeOver(); this.early = []; this.audio.music(null); this.show(F.waitScreen(m.role));
-    if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map); for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game === g && g.result) this.show(F.resultScreen(g.result, this.map, () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, !!this.solo)); };
+    if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map); for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game === g && g.result) this.show(F.resultScreen(g.result, this.map, () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, this.credits, !!this.solo)); };
     this.show(null); this.input.enabled = true; this.input.lock(); if (!prefs.debug) { const g = this.game, w = setInterval(() => { if (this.game !== g) clearInterval(w); else if (g && !g.cinematic) { clearInterval(w); if (!document.pointerLockElement) this.tip('Click the game to look around with the mouse.'); } }, 300); }
   }
   private finish(r: MatchResult) { this.setPause(false); this.game!.onResult(r); }

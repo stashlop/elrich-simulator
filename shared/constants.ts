@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -21,6 +21,8 @@ export const STAMINA = { max: 100, drain: 11.5, regen: 4.2, regenStill: 17, jump
 
 /** How close you have to be to take Elrich's hand, or to help somebody up. */
 export const REACH = 2.3;
+/** Metres from the front door within which somebody counts as home. The door opens once everybody is. */
+export const HOME = 9;
 export const VIEW_RANGE = 45; // friends receive a visual of Elrich only inside this range AND with server-verified line of sight
 /** How long the search team can hide from the anomaly in one place, and how long that place then stays useless. */
 export const HIDE_MAX = 20;
@@ -66,4 +68,4 @@ export const MEDIC_SAYS = { coming: 'Hold on, I\'m coming!', still: 'Stay still,
 /** How far an unlit Elrich can be seen at midnight. */
 export const DARK_RANGE = 26;
 export const BTN = { fwd: 1, back: 2, left: 4, right: 8, sprint: 16, crouch: 32, jump: 64, stroll: 128, interact: 256 } as const;
-export const ANIM = { idle: 0, walk: 1, jog: 2, sprint: 3, crouchIdle: 4, crouchWalk: 5, jump: 6, hide: 7, caught: 8, celebrate: 9, grab: 10, search: 11, stumble: 12, throw: 13, ride: 14, tired: 15, interact: 16, phone: 17, sitting: 18, talk: 19, folded: 20, down: 24, creep: 25, bike: 26 } as const;
+export const ANIM = { idle: 0, walk: 1, jog: 2, sprint: 3, crouchIdle: 4, crouchWalk: 5, jump: 6, hide: 7, caught: 8, celebrate: 9, grab: 10, search: 11, stumble: 12, throw: 13, ride: 14, tired: 15, interact: 16, phone: 17, sitting: 18, talk: 19, folded: 20, down: 24, creep: 25, bike: 26, pillion: 27 } as const;

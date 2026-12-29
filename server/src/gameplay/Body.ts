@@ -3,7 +3,7 @@ import { stepPlayer } from '../../../shared/physics';
 import type { SelfState } from '../../../shared/types';
 import type { Match } from './Match';
 
-export const standing = (x: number, z: number, y = 0, yaw = 0): SelfState => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: false, hidden: -1, ride: 0, bike: -1, fuel: 0, anim: 0, down: 0 });
+export const standing = (x: number, z: number, y = 0, yaw = 0): SelfState => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: false, hidden: -1, ride: 0, bike: -1, back: false, fuel: 0, anim: 0, down: 0 });
 
 /** Somebody the server moves: Elrich and the anomaly. They walk by the same physics as the players and never through walls. */
 export class Body {

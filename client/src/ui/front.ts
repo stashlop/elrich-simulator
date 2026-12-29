@@ -74,10 +74,10 @@ function replay(r: MatchResult, map: MapView) {
   const key = (role: RoleId) => r.names[role] ? h('li', { style: '--c:' + (role === 'elrich' ? '#14110c' : MATE_COLOR[role]) }, r.names[role]) : null;
   return h('figure.replay', null, cv, h('div.play', null, btn, bar, clock), h('ul.who-is', null, (['elrich', ...FRIEND_ROLES] as RoleId[]).map(key)));
 }
-export function resultScreen(r: MatchResult, map: MapView, again: () => void, menu: () => void, solo = false) {
+export function resultScreen(r: MatchResult, map: MapView, again: () => void, menu: () => void, credits: () => void, solo = false) {
   const won = r.winner === 'friends', none = r.winner === 'none', s = r.stats, all = r.alive.length === Object.keys(r.names).length - 1, lines = none ? ['MATCH ABANDONED'] : won ? ['ELRICH IS HOME', all ? 'Everybody came back.' : 'Not everybody came back.'] : ['NOBODY CAME HOME', 'Dad is still waiting by the phone.']; const st = (v: string, k: string) => h('div', null, h('strong', null, v), h('small', null, k));
   return h('div.screen.result' + (won ? '.found' : '.lost'), null, h('div.sheet', null, h('div.top', null,
     h('div', null, none ? null : h('span.verdict', null, won ? 'YOU MADE IT' : 'IT WON'), h('h1', null, lines[0]), lines.slice(1).map(t => h('h2', null, t)), h('p', null, r.reason), r.awards?.length ? h('ul.awards', null, r.awards.map(w => h('li', null, h('b', null, w.title), h('span', null, `${w.name}, ${w.why}`)))) : null),
     r.paths?.elrich?.length ? replay(r, map) : null),
-    h('div.stats', null, st(mmss(s.time), 'match time'), st(s.distanceKm.toFixed(1) + ' km', 'longest walk'), st(String(s.locationUpdates), 'late locations'), st(String(s.hunts), 'times it hunted'), st(String(s.knocks), 'knocked down'), st(String(s.revives), 'helped up'), st(String(s.taken), 'taken'), st(String(s.burned), 'driven off')), h('div.acts', null, h('button.primary.big', { onclick: again }, solo ? 'Play again' : 'Back to lobby'), h('button', { onclick: menu }, 'Leave to menu'))));
+    h('div.stats', null, st(mmss(s.time), 'match time'), st(s.distanceKm.toFixed(1) + ' km', 'longest walk'), st(String(s.locationUpdates), 'late locations'), st(String(s.hunts), 'times it hunted'), st(String(s.knocks), 'knocked down'), st(String(s.revives), 'helped up'), st(String(s.taken), 'taken'), st(String(s.burned), 'driven off')), h('div.acts', null, h('button.primary.big', { onclick: again }, solo ? 'Play again' : 'Back to lobby'), h('button', { onclick: credits }, 'Credits'), h('button', { onclick: menu }, 'Leave to menu'))));
 }

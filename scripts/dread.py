@@ -6,6 +6,7 @@ music_dread.ogg  played while something is close: drone, bowed clusters, far bel
 swell.ogg        strings that climb and stop dead, for the moment something comes near
 hit.ogg          the blow under a sudden scare
 bell.ogg         one far bell, now and then on an empty road
+music_credits.ogg  the song under the credits: a broken music box plays a lullaby, and somebody hums along
 """
 import subprocess, sys
 from pathlib import Path
@@ -81,4 +82,45 @@ def hit(L=2.6):
     save('hit.ogg', [hall(out, 3, 0.45, 41)], 0.92)
 
 
-if __name__ == '__main__': dread(); swell(); hit(); save('bell.ogg', [band(hall(bell(66, 5), 5, 1.6, 51), 150, 2600)], 0.7)
+def box(n, secs=3.2):
+    """One tooth of a music box that has been left in the rain."""
+    t = time(secs); f = note(n) * (1 + 0.004 * np.sin(2 * np.pi * 0.7 * t + R.random() * 6) + R.uniform(-0.004, 0.004)); p = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(p) * np.exp(-t * 1.9) + 0.4 * np.sin(p * 2.003) * np.exp(-t * 3) + 0.22 * np.sin(p * 5.41) * np.exp(-t * 9) + 0.1 * np.sin(p * 8.9) * np.exp(-t * 20)) * np.minimum(1, t / 0.002)
+
+
+def hum(n, secs, last):
+    """A closed mouth, sliding into the note from the one before."""
+    t = time(secs); slide = note(last) + (note(n) - note(last)) * np.minimum(1, t / 0.28) ** 0.6; f = slide * (1 + 0.009 * np.sin(2 * np.pi * 5.1 * t) * np.minimum(1, t / 0.9)); x = saw(f, R.random()) + 0.6 * saw(f * 1.004, R.random())
+    return (band(x, 200, 420, 0.5) + 0.35 * band(x, 700, 1150, 0.4) + 0.02 * band(R.standard_normal(len(t)), 900, 3000)) * np.minimum(1, t / 0.22) * np.minimum(1, (secs - t) / 0.3)
+
+
+def lullaby(beat=0.86):
+    """Three beats to a bar, 32 bars: alone, with a hum, with strings, and at last falling apart. Repeats without a seam."""
+    L = 96 * beat; n = int(L * SR); side = [np.zeros(n), np.zeros(n)]
+    def put(x, at, pan, gain):
+        i = (int(at * beat * SR) + np.arange(len(x))) % n
+        for s, g in zip(side, (np.cos(pan * np.pi / 2), np.sin(pan * np.pi / 2))): np.add.at(s, i, x * g * gain)
+    A = [(74, 2), (77, 1), (76, 2), (74, 1), (81, 2), (79, 1), (77, 3), (77, 2), (76, 1), (74, 2), (70, 1), (73, 2), (76, 1), (74, 3)]
+    B = [(81, 2), (82, 1), (81, 2), (77, 1), (79, 2), (77, 1), (76, 3), (74, 2), (76, 1), (77, 2), (74, 1), (73, 2), (69, 1), (75, 3)]  # the last note is wrong
+    chords = [(38, 53, 57), (38, 53, 57), (36, 52, 57), (34, 50, 53), (43, 50, 58), (43, 50, 55), (45, 49, 55), (38, 53, 57)]; at = 0.0
+    for verse, tune in enumerate((A, A, B, A)):
+        last = tune[0][0] - 12
+        for n0, d in tune:
+            late = R.uniform(0, 0.05) + (0.16 * max(0, at - 84) / 12 if verse == 3 else 0); put(box(n0), at + late, 0.42, 0.3)
+            if verse in (0, 2) and d == 2 and R.random() < 0.5: put(box(n0 + 12, 1.6), at + 1.5, 0.7, 0.08)
+            if verse in (1, 2): put(hum(n0 - 12, d * beat * 1.06, last), at, 0.58, 0.34); last = n0 - 12
+            if verse == 3: put(hum(n0 - 24, d * beat * 1.06, last - 12 if last > 60 else last), at + 0.1, 0.4, 0.3); last = n0 - 24
+            at += d
+        for bar, (lo, *up) in enumerate(chords):
+            b = verse * 24 + bar * 3; put(boom(note(lo) * (0.5 if lo > 40 else 1), 2.4), b, 0.5, 0.3)
+            for k, u in enumerate(up): put(box(u + 12, 2), b + 1 + k, 0.25, 0.1)
+            if verse >= 2:
+                secs = 3 * beat * 1.35; e = np.sin(np.pi * np.linspace(0, 1, int(secs * SR))) ** 0.8
+                for u in (*up, *((up[0] + 1,) if verse == 3 and bar % 2 else ())): x = band(bow(u, secs, shiver=0.5 if verse == 3 else 0), 100, 1500); put(x[:len(e)] * e[:len(x)], b, R.uniform(0.2, 0.8), 0.2)
+    t = np.arange(n) / SR; w = 2 * np.pi / (n / SR)
+    for s, ph in zip(side, (0, 1.7)): s += 0.09 * np.sin(w * round(36.7 * n / SR) * t + 0.5 * np.sin(w * 4 * t + ph)) + band(np.random.default_rng(60 + int(ph)).standard_normal(n), 250, 900, 0.6) * (0.5 + 0.5 * np.sin(w * 7 * t + ph)) ** 3 * 0.12
+    for b, m in ((23, 62), (47, 61), (71, 63), (94, 62)): put(bell(m), b, 0.75, 0.1)
+    save('music_credits.ogg', [hall(s, 3.6, 0.42, 70 + i, ring=True) for i, s in enumerate(side)], 0.8, 4)
+
+
+if __name__ == '__main__': dread(); swell(); hit(); save('bell.ogg', [band(hall(bell(66, 5), 5, 1.6, 51), 150, 2600)], 0.7); lullaby()

@@ -7,9 +7,9 @@ for (let i = 0; i < 6; i++) { SFX['grit' + i] = `grit${i}.ogg`; SFX['wet' + i] =
 /** Lines the friends call out, recorded for this game. Some have a second take. */
 const VOICE: Record<string, string[]> = { [QUICK_CHAT[0]]: ['found_0'], [QUICK_CHAT[1]]: ['behind_0', 'behind_1'], [QUICK_CHAT[2]]: ['help_0', 'help_1'], [QUICK_CHAT[3]]: ['together_0', 'together_1'], [QUICK_CHAT[4]]: ['lights_0', 'lights_1'], [QUICK_CHAT[5]]: ['notelrich_0', 'notelrich_1'], [QUICK_CHAT[6]]: ['run_0', 'run_1'], [QUICK_CHAT[7]]: ['hear_0', 'hear_1'], ...Object.fromEntries(Object.entries(MEDIC_SAYS).map(([k, t]) => [t, [k]])) };
 for (const v of Object.values(VOICE).flat()) SFX['say_' + v] = `say_${v}.ogg`;
-const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.mp3', chase: 'music_chase.mp3', dread: 'music_dread.ogg' } as const;
+const MUSIC = { menu: 'music_menu.mp3', calm: 'music_sneak.mp3', chase: 'music_chase.mp3', dread: 'music_dread.ogg', credits: 'music_credits.ogg' } as const;
 /** Evens out how loud the recordings are. */
-const LEVEL = { menu: 0.4, calm: 0.95, chase: 0.9, dread: 0.75 } as const;
+const LEVEL = { menu: 0.4, calm: 0.95, chase: 0.9, dread: 0.75, credits: 0.5 } as const;
 /** Where the chase music gets going, in seconds. */
 const CHASE_FROM = 40;
 export type Track = keyof typeof MUSIC | null;
@@ -53,10 +53,11 @@ export class AudioEngine {
     const g = this.ctx.createGain(); g.gain.value = 0; const p = positional ? this.panner(ref) : null; if (p) g.connect(p).connect(this.sfx); else g.connect(this.sfx); this.loops.add(g); let s: AudioBufferSourceNode | null = null, dead = false; const go = () => { const b = this.buf.get(name); if (!b || dead || s) return; s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(0, Math.random() * b.duration); }; void this.ready.then(go);
     return { set: (x, y, z, gain, rate) => { const t = this.ctx.currentTime; g.gain.setTargetAtTime(gain, t, 0.12); if (p) { p.positionX.setTargetAtTime(x, t, 0.05); p.positionY.setTargetAtTime(y, t, 0.05); p.positionZ.setTargetAtTime(z, t, 0.05); } if (s && rate) s.playbackRate.setTargetAtTime(rate, t, 0.08); }, stop: () => { dead = true; g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); setTimeout(() => { try { s?.stop(); } catch { /* never started */ } g.disconnect(); this.loops.delete(g); }, 500); } };
   }
+  get playing() { return this.track; }
   music(k: Track, vol = 1) {
     if (this.track === k) return; this.track = k; const now = this.ctx.currentTime;
     for (const [n, t] of this.tracks) if (n !== k) { t.g.gain.setTargetAtTime(0, now, 0.5); setTimeout(() => { if (this.track !== n) t.el.pause(); }, 2200); }
-    if (!k) return; let t = this.tracks.get(k); if (!t) { const el = new Audio('/assets/audio/' + MUSIC[k]); el.loop = true; el.preload = 'auto'; const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(el).connect(g).connect(this.mus); t = { el, g }; this.tracks.set(k, t); } if (this.ctx.state === 'running') { if (k === 'chase' && t.el.paused) t.el.currentTime = CHASE_FROM; void t.el.play().catch(() => {}); t.g.gain.setTargetAtTime(vol * LEVEL[k], now, k === 'chase' ? 0.15 : 0.8); }
+    if (!k) return; let t = this.tracks.get(k); if (!t) { const el = new Audio('/assets/audio/' + MUSIC[k]); el.loop = true; el.preload = 'auto'; const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(el).connect(g).connect(this.mus); t = { el, g }; this.tracks.set(k, t); } if (this.ctx.state === 'running') { if (k === 'chase' && t.el.paused) t.el.currentTime = CHASE_FROM; if (k === 'credits') t.el.currentTime = 0; void t.el.play().catch(() => {}); t.g.gain.setTargetAtTime(vol * LEVEL[k], now, k === 'chase' ? 0.15 : 0.8); }
   }
   private speaking = new Map<string, { s: AudioBufferSourceNode; end: number }>();
   /** A friend calls out: from where they stand if that is within earshot, otherwise faintly, as over the phone. Nobody talks over themselves: a line waits for the last one to end, or cuts it short if that would take long. */
