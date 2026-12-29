@@ -34,9 +34,9 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 
 1. **Find Elrich.** The yellow marker is where he *was*. He moves from one hiding place to the next, so search them (hold `E`), check the CCTV cameras and answer when his dad calls.
 2. **Survive the anomaly.** One touch knocks you down. Crawl and call for help: a friend has to hold `E` next to you within 60 seconds (45 the second time, then 30), or it takes you.
-3. **Fight it with light.** A torch held on it slows it down and in the end burns it away for a while. The camera flash (left mouse button) stops it at once and then needs 40 seconds. Or break its line of sight and hide (`H`).
+3. **Fight it with light.** A torch held on it slows it down and in the end burns it away for a while. The camera flash (right mouse button) stops it at once and then needs 40 seconds. Or break its line of sight and hide (`H`).
 4. **Do not trust your eyes.** Sometimes it stands there looking exactly like Elrich. Two seconds of torchlight give it away.
-5. **It is not alone.** A woman in white cries with her back to you: switch the torch off (`L`) and walk past, because light or company makes her run at you. A plaster figure only moves when nobody is looking at it. The camera flash drives both away.
+5. **It is not alone.** A woman in white cries with her back to you: switch the torch off (left mouse button or `L`) and walk past, because light or company makes her run at you. A plaster figure only moves when nobody is looking at it. The camera flash drives both away.
 6. **Take a motorbike.** Six are parked along the way, two beside the bus stand. `E` gets on and off, `W` is the throttle, `S` the brake, `Shift` goes faster, and the mouse or `A` and `D` steer. The tank lasts a little over a minute, everything can hear the engine, and Elrich has to walk.
 7. **Walk him home.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win. Friends who were taken come back the first time somebody finds Elrich.
 
@@ -77,11 +77,12 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 | `C` | Crouch on or off |
 | `Q` | Walk slowly and quietly |
 | `E` | Hold to search, help a friend up or take Elrich's hand. Press to eat, ride or ring the bell |
-| Left mouse button | Camera flash |
+| Left mouse button | Torch on or off |
+| Right mouse button | Camera flash |
 | `F` | Answer dad. Camera flash when nobody is calling |
-| `L` | Torch on or off |
+| `L` | Torch on or off, same as the left mouse button |
 | `H` | Hide in the nearest hiding place |
-| `V` | Mark what you are looking at |
+| `V` or middle mouse button | Mark what you are looking at |
 | `M` | Map. Scroll to zoom, drag to move |
 | `T`, then `1` to `8` | Quick chat |
 | `Esc` | Pause menu |
@@ -240,7 +241,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting and speed hacks do not work.
 - `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
 - `Match.snapshotFor()` builds a separate message for each player. Elrich and the anomaly are included only while the server's own line-of-sight test says that player can see them. When the anomaly looks like Elrich, both carry the same fields, and their ids are swapped at random.
-- It is always midnight in a match. Everyone carries a torch, toggled with `L`. Without it, Elrich is only sent to players within 26 m.
+- It is always midnight in a match. Everyone carries a torch, toggled with the left mouse button or `L`. Without it, Elrich is only sent to players within 26 m.
 - `tests/e2e/four-browsers.ts` records every WebSocket frame the players receive and checks all of this.
 
 ### Where things are

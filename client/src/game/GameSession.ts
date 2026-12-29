@@ -112,7 +112,7 @@ export class GameSession {
     if (h.chatOpen && /^Digit[1-8]$/.test(c)) { this.net.chat(+c[5] - 1); h.toggleChat(false); return; }
     switch (c) { case 'KeyL': this.net.action({ a: 'torch' }); this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); break; case 'KeyM': case 'Tab': this.toggleMap(); break; case 'KeyT': h.toggleChat(); break; case 'KeyF': if (this.callUntil) this.answer(); else this.shoot(); break; case 'KeyH': this.net.action({ a: 'hide' }); break; case 'KeyV': this.markAhead(); break; }
   }
-  click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen) return; if (this.st.down === 2) this.watch += b === 2 ? -1 : 1; else if (b === 0) this.shoot(); else this.markAhead(); }
+  click(b: number) { if (this.result || this.cinematic || this.hud.mapOpen) return; if (this.st.down === 2) this.watch += b === 2 ? -1 : 1; else if (b === 0) this.key('KeyL'); else if (b === 2) this.shoot(); else if (b === 1) this.markAhead(); }
   /** The camera flash: stops the anomaly for a moment, if it is in front of you and close. */
   private shoot() { if (this.st.down || (this.snap?.friend.flashCd ?? 0) > 0) return; this.net.action({ a: 'flash' }); }
   private answer() { if (this.callUntil) this.net.action({ a: 'answer' }); }

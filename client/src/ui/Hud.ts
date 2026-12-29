@@ -18,7 +18,7 @@ export class Hud {
       h('div.act', null, r('ring', 'div.ring', r('ringT', 'span')), r('prompt', 'div.prompt')), r('fell', 'div.fell', r('fellT', 'strong'), r('fellS', 'span'), h('div.blood', null, r('blood', 'b'))), r('skill', 'div.skill'), r('toasts', 'div.toasts'), r('log', 'div.log'), r('chat', 'div.chatmenu'), r('call', 'div.call'), r('labels', 'div.labels'), r('banner', 'div.banner'), r('whisper', 'div.whisper'), r('caption', 'div.caption'), r('head', 'div.headstart'), r('dbg', 'pre.dbg'), r('net', 'div.netwarn', 'Connection lost. Reconnecting, your seat is saved…'),
       r('mapw', 'div.mapw', h('header', null, h('h2', null, 'Search map'), h('p', null, 'Click anywhere to mark it as suspicious for the team.'), h('button.x', { onclick: () => this.onCloseMap(), 'aria-label': 'Close map' }, 'Close  M')), this.big));
     this.big.onclick = e => { const p = this.map.pick(this.big, e); this.onMark(p.x, p.z); }; for (const [i, t] of QUICK_CHAT.entries()) $.chat.append(h('button', { onclick: () => this.onChat(i) }, h('kbd', null, String(i + 1)), t)); parent.append(this.root);
-    $.skill.replaceChildren(...[['LMB', 'Camera flash', 'flash'], ['L', 'Torch', ''], ['H', 'Hide', ''], ['V', 'Mark spot', ''], ['M', 'Map', ''], ['T', 'Team chat', '']].map(([k, n, id]) => { const el = h('div.key', null, h('kbd', null, k), n, h('i')); if (id) $[id] = el; return el; }));
+    $.skill.replaceChildren(...[['RMB', 'Camera flash', 'flash'], ['LMB', 'Torch', ''], ['H', 'Hide', ''], ['V', 'Mark spot', ''], ['M', 'Map', ''], ['T', 'Team chat', '']].map(([k, n, id]) => { const el = h('div.key', null, h('kbd', null, k), n, h('i')); if (id) $[id] = el; return el; }));
   }
 
   update(s: HudState, dt: number) {
