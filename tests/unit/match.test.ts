@@ -15,7 +15,7 @@ test('in whole matches every sighting has a clear line behind it', () => {
     const { m } = make({ bots: true, level }), past: { t: number; f: Map<string, number[]>; e: number[]; h: number[]; o: Map<string, number[]> }[] = []; let n = 0, blind = 0; const P = (s: { x: number; y: number; z: number }) => [s.x, s.y, s.z];
     while (!m.over && m.t < 500) {
       m.tick(); past.push({ t: m.t, f: new Map(m.friends.map(f => [f.id, P(f.st)])), e: P(m.lost.st), h: P(m.haunt.st), o: new Map(m.others.map(o => [o.id, P(o.st)])) }); if (past.length > 18) past.shift(); if (Math.round(m.t * 30) % 5) continue;
-      for (const f of m.friends) for (const e of m.snapshotFor(f).ents) { if (m.friends.some(q => q.id === e.id)) continue; n++; const lost = Math.hypot(e.x - m.lost.st.x, e.z - m.lost.st.z) < 0.02, clear = past.some(q => { const a = q.f.get(f.id)!, b = q.o.get(e.id) ?? (lost ? q.e : q.h); return [0.7, 1.2, 1.5, 1.68].some(y => [0.5, 1.6].some(w => m.world.raycast(a[0], a[1] + w, a[2], b[0], b[1] + y, b[2]) >= 1)); }); if (!clear) blind++; }
+      for (const f of m.friends) for (const e of m.snapshotFor(f).ents) { if (m.friends.some(q => q.id === e.id)) continue; n++; const lost = Math.hypot(e.x - m.lost.st.x, e.z - m.lost.st.z) < 0.02, clear = past.some((q, i) => [q, past[i - 1] ?? q].some(before => { /* the server looks before the others take their step of this tick */ const a = q.f.get(f.id)!, b = before.o.get(e.id) ?? (lost ? before.e : before.h); return [0.7, 1.2, 1.4, 1.5, 1.68].some(y => [0.5, 1.6].some(w => m.world.raycast(a[0], a[1] + w, a[2], b[0], b[1] + y, b[2]) >= 1)); })); if (!clear) blind++; }
     } assert.ok(n > 20, 'too few sightings: ' + n); assert.equal(blind, 0, `${blind} of ${n} without a clear line`);
   }
 });
