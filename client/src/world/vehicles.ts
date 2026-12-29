@@ -227,6 +227,8 @@ export const isVehicle = (k: string) => k.replace('~', '') in make;
 export const FAR = 34;
 /** The model of a vehicle; a name ending in ~ gives the plainer one for the distance. */
 export const vehicle = (k: string): Part[] => { far = k.endsWith('~'); try { return make[k.replace('~', '')](); } finally { far = false; } };
+/** Length and width of the soft shade under each kind. */
+export const FOOT: Record<string, [number, number]> = { car_hatch: [4.3, 2.1], car_sedan: [4.8, 2.2], car_taxi: [4.8, 2.2], car_suv: [4.8, 2.3], auto: [3, 1.7], bus: [10.2, 3], truck: [7, 2.8], scooter: [2, 0.8], scooter_b: [2, 0.8], motorcycle: [2.1, 0.8] };
 
 /** Where the lamps of each kind are: x, height and half the distance between them, then the same for the tail lamps. */
 const LAMPS: Record<string, [number, number, number, number, number, number]> = { car_hatch: [1.84, 0.7, 0.55, -1.86, 0.72, 0.62], car_sedan: [2.06, 0.68, 0.57, -2.08, 0.7, 0.6], car_taxi: [2.06, 0.68, 0.57, -2.08, 0.7, 0.6], car_suv: [2.08, 0.87, 0.6, -2.12, 0.85, 0.66], auto: [1.24, 0.79, 0, -1.33, 0.8, 0.47], bus: [4.72, 0.78, 0.86, -4.74, 1.04, 0.98], truck: [3.1, 1.08, 0.93, -3.28, 0.9, 1.0], scooter: [0.64, 0.98, 0, -0.95, 0.7, 0], motorcycle: [0.62, 0.9, 0, -1.01, 0.74, 0] };

@@ -38,13 +38,6 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `models/dog_b.glb` | [Shiba Inu](https://poly.pizza/m/y4wdQpg767) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/cow.glb` | [Cow](https://poly.pizza/m/26zM1outCr) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/cat.glb` | [Cat](https://poly.pizza/m/qKICY6xla2) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/tree_a.glb` | [Tree](https://poly.pizza/m/t9KbsfYdXz) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/tree_b.glb` | [Tree](https://poly.pizza/m/aVOxaHRPWe) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/tree_c.glb` | [Tree](https://poly.pizza/m/YWjGDJ9F7g) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/tree_d.glb` | [Tree](https://poly.pizza/m/QVOop92WmG) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/bush_a.glb` | [Bush](https://poly.pizza/m/EoTERLq3z2) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/bush_b.glb` | [Bush with Flowers](https://poly.pizza/m/U1ymDy8tbY) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/palm.glb` | [Palm Tree](https://poly.pizza/m/DsrrAYmucG) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/vending.glb` | [Vending Machine](https://poly.pizza/m/0CX6wj64Swu) | Don Carson | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/heads.glb` | [Universal Base Characters [Standard]](https://quaternius.com/packs/universalbasecharacters.html) | Quaternius | CC0 1.0 | Heads only: skin and hair repainted, joined to the new bodies |
 
@@ -114,7 +107,7 @@ The voice lines (`say_*.ogg`) were recorded for this game by its author. `music_
 
 ## Made for this game
 
-The town layout, buildings, railway station, trains, cars, taxis, auto-rickshaws, buses, lorries, scooters, motorbikes, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, heartbeat, whoosh and thump sounds were created in code for this project. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
+The town layout, buildings, trees, palms, bushes, street lamps, electric poles, posters, railway station, trains, cars, taxis, auto-rickshaws, buses, lorries, scooters, motorbikes, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, heartbeat, whoosh and thump sounds were created in code for this project. The bark, leaf, palm leaf and wear textures (`bark_*`, `leaves_diff`, `frond_diff`, `decals_*`) are painted by `scripts/make-textures.py`. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
 
 ## Map data
 

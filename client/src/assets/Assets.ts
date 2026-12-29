@@ -5,8 +5,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const BASE = '/assets/';
-const PROPS = ['plastic_monobloc_chair_01', 'wooden_crate_02', 'street_lamp_01', 'covered_car', 'metal_trash_can', 'painted_wooden_bench', 'exterior_aircon_unit', 'trashbag', 'concrete_road_barrier', 'potted_plant_04', 'plastic_crate_01', 'small_lpg_tank', 'utility_box_01', 'cardboard_box_01', 'shrub_02',
-  'dog_a', 'dog_b', 'cow', 'cat', 'tree_a', 'tree_b', 'tree_c', 'tree_d', 'bush_a', 'bush_b', 'palm', 'vending'];
+const PROPS = ['plastic_monobloc_chair_01', 'wooden_crate_02', 'covered_car', 'metal_trash_can', 'painted_wooden_bench', 'trashbag', 'concrete_road_barrier', 'small_lpg_tank', 'utility_box_01', 'cardboard_box_01', 'shrub_02',
+  'dog_a', 'dog_b', 'cow', 'cat', 'vending'];
 
 /** Loads everything from /public/assets. No third-party URL is ever contacted while playing. */
 export class Assets {
@@ -16,7 +16,7 @@ export class Assets {
   anisotropy = 8; failed: string[] = [];
   onProgress: (p: number, what: string) => void = () => {};
 
-  constructor() { let max = 0; this.manager.onProgress = (url, a, b) => { max = Math.max(max, a / Math.max(b, 60)); this.onProgress(max, url.split('/').pop()!); }; this.manager.onError = u => { this.failed.push(u); console.error('[assets] failed', u); }; }
+  constructor() { let max = 0; this.manager.onProgress = (url, a, b) => { max = Math.max(max, a / Math.max(b, 50)); this.onProgress(max, url.split('/').pop()!); }; this.manager.onError = u => { this.failed.push(u); console.error('[assets] failed', u); }; }
 
   async loadAll() {
     const model = async (n: string) => { try { this.models.set(n, await this.gl.loadAsync(BASE + 'models/' + n + '.glb')); } catch (e) { console.error('[assets] model', n, e); } };

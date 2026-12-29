@@ -50,10 +50,10 @@ void main(){float f=vnoise(vW*1.1);vec3 n=normalize(vN+(f-.5)*.9),alb=vC*(.5+f);
 /** The town's ground is laid in layers, each pushed back a little in depth. What lies under the town goes behind all of them. */
 export const FAR_BACK = { polygonOffset: true, polygonOffsetFactor: 12, polygonOffsetUnits: 64 };
 export class Land {
-  readonly root = new THREE.Group(); private H = shape(); private vis!: THREE.BufferAttribute; private full: THREE.BufferAttribute; private half: THREE.BufferAttribute; private geo = new THREE.BufferGeometry(); private things: THREE.Mesh[] = [];
+  readonly root = new THREE.Group(); private H = shape(); private vis!: THREE.BufferAttribute; private full: THREE.BufferAttribute; private half: THREE.BufferAttribute; private rough: THREE.BufferAttribute; private low = false; private down = false; private geo = new THREE.BufferGeometry(); private things: THREE.Mesh[] = [];
   constructor() {
     const H = this.H, n = NX * NZ, p = new Float32Array(n * 3), nr = new Float32Array(n * 3), v = new THREE.Vector3(); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const q = j * NX + i, l = H[j * NX + Math.max(0, i - 1)], r = H[j * NX + Math.min(NX - 1, i + 1)], a = H[Math.max(0, j - 1) * NX + i], b = H[Math.min(NZ - 1, j + 1) * NX + i]; p.set([X0 + i * C, H[q], Z0 + j * C], q * 3); v.set(l - r, 2 * C, a - b).normalize().toArray(nr, q * 3); }
-    const index = (s: number) => { const ix: number[] = []; for (let j = 0; j + s < NZ; j += s) for (let i = 0; i + s < NX; i += s) { const a = j * NX + i, b = a + s, c = a + s * NX, d = c + s; ix.push(a, c, b, b, c, d); } return new THREE.BufferAttribute(new Uint32Array(ix), 1); }; this.full = index(1); this.half = index(2);
+    const index = (s: number) => { const ix: number[] = []; for (let j = 0; j + s < NZ; j += s) for (let i = 0; i + s < NX; i += s) { const a = j * NX + i, b = a + s, c = a + s * NX, d = c + s; ix.push(a, c, b, b, c, d); } return new THREE.BufferAttribute(new Uint32Array(ix), 1); }; this.full = index(1); this.half = index(2); this.rough = index(4);
     this.geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); this.geo.setAttribute('aVis', this.vis = new THREE.BufferAttribute(new Float32Array(n * 2).fill(1), 2)); this.geo.setIndex(this.full);
     const uniforms = { ...air, uLow: { value: 0 } }, ground = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms, vertexShader: GROUND_V, fragmentShader: GROUND_F, ...FAR_BACK })); ground.renderOrder = 2; this.root.add(ground);
     // the rest of Virar, seen over the walls and from the air
@@ -64,7 +64,10 @@ export class Land {
     inst(trees, new THREE.IcosahedronGeometry(0.5, 1).translate(0, 0.42, 0), TREE_F, (o, c, q) => { o.position.set(q[0], q[3] - 0.4, q[1]); o.scale.set(q[2] * 1.15, q[2], q[2] * 1.15); o.rotation.y = q[0]; c.setRGB(0.045 + (q[2] % 1) * 0.04, 0.085 + (q[2] % 0.7) * 0.05, 0.022); }); this.root.traverse(o => { o.matrixAutoUpdate = false; });
   }
   height(x: number, z: number) { const a = Math.max(0, Math.min(NX - 1.001, (x - X0) / C)), b = Math.max(0, Math.min(NZ - 1.001, (z - Z0) / C)), i = Math.floor(a), j = Math.floor(b), u = a - i, w = b - j, q = j * NX + i, H = this.H; return mix(mix(H[q], H[q + 1], u), mix(H[q + NX], H[q + NX + 1], u), w); }
-  detail(low: boolean) { this.geo.setIndex(low ? this.half : this.full); for (const m of this.things) (m as THREE.InstancedMesh).count = Math.floor((m as THREE.InstancedMesh).instanceMatrix.count * (low ? 0.4 : 1)); }
+  /** From the street, the dark hides everything about the hills but their outline: a coarse shape will do, without its 7600 trees. */
+  street(y: number) { const down = y < 26; if (down !== this.down) { this.down = down; this.pick(); } }
+  private pick() { this.geo.setIndex(this.down ? this.rough : this.low ? this.half : this.full); this.things[1].visible = !this.down; }
+  detail(low: boolean) { this.low = low; this.pick(); for (const m of this.things) (m as THREE.InstancedMesh).count = Math.floor((m as THREE.InstancedMesh).instanceMatrix.count * (low ? 0.4 : 1)); }
   /** Which slopes the sun reaches, and how open the sky is above them. */
   light(sun: THREE.Vector3) {
     const H = this.H, V = this.vis.array as Float32Array, h = Math.hypot(sun.x, sun.z), sx = sun.x / h, sz = sun.z / h, rise = sun.y / h, end = Math.floor((-150 - X0) / C); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const q = j * NX + i; if (i > end) { V[q * 2] = V[q * 2 + 1] = 1; continue; } let v = 1; for (let s = 1.5; s < 60 && v > 0; s *= 1.22) { const a = Math.round(i + sx * s), b = Math.round(j + sz * s); if (a < 0 || b < 0 || a >= NX || b >= NZ) break; v = Math.min(v, 0.5 + (H[q] + 1 + rise * s * C - H[b * NX + a]) / (s * C * 0.09)); }

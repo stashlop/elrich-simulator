@@ -1,6 +1,6 @@
 // Writes ASSET_CREDITS.md from docs/asset-manifest.json, listing only what actually ships in public/assets.
 import fs from 'node:fs';
-const Q = 'Quaternius', POLY = { dog_a: ['Husky', Q], dog_b: ['Shiba Inu', Q], cow: ['Cow', Q], cat: ['Cat', Q], tree_a: ['Tree', Q], tree_b: ['Tree', Q], tree_c: ['Tree', Q], tree_d: ['Tree', Q], bush_a: ['Bush', Q], bush_b: ['Bush with Flowers', Q], palm: ['Palm Tree', Q], vending: ['Vending Machine', 'Don Carson'] };
+const Q = 'Quaternius', POLY = { dog_a: ['Husky', Q], dog_b: ['Shiba Inu', Q], cow: ['Cow', Q], cat: ['Cat', Q], vending: ['Vending Machine', 'Don Carson'] };
 // recordings were renamed on import: manifest key -> shipped files
 const AUDIO = { dogbark: 'dog', engine0: 'engine', interface: 'bong close error mark notify open spotted stone ui_click ui_hover', doorbell: 'doorbell', crowd: 'crowd', ring: 'chirp', tabla: 'music_menu', victory: 'victory', oldphone: 'ring', steps: 'step0 step1 step2 step3 step4 step5', putput: 'auto', traffic: 'traffic', trainhorn: 'trainhorn', carpack: 'horn car start door', heavy: 'heavy', rain: 'rain', crickets: 'crickets', breath: 'breath', growl: 'growl0 growl1 growl2', footsteps: 'grit0 grit1 grit2 grit3 grit4 grit5 wet0 wet1 wet2 wet3 wet4', creeping: 'music_sneak', tension: 'music_chase' };
 const have = d => fs.readdirSync('public/assets/' + d), models = have('models'), tex = have('textures'), au = have('audio');
@@ -41,7 +41,7 @@ The voice lines (\`say_*.ogg\`) were recorded for this game by its author. \`mus
 
 ## Made for this game
 
-The town layout, buildings, railway station, trains, cars, taxis, auto-rickshaws, buses, lorries, scooters, motorbikes, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, heartbeat, whoosh and thump sounds were created in code for this project. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
+The town layout, buildings, trees, palms, bushes, street lamps, electric poles, posters, railway station, trains, cars, taxis, auto-rickshaws, buses, lorries, scooters, motorbikes, food stalls, shop signs, clothing prints, kurta and saree cloth, caps, curls, beards, backpacks, watches, dead phone, map, interface, heartbeat, whoosh and thump sounds were created in code for this project. The bark, leaf, palm leaf and wear textures (\`bark_*\`, \`leaves_diff\`, \`frond_diff\`, \`decals_*\`) are painted by \`scripts/make-textures.py\`. Shop names are invented. The station is inspired by a Mumbai suburban terminus and is not a survey of the real one.
 
 ## Map data
 
