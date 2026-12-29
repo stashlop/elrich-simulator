@@ -6,6 +6,7 @@ import { RURAL_X, World } from '../../../shared/world';
 import type { Assets } from '../assets/Assets';
 import type { AudioEngine, Loop } from '../audio/AudioEngine';
 import { Avatar } from '../characters/Avatar';
+import { Ghost } from '../characters/Ghost';
 import { Crowd } from '../characters/Crowd';
 import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
@@ -60,16 +61,20 @@ class Ambience {
   }
 }
 
-/** Main menu: Elrich leaves Virar station on foot while two cameras take turns filming him. */
+const LAMP = new THREE.Vector3(), RAY = new THREE.Vector3();
+/** Main menu: Elrich leaves Virar station on foot while two cameras take turns filming him. In the first of them a lamp comes on behind him, and he is not alone. */
 export class MenuScene {
-  private e: Avatar; private t = 0; private W = 1.42; private shot = 0;
-  constructor(private s: Stage) { this.e = s.avatar('elrich', ROLE_LOOK.elrich); s.engine.scene.add(this.e.root); this.e.play(ANIM.walk, this.W, 0); }
+  private e: Avatar; private g: Ghost; private t = 0; private W = 1.42; private shot = 0;
+  constructor(private s: Stage) { this.e = s.avatar('elrich', ROLE_LOOK.elrich); s.engine.scene.add(this.e.root); this.e.play(ANIM.walk, this.W, 0); this.g = new Ghost(s.assets); this.g.root.visible = false; s.engine.scene.add(this.g.root); this.g.play(ANIM.idle, 0, 0); }
   update(dt: number, clock: number) {
     this.t += dt; const D = 17, n = Math.floor(this.t / D), k = (this.t % D) / D, cam = this.s.engine.camera, x = 15 + (this.t % (D * 2)) * this.W * 0.78, z = -3.5; this.e.root.position.set(x, 0, z); this.e.root.rotation.y = Math.PI / 2; this.e.torch = this.s.traffic.night ? { yaw: 0, pitch: 0.14 } : null; this.e.update(dt); if (this.e.torch) this.s.engine.torch(0, this.e.tip, this.e.beam); this.shot = n % 2; const wide = innerWidth > 900;
     if (this.shot === 0) { cam.position.set(x + 4.4 + k * 1.4, 1.25 + k * 0.5, z - 2.4 + k * 1.2); cam.lookAt(x - 3, 2.05, z + (wide ? 2.9 : 0)); cam.fov = 46; } else { cam.position.set(x - 4.2, 1.75, z + 1.6 - k * 0.8); cam.lookAt(x + 6, 1.7, z - (wide ? 3.4 : 0)); cam.fov = 48; } cam.updateProjectionMatrix();
+    const E = this.s.engine, lit = (i: number, px: number, py: number, pz: number, ax: number, ay: number, az: number, p: number) => E.torch(i, LAMP.set(px, py, pz), RAY.set(ax - px, ay - py, az - pz).normalize(), p, false);
+    /* one lamp on his face, one on his shoulders */ lit(1, cam.position.x + 1.5, 3.6, cam.position.z - 2.5, x, 1.2, z, 0.5); lit(2, x - 5, 4.2, z + 3.5, x, 1.4, z, 0.6);
+    const gx = 15 + D * this.W * 0.78 * 0.62 - 7, gz = z + 3.4, on = this.shot === 0 && k > 0.45 ? Math.min(1, (k - 0.45) * 9) * (Math.sin(this.t * 31) * Math.sin(this.t * 13.7) > 0.55 ? 0.15 : 1) : 0; this.g.root.visible = on > 0; if (on) { this.g.root.position.set(gx, 0, gz); this.g.root.rotation.y = Math.atan2(cam.position.x - gx, cam.position.z - gz); this.g.update(dt); lit(3, gx + 2.5, 4.6, gz - 1, gx, 1.2, gz, 0.5 * on); }
     this.s.engine.grade.uniforms.uV.value = 0.5; this.s.update(clock, dt, x, z);
   }
-  dispose() { this.e.dispose(); this.s.engine.grade.uniforms.uV.value = 0.32; }
+  dispose() { this.e.dispose(); this.g.dispose(); this.s.engine.grade.uniforms.uV.value = 0.32; }
 }
 
 const KEY = new THREE.Vector3(), AIM = new THREE.Vector3();
@@ -81,7 +86,7 @@ export class LobbyScene {
     list.forEach((p, i) => { const q = this.slots[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } } if (q.av && p) q.av.play(p.ready ? 23 : p.role === 'medic' ? ANIM.talk : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35); });
   }
   update(dt: number, clock: number, centres: number[]) {
-    this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, y = innerHeight > innerWidth ? 1.5 : 0.98; cam.fov = 27; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
+    this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, tall = innerHeight > innerWidth, y = tall ? 1.5 : 1.14; cam.fov = tall ? 27 : 22.5; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
     this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.face.target = this.s.engine.camera.position; q.av.face.mood = 'fear'; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
   }
   dispose() { for (const q of this.slots) q.av?.dispose(); }
