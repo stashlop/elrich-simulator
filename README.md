@@ -21,6 +21,13 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 1.8
+
+- **Virar rebuilt.** Houses have real window openings, balconies, entrances and roofs with tanks, aerials and sheds. Shops are rooms you can look into.
+- **Lived-in streets.** Drains, patched tar, litter, torn posters, old boundary walls, new trees and palms, and a proper station yard.
+- **Worn surfaces.** Rust, damp, dirt and flaking paint, different on every wall.
+- **Lighter to draw.** Far fewer triangles, and nearby streets load without a hitch.
+
 ## What's new in 1.7
 
 - **New menu.** The night in Virar fills the screen. Look behind Elrich.
@@ -236,7 +243,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v1.7.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v1.8.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
