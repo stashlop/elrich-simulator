@@ -30,7 +30,7 @@ ${T(rows.t)}
 
 ${T(rows.a)}
 
-The voice lines (\`say_*.ogg\`) were recorded for this game by its author. \`music_dread.ogg\`, \`music_credits.ogg\`, \`swell.ogg\`, \`hit.ogg\` and \`bell.ogg\` were composed for it in code (\`scripts/dread.py\`).
+The voice lines (\`say_*.ogg\`) were recorded for this game by its author. \`music_dread.ogg\`, \`music_home.ogg\`, \`swell.ogg\`, \`hit.ogg\` and \`bell.ogg\` were composed for it in code (\`scripts/dread.py\`).
 
 ## Fonts
 

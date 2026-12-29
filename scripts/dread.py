@@ -6,7 +6,7 @@ music_dread.ogg  played while something is close: drone, bowed clusters, far bel
 swell.ogg        strings that climb and stop dead, for the moment something comes near
 hit.ogg          the blow under a sudden scare
 bell.ogg         one far bell, now and then on an empty road
-music_credits.ogg  the song under the credits: a broken music box plays a lullaby, and somebody hums along
+music_home.ogg   “Come Home, Elrich”, the score of the game, also under the credits: a broken music box plays a lullaby, and somebody hums along
 """
 import subprocess, sys
 from pathlib import Path
@@ -120,7 +120,7 @@ def lullaby(beat=0.86):
     t = np.arange(n) / SR; w = 2 * np.pi / (n / SR)
     for s, ph in zip(side, (0, 1.7)): s += 0.09 * np.sin(w * round(36.7 * n / SR) * t + 0.5 * np.sin(w * 4 * t + ph)) + band(np.random.default_rng(60 + int(ph)).standard_normal(n), 250, 900, 0.6) * (0.5 + 0.5 * np.sin(w * 7 * t + ph)) ** 3 * 0.12
     for b, m in ((23, 62), (47, 61), (71, 63), (94, 62)): put(bell(m), b, 0.75, 0.1)
-    save('music_credits.ogg', [hall(s, 3.6, 0.42, 70 + i, ring=True) for i, s in enumerate(side)], 0.8, 4)
+    save('music_home.ogg', [hall(s, 3.6, 0.42, 70 + i, ring=True) for i, s in enumerate(side)], 0.8, 4)
 
 
 if __name__ == '__main__': dread(); swell(); hit(); save('bell.ogg', [band(hall(bell(66, 5), 5, 1.6, 51), 150, 2600)], 0.7); lullaby()
