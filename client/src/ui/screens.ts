@@ -49,7 +49,7 @@ export function settingsScreen(close: () => void, apply: () => void) {
 }
 /** Credits that roll by themselves, like at the end of a film. The wheel or a finger moves them too, and holding the mouse button stops them. */
 export function creditsScreen(close: () => void) {
-  const box = h('div.reel', { tabindex: '0', 'aria-label': 'Credits' }, h('div.lead'), h('h2', null, 'Elrich Simulator'), h('p.sub', null, 'Something Answered'),
+  const box = h('div.reel', { tabindex: '0', 'aria-label': 'Credits' }, h('div.lead'), h('h2', null, 'Elrich Simulator'), h('p.sub', null, 'Something Answered'), h('p.by', null, 'A game by ', h('b', null, 'Stash')),
     h('dl', null, CAST.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
     ...CREDITS.map(([t, l]) => h('section', null, h('h3', null, t), ...l.map(x => h('p', null, x)))),
     h('section', null, h('p', null, 'All downloaded assets are stored with the game and used under the licences above. Rickshaws, stalls, station, signs, clothing and the town itself were made for this game. Full list with links: ASSET_CREDITS.md in the source.')),
