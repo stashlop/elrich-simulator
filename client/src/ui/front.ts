@@ -6,6 +6,7 @@ import { album, worth, type Photo } from '../game/photos';
 import { prefs, savePrefs, type Solo } from '../game/prefs';
 import type { NetStatus } from '../multiplayer/Net';
 import { h, mmss } from './dom';
+import { handheld, touch } from '../game/touch';
 import { MATE_COLOR, type MapView } from './MapView';
 
 /** Everything a player sees before and after a match: loading, menu, the short wait and the result. */
@@ -36,7 +37,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
   const go = async (e?: Event) => { e?.preventDefault(); err.textContent = ''; if (code.value.trim().length < 4) { err.textContent = 'Type the room code your friend sent you.'; code.focus(); return; } const r = await a.join(code.value.trim().toUpperCase()); if (r) err.textContent = r; };
   const row = (sel: 'button.go.dep' | 'button.dep', name: string, note: string, onclick: () => void) => h(sel, { type: 'button', onclick }, h('b', null, name), h('em', null, note)), link = (t: string, onclick: () => void) => h('button.link', { onclick }, t), book = link('Photo book', a.book); album.watch(() => { book.textContent = album.list.length ? `Photo book (${album.list.length})` : 'Photo book'; });
   const app = desktop && h('div.host', null, h('span', null, 'Game server'), h('div.seg', null, h('button', { 'aria-pressed': String(!desktop.lan), onclick: () => desktop!.lan && desktop!.host(false) }, 'Online'), h('button', { 'aria-pressed': String(!!desktop.lan), onclick: () => desktop!.lan || desktop!.host(true) }, 'This PC')), desktop.lan ? h('p', null, 'Friends on your Wi-Fi open ', h('b', null, desktop.lan), ' in Chrome or Edge.') : null);
-  const inst = link('Install on this PC', () => void installer.run()); installer.watch(() => { inst.hidden = !installer.ready; });
+  const inst = link(handheld ? 'Install on this phone' : 'Install on this PC', () => void installer.run()); installer.watch(() => { inst.hidden = !installer.ready; });
   const create = row('button.go.dep', 'Create room', 'Up to 3 friends join with your code', a.create), join = h('form.join', { onsubmit: go }, h('label', { for: 'code' }, 'Join room'), code, h('button', { type: 'submit' }, 'Join'));
   const list = [create, join, row('button.dep', 'Play solo', 'You and 3 bots', a.solo), row('button.dep', 'Explore Virar', 'Alone, no timer, nothing hunts you', a.explore)];
   /** The yellow plate sits on one choice at a time and follows the mouse, the keyboard and the arrow keys. */ const pick = (e: Element | null) => { if (e) for (const q of list) q.classList.toggle('on', q === e); }, own = (e: Event) => pick(list.find(q => q.contains(e.target as Node)) ?? null);
@@ -44,10 +45,10 @@ export function menuScreen(a: MenuActions, prefill = '') {
   const root = h('div.screen.side.menu', { onkeydown: arrows },
     h('div.title', null, h('h1', null, h('span', null, 'ELRICH'), ' ', h('span', null, 'SIMULATOR')), h('p', null, 'Something Answered')),
     h('nav.choices', { 'aria-label': 'Play', onpointerover: own }, list), err,
-    h('div.links', null, link('How to play', a.how), book, link('Settings', a.settings), link('PC requirements', a.specs), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
+    h('div.links', null, link('How to play', a.how), book, link('Settings', a.settings), link('Requirements', a.specs), link('Credits', a.credits), inst, !desktop && onWindows && link('Download for Windows', () => { location.href = DOWNLOAD; }), desktop && link('Quit', () => desktop!.quit())), app,
     h('footer', null, h('label.who', null, 'Your name', name), status));
   root.querySelector('.choices')!.addEventListener('focusin', own); pick(prefill ? join : create);
-  setTimeout(() => (prefill ? root.querySelector('.join button') as HTMLElement | null : create)?.focus({ preventScroll: true }));
+  if (!touch.on) setTimeout(() => (prefill ? root.querySelector('.join button') as HTMLElement | null : create)?.focus({ preventScroll: true }));
   return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };
 }
 

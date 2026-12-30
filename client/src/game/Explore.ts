@@ -6,10 +6,12 @@ import type { TimeOfDay } from '../../../shared/types';
 import { BOUNDS, routeKm } from '../../../shared/world';
 import { h, text } from '../ui/dom';
 import type { MapItem, MapView } from '../ui/MapView';
+import { Pad } from '../ui/Pad';
 import { Actor } from './Actor';
 import type { Input } from './Input';
 import { prefs } from './prefs';
 import type { Stage } from './Stage';
+import { press, words } from './touch';
 
 const TIMES: [TimeOfDay, string][] = [['night', 'Midnight'], ['monsoon', 'Monsoon']];
 const V = new THREE.Vector3(), START = { x: 40, z: -3.5 };
@@ -17,13 +19,13 @@ const V = new THREE.Vector3(), START = { x: 40, z: -3.5 };
 /** Walking around the whole map alone: no match, no timer, no chase and no server. */
 export class Explore {
   readonly root: HTMLElement; mapOpen = false; private me: Actor; private st: MoveState; private prev = new THREE.Vector3(START.x, 0, START.z); private acc = 0; private now = 60; private lastB = 0; private torch: boolean; private eye = 1.64; private strode = 0; private fov = 75; private time: number; private busy = false; private dead = false; flying = false; private air = new THREE.Vector3(); private vel = new THREE.Vector3(); private bank = 0;
-  private mini = h('canvas.mini', { width: 420, height: 420 }); private big = h('canvas.big'); private north = h('div.north', null, 'N'); private area = h('strong'); private km = h('strong'); private clock = h('strong'); private mapw: HTMLElement;
+  private mini = h('canvas.mini', { width: 420, height: 420 }); private big = h('canvas.big'); private north = h('div.north', null, 'N'); private area = h('strong'); private km = h('strong'); private clock = h('strong'); private mapw: HTMLElement; private pad: Pad;
   constructor(private s: Stage, private input: Input, ui: HTMLElement, private map: MapView) {
     this.time = Math.max(0, TIMES.findIndex(t => t[0] === s.engine.time)); this.torch = true; this.me = new Actor(s, 'me', s.avatar(null, prefs.look)); this.st = { ...START, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI / 2, ground: true, stamina: 100, tired: false, speedMul: 1, frozen: false, hidden: -1, ride: 0 };
     input.reset(); input.yaw = Math.PI / 2; input.pitch = 0;
-    this.mapw = h('div.mapw', null, h('header', null, h('h2', null, 'Virar West'), h('p', null, 'Click anywhere to go there.'), h('button.x', { onclick: () => this.toggleMap(false), 'aria-label': 'Close map' }, 'Close  M')), this.big); this.big.onclick = e => { const p = map.pick(this.big, e); this.go(p.x, p.z); this.toggleMap(false); };
+    this.mapw = h('div.mapw', null, h('header', null, h('h2', null, 'Virar West'), h('p', null, words('Click anywhere to go there.')), h('button.x', { onclick: () => this.toggleMap(false), 'aria-label': 'Close map' }, 'Close', h('span.pc', null, '  M'))), this.big); this.big.onclick = e => { const p = map.pick(this.big, e); this.go(p.x, p.z); this.toggleMap(false); };
     const key = (k: string, n: string) => h('div.key', null, h('kbd', null, k), n);
-    this.root = h('div.hud.explore', null, h('i.aim'), h('div.route.led', null, h('div', null, h('small', null, 'YOU ARE AT'), this.area), h('div.age', null, this.km, h('small', null, 'KM BY REAL ROAD'))), h('div.clock', null, this.clock, h('small', null, 'EXPLORING ALONE')), h('div.corner', null, h('div.disc', null, this.mini, this.north)), h('div.skill', null, key('M', 'Map'), key('N', 'Midnight or monsoon'), key('F', 'Fly'), key('LMB', 'Torch'), key('Shift', 'Faster'), key('P', 'Pause')), this.mapw); ui.append(this.root);
+    this.root = h('div.hud.explore', null, h('i.aim'), h('div.route.led', null, h('div', null, h('small', null, 'YOU ARE AT'), this.area), h('div.age', null, this.km, h('small', null, 'KM BY REAL ROAD'))), h('div.clock', null, this.clock, h('small', null, 'EXPLORING ALONE')), h('div.corner', null, h('div.disc', { onclick: () => press('KeyM') }, this.mini, this.north)), h('div.skill', null, key('M', 'Map'), key('N', 'Midnight or monsoon'), key('F', 'Fly'), key('LMB', 'Torch'), key('Shift', 'Faster'), key('P', 'Pause')), this.mapw); this.pad = new Pad(input, ['torch', 'jump', 'crouch', 'down', 'fly', 'rain', 'pause']); this.root.prepend(this.pad.root); ui.append(this.root);
   }
   key(c: string) { if (c === 'KeyM' || c === 'Tab') this.toggleMap(); else if (c === 'KeyF') this.fly(!this.flying); else if (c === 'KeyL') { this.torch = !this.torch; this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); } else if (c === 'KeyN') void this.nextTime(); }
   click(b: number) { if (b === 0 && !this.mapOpen) this.key('KeyL'); }
@@ -52,8 +54,9 @@ export class Explore {
     s.update(this.now, dt, x, z, 1); if (this.me.lit) this.me.shine(s.engine); this.overlay(x, z, yaw);
   }
   private overlay(x: number, z: number, yaw: number) {
+    this.pad.update({ on: !this.mapOpen, mode: this.flying ? 'fly' : 'walk', torch: this.torch, crouch: this.input.crouch });
     text(this.area, this.s.world.areaName(x, z).toUpperCase()); text(this.km, routeKm(x).toFixed(1)); text(this.clock, this.flying ? `${Math.round(this.air.y)} m up` : TIMES[this.time][1]); const items: MapItem[] = [{ x: 4, z: 0, kind: 'station' }, { x, z, kind: 'me', yaw, label: 'You' }]; this.map.mini(this.mini, x, z, yaw, items); this.north.style.transform = `rotate(${(yaw + Math.PI - this.map.turn(x)).toFixed(2)}rad)`;
     if (this.mapOpen) { const b = this.big, d = Math.min(devicePixelRatio, 2), w = Math.round(b.clientWidth * d), q = Math.round(b.clientHeight * d); if (b.width !== w || b.height !== q) { b.width = w; b.height = q; } this.map.full(b, items); }
   }
-  dispose() { this.dead = true; if (this.flying) { this.s.high = false; this.s.quality(); } this.me.dispose(); this.root.remove(); this.s.audio.hush(); }
+  dispose() { this.dead = true; if (this.flying) { this.s.high = false; this.s.quality(); } this.me.dispose(); this.pad.dispose(); this.root.remove(); this.s.audio.hush(); }
 }

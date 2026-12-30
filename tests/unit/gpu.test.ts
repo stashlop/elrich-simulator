@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { firstQuality, gpuHelp, readGpu, type Power } from '../../client/src/game/gpu';
+import { firstQuality, gpuHelp, quickPhone, readGpu, type Power } from '../../client/src/game/gpu';
 
 test('graphics cards are read by name and strength from what browsers report', () => {
   const cases: [string, string | null, Power][] = [
@@ -27,4 +27,8 @@ test('built-in graphics start on Very low, once, and a strong card leaves it aga
   assert.deepEqual(firstQuality(light, me), { gpuTold: light.name, quality: 'lowest' }); assert.equal(firstQuality(light, { ...me, quality: 'low', gpuTold: light.name }), null, 'what the player chose afterwards stays');
   assert.deepEqual(firstQuality(light, { ...me, autoQuality: false }), { gpuTold: light.name }, 'without the automatic choice nothing is changed'); assert.equal(firstQuality(strong, me), null); assert.equal(firstQuality(strong, { ...me, quality: 'lowest' }), null, 'Very low on a strong card is a choice, too');
   assert.deepEqual(firstQuality(strong, { ...me, quality: 'lowest', gpuTold: light.name }), { gpuTold: '', quality: 'high' }); assert.equal(firstQuality(readGpu(''), me), null);
+});
+test('a phone starts on Very low, a fast one on Low, and a later choice stays', () => {
+  for (const n of ['Adreno (TM) 740', 'Adreno (TM) 660', 'Adreno (TM) 830', 'Mali-G715', 'Mali-G78', 'Mali-G710', 'Apple GPU', 'Xclipse 940', 'Immortalis-G720']) assert.ok(quickPhone(n), n); for (const n of ['Adreno (TM) 619', 'Adreno (TM) 506', 'Mali-G57', 'Mali-G52 MC2', 'Mali-G68', 'PowerVR Rogue GE8320', '']) assert.ok(!quickPhone(n), n);
+  const me = { quality: 'high', autoQuality: true, gpuTold: '' }, slow = readGpu('Adreno (TM) 619'), fast = readGpu('Adreno (TM) 740'); assert.equal(firstQuality(slow, me, true)?.quality, 'lowest'); assert.equal(firstQuality(fast, me, true)?.quality, 'low'); assert.equal(firstQuality(fast, { ...me, autoQuality: false }, true)?.quality, undefined); assert.equal(firstQuality(fast, { ...me, quality: 'medium', gpuTold: fast.name }, true), null);
 });

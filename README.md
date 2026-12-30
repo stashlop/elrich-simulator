@@ -2,7 +2,7 @@
 
 **Elrich never got home. You are going out to find him. Something is already out there.**
 
-A co-op horror game for the browser and Windows, for two to four players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
+A co-op horror game for the browser, phones and Windows, for two to four players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
 
 ### [Play in the browser](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
 
@@ -23,6 +23,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 
 ## What's new in 2.0
 
+- **Phones and tablets.** Open the website on a phone, turn it sideways and play with the buttons on the screen. The picture is tuned for small screens: sharp edges and the relief of the streets stay, and textures take about a third of the memory.
 - **Voice chat.** Hold `G` to talk to your friends. Close by you hear them where they stand, further away over the phone.
 - **It listens.** The anomaly hears you too: a whisper reaches 5 metres, a shout more than 30. From level 2 it calls you with a friend's own voice.
 - **Anomaly levels.** Its five levels now show under the clock, and it learns something new on each one.
@@ -170,6 +171,23 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 
 The same list is in the game under **How to play**.
 
+### On a phone or a tablet
+
+Hold it sideways. Touch controls appear with the first touch, and go away again when you use a keyboard or a mouse.
+
+| On the screen | Action |
+|---|---|
+| Left thumb | Walk. The stick appears where your thumb lands. A small push walks quietly, a push far past the ring sprints |
+| Right thumb | Look around, also while it holds a button down |
+| **Use** | Lights up when there is something to do. It says **Hold** or **Tap** |
+| **Hide** | Lights up next to a hiding place |
+| **Photo**, **Torch**, **Jump**, **Crouch** | What they say. The camera fills up again while it charges |
+| **Talk** | Hold to talk. The first tap switches voice chat on |
+| **Mark**, **Chat**, **Book** | Mark what you are looking at, quick chat, photo book |
+| The small map | Opens the big one. Pinch to zoom, drag to move, tap to mark a place |
+
+Riding behind somebody, lying on the ground or being taken shows only the buttons that still work.
+
 ## Voices
 
 Press `T` and a number to call out to your friends. They hear you from where you stand, or faintly if you are far away.
@@ -204,7 +222,7 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. The roads have potholes that jolt the view and the traffic but slow nobody down, and in dry weather the air is dusty. Look out for the one rider in a pink half helmet, black mask and cream kurta: he goes up and down the main road all night and stops for nobody. Clouds are left out on Low and Very low, and motion blur (High and Ultra) can be switched off in Settings.
 
-## PC requirements
+## Requirements
 
 | | Minimum | Recommended | Ultra |
 |---|---|---|---|
@@ -217,9 +235,10 @@ Beyond the town there are eroded hills in the east and the Arabian Sea in the we
 - **Browser:** An up-to-date Chrome or Edge works best, Firefox works too. WebGL 2 and graphics acceleration must be on. Mac and Linux play in the browser.
 - **Windows app:** The installer is a 137 MB download. It needs 1 GB of free disk space while installing, and the game takes about 360 MB afterwards.
 - **Internet:** The browser version always needs it, solo too, and downloads about 27 MB on the first visit. The Windows app plays without it when Game server is set to This PC.
-- **Controls:** A keyboard and a mouse. Phones and tablets are not supported.
+- **Phone or tablet:** Android with Chrome, or an iPhone or iPad with Safari, held sideways. At least 4 GB of memory and a model from about the last five years. The picture is made lighter for it by itself. On an iPhone, Share and then Add to Home Screen gives the game the whole screen.
+- **Controls:** A keyboard and a mouse, or a touchscreen.
 
-The frame rates are estimates: the game has not been timed on these cards yet. On built-in graphics the picture starts on **Very low**, which leaves out relief, torch shadows and distant detail. **Lower quality automatically when slow** in Settings adjusts the picture to your PC.
+The frame rates are estimates: the game has not been timed on these cards or on real phones yet. On built-in graphics the picture starts on **Very low**, which leaves out relief, torch shadows and distant detail. **Lower quality automatically when slow** in Settings adjusts the picture to your PC. Phones start on **Very low** or, with a fast chip, on **Low**, and keep the relief of walls and streets on both.
 
 ## Install it on a PC
 
@@ -259,6 +278,7 @@ npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
+npx tsx tests/e2e/touch.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
@@ -350,6 +370,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
 - **Voice chat.** `client/src/audio/Voice.ts` records, sends and plays; `Room.voice()` passes each piece on without looking inside. How far a voice carries is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what the anomaly and Elrich make of it.
 - **Monsoon.** The numbers are `RAIN` in `shared/constants.ts`. `shared/flood.ts` says how deep the water is anywhere at any time, the same on both sides.
+- **Phones.** `client/src/game/touch.ts` knows whether somebody plays with their fingers and turns key names into button names, and `client/src/ui/Pad.ts` draws the stick and the buttons, which press the same keys as a keyboard. Phones get half-size textures (`Assets.ts`), a fixed number of dots per picture with smooth edges (`Engine.ts`) and keep the relief in the simpler light (`lite.ts`).
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.

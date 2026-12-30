@@ -16,8 +16,11 @@ export function gpuOf(gl: WebGLRenderingContext | WebGL2RenderingContext): Gpu {
   const plain = String(gl.getParameter(gl.RENDERER) ?? ''); if (!/^webkit webgl$|^mozilla$|^$/i.test(plain)) return readGpu(plain);
   const x = gl.getExtension('WEBGL_debug_renderer_info'); return readGpu(x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL) ?? '') : '');
 }
+/** Phones of the last few years. Safari only ever says "Apple GPU". Whatever turns out too slow for Low is stepped down after a few seconds. */
+export const quickPhone = (name: string) => /apple|immortalis|xclipse|adreno \(?(tm\)? )?([78]\d\d|6[5-9]\d)|mali-g(7[1-9]\d|7[78]\b|6[1-9]\d)/i.test(name);
 /** What changes when the game meets a card for the first time. Built-in graphics start on the simplest picture, and a strong card found later leaves it again. Whoever switched the automatic choice off keeps their own. */
-export function firstQuality(g: Gpu, p: { quality: string; autoQuality: boolean; gpuTold: string }): { gpuTold: string; quality?: 'lowest' | 'high' } | null {
+export function firstQuality(g: Gpu, p: { quality: string; autoQuality: boolean; gpuTold: string }, phone = false): { gpuTold: string; quality?: 'lowest' | 'low' | 'high' } | null {
+  if (phone) return p.gpuTold === g.name ? null : { gpuTold: g.name, ...(p.autoQuality ? { quality: quickPhone(g.name) ? 'low' : 'lowest' } : {}) };
   if ((g.power === 'light' || g.power === 'none') && p.gpuTold !== g.name) return { gpuTold: g.name, ...(p.autoQuality ? { quality: 'lowest' } : {}) };
   if (g.power === 'strong' && p.gpuTold) return { gpuTold: '', ...(p.autoQuality && p.quality === 'lowest' ? { quality: 'high' } : {}) }; return null;
 }

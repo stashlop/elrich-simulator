@@ -41,4 +41,6 @@ ${full.roughnessmap_fragment}
   lights_fragment_end: `#ifdef LITE\nreflectedLight.indirectDiffuse+=irradiance*BRDF_Lambert(material.diffuseContribution);\n#else\n${full.lights_fragment_end}\n#endif`,
 };
 /** Takes effect for shaders built from now on. This setting uses fewer lamps than every other one, so three.js never mistakes one kind of shader for the other. */
-export function lite(on: boolean) { Object.assign(C, on ? cheap : full); }
+export function lite(on: boolean, relief = false) { Object.assign(C, on ? cheap : full, on && relief ? RELIEF : {}); }
+/** A phone's small screen is close to the eye and has far fewer dots to fill, so it keeps cracks in the tar and the edges of bricks. They are what a torch at night is for. */
+const RELIEF = Object.fromEntries(['normal_fragment_begin', 'normal_fragment_maps', 'roughnessmap_fragment'].map(k => [k, full[k]]));

@@ -19,6 +19,7 @@ import { StandDogs } from '../world/StandDogs';
 import { Traffic } from '../world/Traffic';
 import { Engine } from './Engine';
 import { firstQuality, gpuOf, type Gpu } from './gpu';
+import { handheld } from './touch';
 import { prefs, savePrefs } from './prefs';
 
 
@@ -27,7 +28,7 @@ export class Stage {
   readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly flood = new Flood(); readonly amps: Ambience; private lamps; left = 1;
   readonly gpu: Gpu; /** A weak card the game has not met on this computer before. */ readonly newGpu: boolean;
   constructor(canvas: HTMLCanvasElement, readonly assets: Assets, readonly audio: AudioEngine) {
-    this.engine = new Engine(canvas, assets); this.gpu = gpuOf(this.engine.renderer.getContext()); const first = firstQuality(this.gpu, prefs); if (first) savePrefs(first); this.newGpu = !!first?.gpuTold; if (prefs.quality === 'lowest') assets.anisotropy = Math.min(2, assets.anisotropy); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
+    this.engine = new Engine(canvas, assets); this.gpu = gpuOf(this.engine.renderer.getContext()); const first = firstQuality(this.gpu, prefs, handheld); if (first) savePrefs(first); this.newGpu = !!first?.gpuTold; if (prefs.quality === 'lowest') assets.anisotropy = Math.min(2, assets.anisotropy); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
     this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.flood.mesh, this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
   }
   /** Looking down from the air, the whole town has to be there. */ high = false;
