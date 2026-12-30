@@ -77,7 +77,7 @@ const LAMP = new THREE.Vector3(), RAY = new THREE.Vector3();
 /** Main menu: Elrich leaves Virar station on foot while two cameras take turns filming him. In the first of them a lamp comes on behind him, and he is not alone. */
 export class MenuScene {
   private e: Avatar; private g: Ghost; private t = 0; private W = 1.42; private shot = 0;
-  constructor(private s: Stage) { this.e = s.avatar('elrich', ROLE_LOOK.elrich); s.engine.scene.add(this.e.root); this.e.play(ANIM.walk, this.W, 0); this.g = new Ghost(s.assets); this.g.root.visible = false; s.engine.scene.add(this.g.root); this.g.play(ANIM.idle, 0, 0); }
+  constructor(private s: Stage) { this.e = s.avatar('elrich', ROLE_LOOK.elrich); s.engine.scene.add(this.e.root); this.e.play(ANIM.walk, this.W * 0.78, 0); this.g = new Ghost(s.assets); this.g.root.visible = false; s.engine.scene.add(this.g.root); this.g.play(ANIM.idle, 0, 0); }
   update(dt: number, clock: number) {
     this.t += dt; const D = 17, n = Math.floor(this.t / D), k = (this.t % D) / D, cam = this.s.engine.camera, x = 15 + (this.t % (D * 2)) * this.W * 0.78, z = -3.5; this.e.root.position.set(x, 0, z); this.e.root.rotation.y = Math.PI / 2; this.e.torch = this.s.traffic.night ? { yaw: 0, pitch: 0.14 } : null; this.e.update(dt); if (this.e.torch) this.s.engine.torch(0, this.e.tip, this.e.beam); this.shot = n % 2; const wide = innerWidth > 900;
     if (this.shot === 0) { cam.position.set(x + 4.4 + k * 1.4, 1.25 + k * 0.5, z - 2.4 + k * 1.2); cam.lookAt(x - 3, 2.05, z + (wide ? 2.9 : 0)); cam.fov = 46; } else { cam.position.set(x - 4.2, 1.75, z + 1.6 - k * 0.8); cam.lookAt(x + 6, 1.7, z - (wide ? 3.4 : 0)); cam.fov = 48; } cam.updateProjectionMatrix();

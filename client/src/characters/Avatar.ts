@@ -3,7 +3,7 @@ import { ANIM } from '../../../shared/constants';
 import type { Look } from '../../../shared/types';
 import type { Assets } from '../assets/Assets';
 import { Kit, type Part } from '../world/GeoBuilder';
-import { clipFor } from '../animations/clips';
+import { Motion } from '../animations/Motion';
 import { shade } from '../world/draw';
 import { restful } from './animal';
 import { People, type Fit, type Mix } from './body';
@@ -49,8 +49,8 @@ function acc() {
 }
 
 export class Avatar {
-  readonly root = restful(new THREE.Group()); readonly mixer: THREE.AnimationMixer; private actions = new Map<string, THREE.AnimationAction>(); private cur = ''; readonly bones = new Map<string, THREE.Bone>(); anim = -1; readonly height: number; meshes: THREE.SkinnedMesh[] = []; private onHead: THREE.Object3D[] = []; private lids: THREE.Object3D | null = null; private fp: { value: number } | null = null; readonly fit: Fit; readonly lib: People; readonly mix: Mix; readonly face: Face; /** Middle of the eyes in the rest pose, for anything worn on the head. */ readonly brow = new THREE.Vector3(); /** Where the eyes are right now, in the world. */ readonly gaze = new THREE.Vector3(); private toEyes = new THREE.Vector3(); /** From the head bone's axes to the body's: x left, y up, z ahead. */ private headTurn = new THREE.Quaternion();
-  constructor(private a: Assets, look: Look, readonly o: AvatarOpts = {}) {
+  readonly root = restful(new THREE.Group()); readonly motion: Motion; readonly bones = new Map<string, THREE.Bone>(); anim = -1; readonly height: number; meshes: THREE.SkinnedMesh[] = []; private onHead: THREE.Object3D[] = []; private lids: THREE.Object3D | null = null; private fp: { value: number } | null = null; readonly fit: Fit; readonly lib: People; readonly mix: Mix; readonly face: Face; /** Middle of the eyes in the rest pose, for anything worn on the head. */ readonly brow = new THREE.Vector3(); /** Where the eyes are right now, in the world. */ readonly gaze = new THREE.Vector3(); private toEyes = new THREE.Vector3(); /** From the head bone's axes to the body's: x left, y up, z ahead. */ private headTurn = new THREE.Quaternion();
+  constructor(a: Assets, look: Look, readonly o: AvatarOpts = {}) {
     const F = !!o.female, P = this.lib = people(a, F, !!o.lod), mix = this.mix = mixFor(look.who, o.face ?? 0, F, P.info.shapes.length, look.build); this.fit = P.fit(mix); const sk = P.skeleton(this.fit); for (const b of sk.bones) this.bones.set(b.name, b);
     const top = o.saree ? 'TShirt' : F && look.top === 3 ? 'Shirt' : TOPS[look.top] ?? 'TShirt', bottom = o.saree ? 'Saree' : BOTTOMS[look.bottom] ?? 'Jeans', has = (n: string, or: string) => P.has(n) ? n : or, shirt = has(top, 'Shirt'), legs = o.saree ? 'SareeSkirt' : has(bottom, 'Joggers'), shoes = has(shoesOf(look, o), 'Leather'), kurta = look.top === 3 && !o.saree; let hair = F ? HAIR_F[look.hair] ?? 'HairLong' : HAIR[look.hair] ?? 'HairSide'; if (hair === 'HairCurls' && o.lod) hair = 'HairAfro';
     const scene = new THREE.Group(); scene.add(sk.bones[0]); this.root.add(scene); this.root.updateMatrixWorld(true); const worn = [kurta ? 'Kurta' : top, bottom, shoes], cap = /^Cap/.test(hair);
@@ -67,7 +67,7 @@ export class Avatar {
     if (look.glasses && !friend) { const g = add('Glasses', frameMaterial()); if (g) { this.onHead.push(g); this.lenses(g, look.glasses); } }
     if (look.who === 2 && !friend) for (const s of ['l', 'r']) { const t = this.lobe(s === 'l' ? 1 : -1); this.attach('Head', acc().stud.map(p => ({ geometry: p.geometry.clone().translate(t.x, t.y, t.z), material: p.material }))); } if (look.bag) this.bag(shirt); if (look.who === 1 || look.who === 4 || look.who === 5) this.watch();
     for (const [n, b] of this.bones) if (/_[lr]$/.test(n)) this.rest.set(n, [b.quaternion.clone(), b.getWorldQuaternion(new THREE.Quaternion())]);
-    this.face = new Face(this.meshes.filter(m => m.morphTargetInfluences?.length), this.bones); this.mixer = new THREE.AnimationMixer(scene); this.play(ANIM.idle, 0, 0); this.mixer.update(Math.random() * 2);
+    this.face = new Face(this.meshes.filter(m => m.morphTargetInfluences?.length), this.bones); this.motion = new Motion(a.clips, scene, this.bones); this.play(ANIM.idle, 0, 0); this.motion.update(0, 0); this.motion.arrive();
   }
   /** School bag with straps laid over whatever this person wears. */
   private bag(shirt: string) {
@@ -86,7 +86,7 @@ export class Avatar {
   private lobe(s: number) { const P = this.meshes[0].geometry.attributes.position, v = new THREE.Vector3(), b = new THREE.Vector3(); let far = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (v.y > this.brow.y - 0.06 && v.y < this.brow.y - 0.035 && Math.abs(v.z - this.brow.z + 0.1) < 0.035 && v.x * s > far) { far = v.x * s; b.copy(v); } } return b; }
   private watch() { const L = this.bones.get('lowerarm_l'), H = this.bones.get('hand_l'); if (!L || !H) return; const g = new THREE.Group(), k = 1 / this.fit.scale; for (const p of acc().watch) { const m = new THREE.Mesh(p.geometry, p.material); m.castShadow = true; g.add(m); } g.position.copy(H.position).multiplyScalar(0.9); g.scale.setScalar(k); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), H.position.clone().normalize()); /* dial on the back of the wrist, which faces up with the arms out */ const up = new THREE.Vector3(0, 1, 0).applyQuaternion(L.getWorldQuaternion(new THREE.Quaternion()).invert()), z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), ax = H.position.clone().normalize(), a = Math.atan2(z.clone().cross(up).dot(ax), z.dot(up)); g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, a)); L.add(g); }
   /** The player's own body seen through its own eyes: head and neck are left out of the picture but keep their shadow. */
-  first(on: boolean) { this.root.userData.own = on;
+  first(on: boolean) { this.root.userData.own = this.motion.own = on;
     if (!on && !this.fp) return; if (!this.fp) { const u = this.fp = { value: 0 }; for (const m of this.meshes) { const src = m.material as THREE.MeshStandardMaterial, c = src.clone(), key = src.customProgramCacheKey() + 'own'; c.onBeforeCompile = (sh, r) => { src.onBeforeCompile(sh, r); sh.uniforms.uOwn = u; const has = sh.vertexShader.includes('attribute vec3 rest'); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${has ? '' : 'attribute vec3 rest;'} varying vec3 vOwn; uniform float uOwn;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn=rest;').replace('#include <project_vertex>', `#include <project_vertex>\nif(uOwn>.5&&abs(rest.x)>.2&&rest.y>1.2){${NEAR}}`); sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vOwn; uniform float uOwn;\nvoid main() {\nif(uOwn>.5&&vOwn.y>1.36&&abs(vOwn.x)<.2) discard;'); }; c.customProgramCacheKey = () => key; m.material = c; } }
     if (this.fp.value === +on) return; this.fp.value = +on; for (const m of this.onHead) m.visible = !on;
   }
@@ -95,14 +95,11 @@ export class Avatar {
   private pinned: THREE.BufferGeometry[] = [];
   /** Pins a prop, modelled around a standing person with arms out, to a bone. Call before moving the avatar. The shape belongs to this person and goes when they go. */
   attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = !(p.material as THREE.Material).transparent; this.pinned.push(p.geometry); b.add(m); if (bone === 'Head') this.onHead.push(m); } }
-  /** Cross-fades to the clip for a network animation id and matches the stride to the real speed. */
-  play(id: number, speed: number, fade = 0.2) {
-    const c = clipFor(id, speed); this.anim = id; let act = this.actions.get(c.name); if (!act) { const clip = this.a.clips.find(q => q.name === c.name); if (!clip) return; act = this.mixer.clipAction(clip); this.actions.set(c.name, act); if (!c.loop) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; } }
-    act.timeScale = c.scale; if (this.cur === c.name) return; const old = this.actions.get(this.cur); this.cur = c.name; act.reset().setEffectiveWeight(1).play(); if (old) act.crossFadeFrom(old, fade, false);
-  }
+  /** Goes over to a network animation at this ground speed. */
+  play(id: number, speed: number, fade = 0.2) { this.anim = id; this.motion.play(id, speed, fade); }
   /** Where the torch points, relative to the body; null when it is off or put away. */
   torch: { yaw: number; pitch: number } | null = null; readonly tip = new THREE.Vector3(); /** First person: the eyes, measured from the feet. */ readonly eye = new THREE.Vector3(0, 1.64, 0); readonly beam = new THREE.Vector3(); private lamp: THREE.Group | null = null; private hold = 0; protected saved: [THREE.Bone, THREE.Quaternion, THREE.Vector3][] = []; private rest = new Map<string, [THREE.Quaternion, THREE.Quaternion]>(); private aim = { yaw: 0, pitch: 0 }; private reach = 0;
-  update(dt: number) { for (const [b, q, p] of this.saved) { b.quaternion.copy(q); b.position.copy(p); } this.saved.length = 0; this.mixer.update(dt); this.face.update(dt, this.anim, this.root, this.saved); if (this.lids) this.lids.visible = this.face.shut && this.face.on; const hd = this.bones.get('Head')!; hd.updateWorldMatrix(true, false); this.gaze.copy(this.toEyes).applyMatrix4(hd.matrixWorld); if (!this.fp?.value && (this.torch || this.hold > 0)) this.holdTorch(dt); if (this.anim === ANIM.phone || this.ring > 0) this.call(dt, hd); }
+  update(dt: number) { for (const [b, q, p] of this.saved) { b.quaternion.copy(q); b.position.copy(p); } this.saved.length = 0; this.motion.update(dt, this.root.rotation.y); this.motion.shape(this.saved); this.face.update(dt, this.anim, this.root, this.saved); if (this.lids) this.lids.visible = this.face.shut && this.face.on; const hd = this.bones.get('Head')!; hd.updateWorldMatrix(true, false); this.gaze.copy(this.toEyes).applyMatrix4(hd.matrixWorld); if (!this.fp?.value && (this.torch || this.hold > 0)) this.holdTorch(dt); if (this.anim === ANIM.phone || this.ring > 0) this.call(dt, hd); }
   /** Both hands on a handlebar: where each wrist goes, in the world. Call after `update`, with the body in its place. */
   bars(left: THREE.Vector3, right: THREE.Vector3) {
     const W = this.root.getWorldQuaternion(new THREE.Quaternion()); for (const [s, k, goal] of [['_l', 1, left], ['_r', -1, right]] as const) {
@@ -148,11 +145,11 @@ export class Avatar {
       else { pointBone(U, L, A3.set(fx * 0.22 + rx * 0.2, -0.95, fz * 0.22 + rz * 0.2), this.hold); pointBone(L, H, A3.set(fx * 0.97 - rx * 0.1, 0.12 - (T?.pitch ?? 0) * 0.5, fz * 0.97 - rz * 0.1), this.hold); } }
     if (!this.lamp) this.root.add(this.lamp = torchModel()); this.lampNear(false); this.lamp.children.forEach(q => { q.visible = true; }); this.lamp.visible = !!T; if (!T) return; const M = this.bones.get('middle_01_r'); H.getWorldPosition(this.tip); if (M) this.tip.lerp(M.getWorldPosition(A1), 0.85); this.lamp.position.copy(this.root.worldToLocal(A2.copy(this.tip))); this.lamp.rotation.set(T.pitch, T.yaw, 0); const w = ry + T.yaw, c = Math.cos(T.pitch); this.beam.set(Math.sin(w) * c, -Math.sin(T.pitch), Math.cos(w) * c); this.tip.addScaledVector(this.beam, 0.2);
   }
-  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); for (const g of this.pinned) g.dispose(); }
+  dispose() { this.root.removeFromParent(); this.motion.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); for (const g of this.pinned) g.dispose(); }
 
   /** Freezes a pose into still copies of every mesh, keeping their materials (riders and drivers). `paint` may move points. */
   still(anim: number, time: number, paint?: (mesh: string, rest: THREE.Vector3, p: THREE.Vector3, n: THREE.Vector3) => void): Part[] {
-    this.mixer.stopAllAction(); this.cur = ''; /* a cross-fade would start after `time` and leave the rider standing */ this.play(anim, 0, 0); this.mixer.setTime(time); this.root.updateMatrixWorld(true); const out: Part[] = [], v = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Vector3();
+    this.motion.pose(anim, time); this.root.updateMatrixWorld(true); const out: Part[] = [], v = new THREE.Vector3(), N = new THREE.Vector3(), R = new THREE.Vector3();
     this.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (!m.isMesh || !m.visible) return; const g = m.geometry.clone(); g.morphAttributes = {}; if (!m.isSkinnedMesh) { g.applyMatrix4(m.matrixWorld); out.push({ geometry: g, material: m.material as THREE.Material }); return; } m.skeleton.update(); const P = g.attributes.position.clone() as THREE.BufferAttribute, Q = g.attributes.normal.clone() as THREE.BufferAttribute;
       for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); N.fromBufferAttribute(Q, i).multiplyScalar(0.01).add(v); m.applyBoneTransform(i, v); m.applyBoneTransform(i, N); N.sub(v).normalize(); paint?.(m.name, R.fromBufferAttribute(g.attributes.rest as THREE.BufferAttribute, i), v, N); P.setXYZ(i, v.x, v.y, v.z); Q.setXYZ(i, N.x, N.y, N.z); } g.setAttribute('position', P); g.setAttribute('normal', Q); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); out.push({ geometry: g, material: m.material as THREE.Material }); }); return out;
   }

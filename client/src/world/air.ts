@@ -8,7 +8,7 @@ export const air = {
 interface Day { elev?: number; sun: string; power: number; amb: string; haze: number; dust: number; gain: number; disc: number; flat?: [string, string] }
 const DAY: Record<TimeOfDay, Day> = {
   night: { sun: '#8fa9e0', power: 0.1, amb: '#0a0e18', haze: 0.0011, dust: 1, gain: 0, disc: 0, flat: ['#05070c', '#020308'] },
-  monsoon: { sun: '#8fa9e0', power: 0.06, amb: '#0b0f17', haze: 0.0022, dust: 1, gain: 0, disc: 0, flat: ['#080b10', '#040508'] },
+  monsoon: { sun: '#8fa9e0', power: 0.06, amb: '#0f141b', haze: 0.0022, dust: 1, gain: 0, disc: 0, flat: ['#26241b', '#10120f'] },
 };
 
 /** Looks up the sky in a direction. Rows are packed towards the horizon, where the colours change fastest. */

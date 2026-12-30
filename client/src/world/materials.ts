@@ -69,7 +69,9 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, skin: Skin |
     if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.9,bare);');
     // puddles mirror the street, broken up by falling rain
     if (ground) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight-=reflectedLight.indirectSpecular*(1.-uSkyK)*uWet; /* wet ground must not shine brighter than the sky above it */
-      if(uMirOn>.5&&uWet>.01&&pud>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(nz(vWP.xz*.6+uTime*vec2(.31,.17)).g,nz(vWP.zx*.6-uTime*vec2(.23,.29)).g)-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
+      if(uMirOn>.5&&uWet>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(nz(vWP.xz*.6+uTime*vec2(.31,.17)).g,nz(vWP.zx*.6-uTime*vec2(.23,.29)).g)-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);
+        /* wet tar between the puddles draws every light out into a long streak */ float film=uWet*(1.-pud)*${road ? '(1.-pd)' : '.55'}*(.02+.5*fr);if(film>.012){vec2 at=mq.xy/mq.w;float n=nz(vWP.xz*1.7).g;vec3 st=vec3(0.);for(int i=0;i<4;i++){float k=(float(i)+n)/4.-.4;st+=min(texture2D(uMir,clamp(at+vec2(jit.x*.03,k*k*sign(k)*.62),.002,.998)).rgb,vec3(4.))*(1.-abs(k)*1.1);}outgoingLight+=st*film*(1.12+.75*jit.y);}
+        if(pud>.01)outgoingLight=mix(outgoingLight,min(texture2D(uMir,clamp(mq.xy/mq.w+jit*.022,.002,.998)).rgb,vec3(6.)),fr*pud*uWet);}
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'w' + [dirt, ground, metal, road, wall, arm, bump, coarse.on, coarse.bare].join(); return m;

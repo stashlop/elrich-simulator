@@ -49,7 +49,7 @@ export class Still extends Avatar {
     for (const m of this.meshes) { m.material = m.name === 'Eyes' ? hollow : plaster; if (/^Brow/.test(m.name)) m.visible = false; } this.root.scale.set(1.05, 1.08, 1.05); this.strike();
   }
   override detail(_on: boolean) { for (const m of this.meshes) if (/^Brow/.test(m.name)) m.visible = false; }
-  private strike() { const [id, t] = POSES[this.pose]; super.play(id, 0, 0); this.mixer.setTime(t); }
+  private strike() { const [id, t] = POSES[this.pose]; this.motion.pose(id, t); }
   /** Whatever the network says, it holds its pose. */
   override play() { /* see update */ }
   override update() {
