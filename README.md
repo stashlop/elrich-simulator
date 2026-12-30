@@ -24,7 +24,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 ## What's new in 2.1
 
 - **Smoother.** Each picture takes about a third less work for the processor, and the game no longer uses more memory with every match. The menu opens sooner, much sooner on a slow line, and after an update players only fetch what has really changed.
-- **People move like people.** Feet stay on the ground they step on, bodies turn, lean, land and get their breath back, and friends run in curves instead of small jerks.
+- **People move like people.** Feet stay on the ground they step on, bodies turn, lean, land and get their breath back, and friends run in curves instead of small jerks. Whoever stands about shifts their weight and looks around, and nobody's legs freeze while they answer the phone or take a photo on the run.
 - **Better to steer.** You gain and lose speed over a moment, and a jump tapped just before you land still counts.
 - **His tracks.** Elrich loses things on his way: a notebook, a shoe, his college card. Press `E` on one and it shows where he went next.
 - **His phone.** His dad keeps calling him too. When you hear it ring, he is close.
