@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MEDIC_SAYS, QUICK_CHAT } from '../../../shared/constants';
 import { onPrefs, prefs } from '../game/prefs';
+import { handheld } from '../game/touch';
+import VOICE_THREAD from './voice.worklet.ts?worker&url';
 
 const SFX: Record<string, string> = { step0: 'step0.ogg', step1: 'step1.ogg', step2: 'step2.ogg', step3: 'step3.ogg', step4: 'step4.ogg', step5: 'step5.ogg', click: 'ui_click.ogg', hover: 'ui_hover.ogg', notify: 'notify.ogg', error: 'error.ogg', mark: 'mark.ogg', spotted: 'spotted.ogg', stone: 'stone.ogg', open: 'open.ogg', close: 'close.ogg', chime: 'bong.ogg', doorbell: 'doorbell.ogg', ring: 'ring.mp3', auto: 'auto.mp3', dog: 'dog.ogg', victory: 'victory.ogg', trainhorn: 'trainhorn.ogg', chirp: 'chirp.ogg', engine: 'engine.wav', crowd: 'crowd.ogg', traffic: 'traffic.ogg', horn: 'horn.ogg', car: 'car.ogg', heavy: 'heavy.ogg', start: 'start.ogg', door: 'door.ogg', rain: 'rain.ogg', crickets: 'crickets.mp3', breath: 'breath.wav', swell: 'swell.ogg', hit: 'hit.ogg', bell: 'bell.ogg' };
 for (let i = 0; i < 6; i++) { SFX['grit' + i] = `grit${i}.ogg`; SFX['wet' + i] = `wet${i % 5}.ogg`; if (i < 3) SFX['growl' + i] = `growl${i}.ogg`; }
@@ -15,19 +17,19 @@ const LEVEL = { song: 0.5, chase: 0.9, dread: 0.75 } as const;
 const CHASE_FROM = 40;
 export type Track = keyof typeof MUSIC | null;
 /** Somebody's voice, wherever they are. */
-export interface Mouth { /** From this place at this distance, over the phone (null), or right here (undefined). */ at(p: { x: number; y: number; z: number } | null | undefined, d: number, rain: boolean): void; say(d: Float32Array, rate: number, when: number): void; close(): void }
+export interface Mouth { /** Where their speech goes in. */ input: AudioNode; /** From this place, over the phone only (null), or right here (undefined). `near` and `far`: how much of it comes through the air and over the phone. `wall`: a house stands in between. */ at(p: { x: number; y: number; z: number } | null | undefined, near: number, far: number, wall: boolean): void; volume(v: number): void; close(): void }
 export interface Loop { set(x: number, y: number, z: number, gain: number, rate?: number): void; /** Lets through nothing above this many hertz, for loops made with `soft`. */ tone(hz: number): void; stop(): void }
 
 /** Everything you hear: positional effects, ambience beds, crossfading music, spoken announcements. */
 export class AudioEngine {
   private ctx: AudioContext; private master: GainNode; private sfx: GainNode; private mus: GainNode; private talk: GainNode; private buf = new Map<string, AudioBuffer>(); private tracks = new Map<string, { el: HTMLAudioElement; g: GainNode }>(); private track: Track = null; private loops = new Set<GainNode>(); ready: Promise<void>; private begin!: () => void;
   constructor() {
-    this.ctx = new AudioContext({ latencyHint: 'interactive' }); const c = this.ctx; this.master = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; this.master.connect(comp).connect(c.destination); this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(this.master); this.mus.connect(this.master); this.talk = c.createGain(); this.talk.connect(comp); /* friends can still be heard while the game is in the background */ this.apply(); onPrefs(() => this.apply());
+    this.ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 /* that of speech, so that no voice has to be converted piece by piece */ }); const c = this.ctx; this.master = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; this.master.connect(comp).connect(c.destination); this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(this.master); this.mus.connect(this.master); this.talk = c.createGain(); /* friends can still be heard while the game is in the background, and no scream in the street turns them down */ this.apply(); onPrefs(() => this.apply());
     this.ready = new Promise<void>(go => { this.begin = go; }).then(() => Promise.all(Object.entries(SFX).map(async ([k, f]) => { try { const r = await fetch('/assets/audio/' + f, { priority: 'low' }); this.buf.set(k, await c.decodeAudioData(await r.arrayBuffer())); } catch (e) { console.warn('[audio]', k, e); } }))).then(() => { this.synth(); });
     const wake = () => { if (c.state !== 'running') void c.resume().then(() => { const t = this.track; if (t) { this.track = null; this.music(t, this.vol); } }); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake);
-    document.addEventListener('visibilitychange', () => { this.master.gain.setTargetAtTime(document.hidden ? 0 : prefs.master, c.currentTime, 0.1); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && c.state !== 'running') void c.resume().catch(() => {}); /* phones stop it for a call */ this.master.gain.setTargetAtTime(document.hidden ? 0 : prefs.master, c.currentTime, 0.1); });
   }
-  private apply() { const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(prefs.master, t, 0.05); this.sfx.gain.setTargetAtTime(prefs.sfx, t, 0.05); this.mus.gain.setTargetAtTime(prefs.music * (this.quiet ? 0.4 : 1), t, 0.05); this.talk.gain.setTargetAtTime(prefs.master * prefs.talk * 1.15, t, 0.05); }
+  private apply() { const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(prefs.master, t, 0.05); this.sfx.gain.setTargetAtTime(prefs.sfx, t, 0.05); this.mus.gain.setTargetAtTime(prefs.music * (this.quiet ? 0.4 : 1), t, 0.05); this.talk.gain.setTargetAtTime(prefs.master * prefs.talk * 1.1, t, 0.05); }
   /** Fetches the sounds. The town and its people come first: the menu waits for them, and not for this. */
   load() { this.begin(); }
   private quiet = false; private wet: GainNode | null = null; private room = -1;
@@ -42,10 +44,15 @@ export class AudioEngine {
   /** The music steps back while somebody talks. */
   duck(on: boolean) { if (on === this.quiet) return; this.quiet = on; this.mus.gain.setTargetAtTime(prefs.music * (on ? 0.4 : 1), this.ctx.currentTime, on ? 0.08 : 0.6); }
   get time() { return this.ctx.currentTime; }
+  get context() { return this.ctx; }
+  /** Loads the part of voice chat that runs on the sound thread, once for each sound machine. */
+  worklet(c: AudioContext = this.ctx) { let p = this.threads.get(c); if (!p) this.threads.set(c, p = c.audioWorklet ? c.audioWorklet.addModule(VOICE_THREAD).then(() => { if (c === this.ctx) this.talk.connect(new AudioWorkletNode(c, 'voice-all', { outputChannelCount: [2] })).connect(c.destination); }) : Promise.reject(new Error('no sound thread here'))); return p; }
+  private threads = new WeakMap<AudioContext, Promise<void>>();
   mouth(): Mouth {
-    const c = this.ctx, inn = c.createGain(), near = c.createGain(), far = c.createGain(), here = c.createGain(), p = this.panner(6), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 520; lp.type = 'lowpass'; lp.frequency.value = 2300; near.gain.value = far.gain.value = 0; inn.connect(near).connect(p).connect(this.talk); inn.connect(hp).connect(lp).connect(far).connect(this.talk); inn.connect(here).connect(this.talk);
-    return { at: (q, d, rain) => { const t = c.currentTime, a = rain ? 11 : 16, b = rain ? 30 : 42, k = q === undefined ? 0 : q === null ? 1 : Math.max(0, Math.min(1, (d - a) / (b - a))); here.gain.setTargetAtTime(q === undefined ? 1 : 0, t, 0.08); near.gain.setTargetAtTime(q ? 1.5 * (1 - k) : 0, t, 0.08); far.gain.setTargetAtTime(q === undefined ? 0 : 0.6 * k, t, 0.08); if (q) { p.positionX.setTargetAtTime(q.x, t, 0.05); p.positionY.setTargetAtTime(q.y, t, 0.05); p.positionZ.setTargetAtTime(q.z, t, 0.05); } },
-      say: (d, rate, when) => { const b = c.createBuffer(1, d.length, rate); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); const s = c.createBufferSource(); s.buffer = b; s.connect(inn); s.start(when); }, close: () => { for (const n of [inn, near, far, here, p, hp, lp]) n.disconnect(); } };
+    const c = this.ctx, inn = c.createGain(), near = c.createGain(), far = c.createGain(), here = c.createGain(), p = c.createPanner(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), dull = c.createBiquadFilter(); p.panningModel = handheld || prefs.quality === 'lowest' || prefs.quality === 'low' ? 'equalpower' : 'HRTF'; p.rolloffFactor = 0; /* the distance is already in `near` */ dull.type = 'lowpass'; dull.frequency.value = 20000; hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 3200; near.gain.value = far.gain.value = 0;
+    inn.connect(near).connect(dull).connect(p).connect(this.talk); inn.connect(hp).connect(lp).connect(far).connect(this.talk); inn.connect(here).connect(this.talk);
+    const was = new Map<AudioParam, number>(), to = (a: AudioParam, v: number, least: number, tau: number) => { const w = was.get(a); if (w !== undefined && Math.abs(w - v) < least && (v !== 0 || w === 0)) return; was.set(a, v); a.setTargetAtTime(v, c.currentTime, tau); };
+    return { input: inn, volume: v => to(inn.gain, v, 0.001, 0.04), at: (q, n, f, wall) => { to(here.gain, q === undefined ? 1 : 0, 0.01, 0.08); to(near.gain, q ? n * (wall ? 0.6 : 1) : 0, 0.004, 0.09); to(far.gain, q === undefined ? 0 : f * 0.75, 0.01, 0.09); to(dull.frequency, q && wall ? 1100 : 20000, 10, 0.1); if (q) { to(p.positionX, q.x, 0.03, 0.05); to(p.positionY, q.y, 0.03, 0.05); to(p.positionZ, q.z, 0.03, 0.05); } }, close: () => { for (const n of [inn, near, far, here, p, hp, lp, dull]) n.disconnect(); } };
   }
   /** Something a friend said, said again by something else: deeper, duller, and with the street answering. */
   parrot(clip: Float32Array | string, at: { x: number; z: number }) {

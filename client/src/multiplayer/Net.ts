@@ -1,11 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
-import type { Ack, ClientToServer, GameEvent, LobbyState, Look, MatchResult, MatchStart, RoomSettings, ServerToClient, Snapshot } from '../../../shared/types';
+import type { Ack, ClientToServer, GameEvent, IceServer, LobbyState, Look, MatchResult, MatchStart, RoomSettings, ServerToClient, Snapshot } from '../../../shared/types';
 import { PROTOCOL, type RoleId } from '../../../shared/constants';
 
 import { serverUrl } from '../game/desktop';
 
 export type NetStatus = 'connecting' | 'online' | 'offline' | 'closed';
-interface Events { status: (s: NetStatus) => void; lobby: (s: LobbyState | null) => void; kicked: (why: string) => void; lost: () => void; start: (s: MatchStart) => void; snap: (s: Snapshot) => void; ev: (e: GameEvent) => void; voice: (v: { id: string; d: ArrayBuffer }) => void; result: (r: MatchResult) => void }
+interface Events { status: (s: NetStatus) => void; lobby: (s: LobbyState | null) => void; kicked: (why: string) => void; lost: () => void; start: (s: MatchStart) => void; snap: (s: Snapshot) => void; ev: (e: GameEvent) => void; voice: (v: { id: string; d: ArrayBuffer }) => void; talk: (v: { id: string; d: ArrayBuffer }) => void; signal: (v: { id: string; d: unknown }) => void; earshot: (ids: string[] | null) => void; ice: (l: IceServer[] | undefined) => void; result: (r: MatchResult) => void }
 
 /** The per-tab token lets a dropped or reloaded player return to the same seat. */
 function token(): string { const K = 'elrich.token'; let t = sessionStorage.getItem(K); if (!t) { t = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem(K, t); } return t; }
@@ -16,9 +16,9 @@ export class Net {
     const url = serverUrl();
     // some networks and security programs block WebSockets; without tryAllTransports the client would retry them forever and never reach polling
     this.s = io(url ?? '/', { transports: ['websocket', 'polling'], tryAllTransports: true, reconnectionDelay: 500, reconnectionDelayMax: 4000, timeout: 20000 });
-    this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, token: token(), ...this.who() }, r => { this.id = r.id; this.set('online'); const l = [...this.said.values()]; this.said.clear(); if (!r.resumed) return this.fire('lost', null); for (const c of l) if (performance.now() - c.at < 60000) c.send(); }); });
+    this.s.on('connect', () => { this.s.emit('hello', { v: PROTOCOL, talk: 2, token: token(), ...this.who() }, r => { this.id = r.id; this.fire('ice', r.ice); this.set('online'); const l = [...this.said.values()]; this.said.clear(); if (!r.resumed) return this.fire('lost', null); for (const c of l) if (performance.now() - c.at < 60000) c.send(); }); });
     this.s.on('disconnect', why => this.set(why === 'io server disconnect' ? 'closed' : 'offline')); this.s.on('connect_error', () => this.set('offline'));
-    for (const e of ['lobby', 'kicked', 'start', 'snap', 'ev', 'voice', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => { if (e === 'start' || e === 'kicked') this.said.clear(); this.fire(e, d); });
+    for (const e of ['lobby', 'kicked', 'start', 'snap', 'ev', 'voice', 'talk', 'signal', 'earshot', 'result'] as const) (this.s.on as (n: string, f: (d: never) => void) => void)(e, d => { if (e === 'start' || e === 'kicked') this.said.clear(); this.fire(e, d); });
     setInterval(() => { if (!this.s.connected) return; const t = performance.now(); this.s.emit('ping_', t, () => { const d = performance.now() - t; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; }); }, 2000);
   }
   on<K extends keyof Events>(k: K, f: Events[K]) { ((this.h[k] ??= []) as Events[K][]).push(f); }
@@ -45,7 +45,10 @@ export class Net {
   input(c: { seq: number; b: number; yaw: number }[]) { if (this.status === 'online') this.s.emit('input', c); }
   action(a: Parameters<ClientToServer['action']>[0]) { if (this.status === 'online') this.s.emit('action', a); }
   chat(i: number) { if (this.status === 'online') this.s.emit('chat', i); }
-  voice(d: Uint8Array) { if (this.status === 'online') this.s.emit('voice', d); }
+  talk(d: Uint8Array) { if (this.status === 'online') this.s.emit('talk', d); }
+  lines(ids: string[]) { if (this.status === 'online') this.s.emit('lines', ids); }
+  signal(to: string, d: unknown) { if (this.status === 'online') this.s.emit('signal', to, d); }
+  mic(on: boolean) { if (this.status === 'online') this.s.emit('mic', on); }
   /** Testing aid: drops the transport without closing the session. */
   drop() { this.s.io.engine.close(); }
 }

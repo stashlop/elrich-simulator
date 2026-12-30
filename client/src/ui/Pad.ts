@@ -14,7 +14,7 @@ const icon = (n: string) => { const N = 'http://www.w3.org/2000/svg', s = docume
 /** Every button: what it presses, its picture and its word. `RMB` and `LMB` are the mouse buttons, which some things listen to. */
 const KEYS = { use: ['KeyE', '', 'Use'], photo: ['RMB', 'photo', 'Photo'], torch: ['KeyL', 'torch', 'Torch'], jump: ['Space', 'jump', 'Jump'], crouch: ['KeyC', 'crouch', 'Crouch'], hide: ['KeyH', 'hide', 'Hide'], talk: ['KeyG', 'talk', 'Talk'], mark: ['KeyV', 'mark', 'Mark'], chat: ['KeyT', 'chat', 'Chat'], book: ['KeyB', 'book', 'Book'], pause: ['KeyP', 'pause', 'Pause'], next: ['LMB', 'next', 'Next player'], fly: ['KeyF', 'fly', 'Fly'], rain: ['KeyN', 'rain', 'Weather'], down: ['KeyQ', 'crouch', 'Down'] } as const;
 export type PadKey = keyof typeof KEYS;
-export interface PadState { /** Nothing on the screen may be pressed while something else is in front. */ on: boolean; mode: 'walk' | 'ride' | 'down' | 'taken' | 'watch' | 'fly'; use?: 'hold' | 'tap' | null; hide?: boolean; hold?: number; /** Part of the camera's charge that is missing. */ cd?: number; torch: boolean; crouch: boolean; mic?: { on: boolean; live: boolean; level: number } }
+export interface PadState { /** Nothing on the screen may be pressed while something else is in front. */ on: boolean; mode: 'walk' | 'ride' | 'down' | 'taken' | 'watch' | 'fly'; use?: 'hold' | 'tap' | null; hide?: boolean; hold?: number; /** Part of the camera's charge that is missing. */ cd?: number; torch: boolean; crouch: boolean; mic?: { on: boolean; live: boolean; level: number; does: string } }
 interface Finger { what: 'stick' | 'look'; x: number; y: number; key: HTMLElement | null }
 
 /** Sticks and buttons for a touchscreen. The left thumb walks: the stick appears where it lands. The right thumb looks around, also while it holds a button down. */
@@ -34,7 +34,7 @@ export class Pad {
   update(s: PadState) {
     const on = s.on && touch.on && this.input.enabled; if (on !== this.on) { this.on = on; cls(this.root, 'on', on); if (!on) this.drop(); } if (!on) return; if (this.root.dataset.m !== s.mode) this.root.dataset.m = s.mode; this.fly = s.mode === 'fly'; const b = this.b;
     if (b.use) { cls(b.use, 'lit', !!s.use); css(b.use, '--p', ((s.hold ?? 0) * 100).toFixed(0)); text(b.use.firstChild as HTMLElement, s.use === 'hold' ? 'Hold' : s.use === 'tap' ? 'Tap' : 'Use'); } if (b.hide) cls(b.hide, 'lit', !!s.hide); if (b.photo) { css(b.photo, '--cd', ((s.cd ?? 0) * 100).toFixed(0) + '%'); cls(b.photo, 'wait', !!s.cd); } if (b.torch) cls(b.torch, 'set', s.torch); if (b.crouch) cls(b.crouch, 'set', s.crouch);
-    if (b.fly) cls(b.fly, 'set', this.fly); if (b.jump) text(b.jump.querySelector('b')!, this.fly ? 'Up' : 'Jump'); if (b.talk && s.mic) { cls(b.talk, 'live', s.mic.live); cls(b.talk, 'mute', !s.mic.on); css(b.talk, '--cd', (s.mic.on ? s.mic.level * 100 : 0).toFixed(0) + '%'); }
+    if (b.fly) cls(b.fly, 'set', this.fly); if (b.jump) text(b.jump.querySelector('b')!, this.fly ? 'Up' : 'Jump'); if (b.talk && s.mic) { cls(b.talk, 'live', s.mic.live); cls(b.talk, 'mute', !s.mic.on); text(b.talk.querySelector('b')!, s.mic.does); css(b.talk, '--cd', (s.mic.on ? s.mic.level * 100 : 0).toFixed(0) + '%'); }
   }
   dispose() { this.drop(); document.removeEventListener('visibilitychange', this.drop); removeEventListener('blur', this.drop); this.root.remove(); }
 }

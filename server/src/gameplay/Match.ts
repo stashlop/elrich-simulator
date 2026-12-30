@@ -73,6 +73,9 @@ export class Match {
   private turn(w: { of: string }, step: number) { const L = this.friends.filter(q => q.connected && q.st.down < 2); if (!L.length) return; const i = L.findIndex(q => q.id === w.of); w.of = L[i < 0 ? 0 : (i + step + L.length) % L.length].id; }
 
   get rain() { return this.settings.time === 'monsoon'; }
+  /** While the opening runs, everybody hears everybody. */ get opening() { return this.t < HEAD_START; }
+  /** Where this person's ears are. Whoever was taken, or only watches, hears what the player in front of them hears. */
+  standsBy(id: string) { const p = this.get(id), gone = !p || p.st.down === 2, w = p ?? this.watchers.find(q => q.id === id), at = gone && w ? this.follow(w) : p ?? this.friends[0]; return { x: at.st.x, z: at.st.z, gone }; }
   /** How deep somebody stands in the water, 0 to 1. */
   wade(s: { x: number; y: number; z: number; hidden: number }) { return this.rain && s.y < 0.5 && s.hidden < 0 ? wade(s.x, s.z, this.t) : 0; }
   /** Lightning shows the street until this time. */ shine = -1; private nextBolt = HEAD_START + 12 + Math.random() * 10;

@@ -4,10 +4,10 @@ import type { Subject } from './photos';
 export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the five characters this is based on; 0 follows the role. */ who: number }
 /** Midnight, or midnight in the rain. It is always dark. */
 export type TimeOfDay = 'night' | 'monsoon';
-export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level }
-export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look }
+export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level; /** Voice chat: how far a voice carries in the streets, in metres. 0: further away it comes over the phone. */ reach?: number }
+export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look; /** Their microphone is switched on. */ mic?: boolean }
 /** Somebody who only watches, and talks. */
-export interface Spectator { id: string; name: string; connected: boolean }
+export interface Spectator { id: string; name: string; connected: boolean; mic?: boolean }
 export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'results'; players: LobbyPlayer[]; settings: RoomSettings; watchers?: Spectator[] }
 
 export interface InputCmd { seq: number; b: number; yaw: number }
@@ -65,12 +65,21 @@ export type GameEvent =
   | { k: 'parrot'; of: string; x: number; z: number; say: number }
   /** Lightning: how close it struck, 0 to 1. */
   | { k: 'bolt'; near: number };
+/** A STUN or TURN server, as browsers want it. */
+export interface IceServer { urls: string[]; username?: string; credential?: string }
 export interface ClientToServer {
-  hello: (d: { v: number; token: string; name: string; look: Look }, cb: (r: { resumed: boolean; id: string }) => void) => void;
+  /** `talk`: understands the present form of speech. */
+  hello: (d: { v: number; talk?: number; token: string; name: string; look: Look }, cb: (r: { resumed: boolean; id: string; /** What helps two computers find each other for voice chat. */ ice?: IceServer[] }) => void) => void;
   createRoom: (cb: (r: Ack) => void) => void;
   joinRoom: (code: string, cb: (r: Ack) => void) => void;
   /** Come in as a spectator. */
   watchRoom: (code: string, cb: (r: Ack) => void) => void;
+  /** Speech in its present form. */
+  talk: (d: Uint8Array) => void;
+  /** These people do not need the server to hear this person: they have a line of their own. */
+  lines: (ids: string[]) => void;
+  signal: (to: string, d: unknown) => void;
+  mic: (on: boolean) => void;
   /** In the lobby: take a free seat, or give yours up and watch. */
   seat: (play: boolean) => void;
   leaveRoom: () => void;
@@ -90,6 +99,12 @@ export interface ClientToServer {
 }
 export type Ack = { ok: true; code: string } | { ok: false; error: string; /** No seat is free, but there is a place to watch from. */ watch?: true };
 export interface ServerToClient {
+  /** Speech in its present form. */
+  talk: (v: { id: string; d: ArrayBuffer }) => void;
+  /** Two computers get to know each other, so that voices can go straight from one to the other. */
+  signal: (v: { id: string; d: unknown }) => void;
+  /** Who may hear this person at the moment. Null: everybody. */
+  earshot: (ids: string[] | null) => void;
   lobby: (s: LobbyState | null) => void;
   kicked: (why: string) => void;
   start: (s: MatchStart) => void;

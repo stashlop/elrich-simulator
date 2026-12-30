@@ -30,7 +30,7 @@ test('spectators are not left behind when all the players leave after a match', 
   const { r, names } = setup(['a', 'b']); r.bench(who('w')); play(r); r.match!.over = true; r.phase = 'results'; r.remove('a'); assert.equal(r.phase, 'results'); r.remove('b'); assert.equal(r.phase, 'lobby'); assert.ok(!r.dead); r.seat('w', true); assert.equal(names(r.humans), 'w'); assert.ok(r.humans[0].host);
 });
 test('everybody hears a spectator, a spectator hears everybody, and the anomaly hears nothing of it', () => {
-  const { r, sent } = setup(['a', 'b', 'c']); r.bench(who('w')); r.bench(who('v')); const heard = (id: string) => { sent.length = 0; r.voice(id, speech(255)); return sent.filter(s => s.ev === 'voice').map(s => s.id).sort().join(''); };
+  const { r, sent } = setup(['a', 'b', 'c']); r.bench(who('w')); r.bench(who('v')); const heard = (id: string) => { sent.length = 0; r.voice(id, speech(255), false); return sent.filter(s => s.ev === 'voice').map(s => s.id).sort().join(''); };
   assert.equal(heard('w'), 'abcv'); assert.equal(heard('a'), 'bcvw'); play(r); const g = r.match!; let ears = 0; const hear = g.ears.hear.bind(g.ears); g.ears.hear = (...a: Parameters<typeof hear>) => { ears++; return hear(...a); };
   assert.equal(heard('w'), 'abcv'); assert.equal(ears, 0); assert.equal(heard('a'), 'bcvw'); assert.equal(ears, 1); g.get('b')!.st.down = 2; assert.equal(heard('b'), 'vw', 'who was taken is heard by spectators, not by players who are still out there'); assert.equal(heard('w'), 'abcv');
 });

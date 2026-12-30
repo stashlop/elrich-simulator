@@ -24,6 +24,9 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 ## What's new
 
 - **Spectators.** Four friends play, and up to four more can come into the room and watch. They look over the shoulder of any player and can talk to everybody.
+- **Clear voice chat.** Voices now go straight from friend to friend with about a fifth of the delay, stay clear on a bad connection, and all sound equally loud.
+- **Voices have a place.** They get quieter with distance, walls muffle them, and out of range nobody hears you. The host picks the range.
+- **Voice panel.** See who is talking and how well you are connected, set a volume for each friend, choose and test your microphone.
 
 ## What's new in 2.1
 
@@ -121,7 +124,9 @@ The anomaly starts small and grows through five levels, shown under the clock. E
 
 ### Voice chat, and what listens
 
-Voice chat is off until you switch it on, in the lobby, in Settings or by pressing `G`. Choose **Hold G** or **Always on**. Your friends hear you from where you stand, or over the phone when you are further away. **Mute** silences one person, in the lobby and in the pause menu.
+Voice chat is off until you switch it on, in the lobby, in Settings or by pressing `G`. Choose **Hold G**, or **Always on**, where `G` mutes you. **Voice chat** in the lobby and in the pause menu opens the rest: who is talking and how well you are connected, a volume and **Mute** for each friend, which microphone to use, and **Test microphone**, which plays you back the way friends hear you.
+
+Your friends hear you from where you stand: clear close by, quieter with every step, and behind a wall only dully. Beyond the **Voice range** in the match settings nobody hears you, 40 metres unless the host picks 20 or 80. With **Phone** you hear distant friends over the phone instead. A small microphone beside each name shows who can talk and who is talking.
 
 - The anomaly hears you as well. The louder you are, the further it carries, and the bar **It hears you** shows how much gets through.
 - Talking brings it back sooner, and it goes for whoever is loudest. The quick chat counts too, and so does your microphone when you play solo.
@@ -129,7 +134,7 @@ Voice chat is off until you switch it on, in the lobby, in Settings or by pressi
 - Up to level 3, a shout from close by draws it off a friend.
 - Call out near a hiding place. If Elrich is inside, he knocks.
 
-The sound goes through the game server to the people in your room, and the server records nothing. Your friends' games remember a few seconds of you for the anomaly to repeat, and forget them when they leave the room. With bots only, just the loudness leaves your computer, never the sound. Voice chat needs Chrome, Edge or the Windows app. Friends who join over the home network with **This PC** cannot use it, because browsers allow a microphone only on secure addresses. Play **Online** to talk.
+The sound goes straight to your friends' computers, and through the game server where that does not work. Straight connections let your friends' computers see your internet address; **Connect straight to friends** in Settings switches them off. The server records nothing. Your friends' games remember a few seconds of you for the anomaly to repeat, and forget them when they leave the room. With bots only, just the loudness leaves your computer, never the sound. Voice chat needs Chrome, Edge or the Windows app. Friends who join over the home network with **This PC** cannot use it, because browsers allow a microphone only on secure addresses. Play **Online** to talk.
 
 ### Monsoon
 
@@ -305,12 +310,13 @@ npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
+npx tsx tests/e2e/voice-crew.ts http://127.0.0.1:8787
 npx tsx tests/e2e/spectate.ts http://127.0.0.1:8787
 npx tsx tests/e2e/touch.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `spectate` fills all the seats and lets a computer and a phone watch.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch.
 
 ## Put it online
 
@@ -331,6 +337,17 @@ The simplest setup is **one Node service** that serves the game and its WebSocke
 3. Open the `onrender.com` address when the deploy is live.
 
 The free plan sleeps after 15 idle minutes and takes about a minute to wake. To avoid that, the server visits its own address every 10 minutes from 10:00 to 02:00 India time, and `.github/workflows/wake.yml` wakes it each morning (put your own address in that file). `KEEP_AWAKE` changes the hours. Take care with `always`: all free services in a Render workspace share 750 hours a month, one server running non-stop uses up to 744, and when the hours run out Render suspends every free service until the next month. Choose a region near the players; `render.yaml` uses Singapore.
+
+### Voice chat behind strict networks
+
+Voices travel straight between players. Where a network does not allow that, they go through the game server, which works everywhere but waits longer on a poor connection. A relay (TURN) avoids that wait. If you have one, such as your own [coturn](https://github.com/coturn/coturn), set these for the game server:
+
+| Variable | What it is |
+|---|---|
+| `TURN_URLS` | Its addresses, separated by commas, such as `turn:relay.example.com:3478,turns:relay.example.com:5349` |
+| `TURN_SECRET` | coturn's `static-auth-secret`. Players then get passwords that are good for a day |
+| `TURN_USER`, `TURN_PASSWORD` | Instead of the secret, a fixed name and password |
+| `STUN_URLS` | Servers that tell a computer its public address. Google's and Cloudflare's are used unless you name others; `none` uses none |
 
 ### Railway or your own server
 
@@ -399,7 +416,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - **Movement.** `MOVE` in `shared/constants.ts` says how fast people gain and lose speed, and `shared/physics.ts` applies it the same way on both sides. `client/src/animations/Motion.ts` blends standing, walking, jogging and sprinting so that feet keep pace with the ground, and footsteps and the camera follow the same feet. `Actor.path()` draws other players on a smooth curve through the places the server sent.
 - **Tracks, his phone and temple bells.** The rules are `server/src/gameplay/Clues.ts`, the numbers `CLUE`, `RINGS` and `BELL` in `shared/constants.ts`, and the things on the ground `client/src/world/Things.ts`. A thing is never sent before it is as old as dad's locations.
 - **Roofs and floors.** `client/src/world/ground.ts` knows where it stays dry and what feet walk on. The rain, its sound and the footsteps all ask there.
-- **Voice chat.** `client/src/audio/Voice.ts` records, sends and plays; `Room.voice()` passes each piece on without looking inside. How far a voice carries is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what the anomaly and Elrich make of it.
+- **Voice chat.** `client/src/audio/Voice.ts` leads it. `dsp.ts` holds what the microphone and the speakers do to a voice (volume, waiting for late pieces, filling gaps) and runs beside the game in `voice.worklet.ts`. `client/src/multiplayer/Link.ts` keeps one WebRTC line to every friend; introductions and voices without a line go over the game's own connection, where `Room.voice()` passes them on without looking inside. How far friends hear each other is `REACHES` and `carry()` in `shared/speech.ts`, how far the anomaly hears is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what it and Elrich make of it.
 - **Monsoon.** The numbers are `RAIN` in `shared/constants.ts`. `shared/flood.ts` says how deep the water is anywhere at any time, the same on both sides.
 - **Phones.** `client/src/game/touch.ts` knows whether somebody plays with their fingers and turns key names into button names, and `client/src/ui/Pad.ts` draws the stick and the buttons, which press the same keys as a keyboard. Phones get half-size textures (`Assets.ts`), a fixed number of dots per picture with smooth edges (`Engine.ts`) and keep the relief in the simpler light (`lite.ts`).
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
