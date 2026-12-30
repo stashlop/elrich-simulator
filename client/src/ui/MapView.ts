@@ -6,6 +6,8 @@ import { bend, CROSS_W, RURAL_X, type World } from '../../../shared/world';
 export interface MapItem { x: number; z: number; kind: 'me' | 'mate' | 'last' | 'sus' | 'noise' | 'npc' | 'spotted' | 'home' | 'station' | 'trail' | 'elrich' | 'auto' | 'stall' | 'cctv' | 'down' | 'bike'; label?: string; yaw?: number; color?: string; r?: number }
 export const MATE_COLOR: Record<string, string> = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9', medic: '#c9a227' };
 const NAMES: Partial<Record<MapItem['kind'], string>> = { home: 'Friend’s house', last: 'Dad’s old location', sus: 'Marked', auto: 'Auto stand', bike: 'Motorbike', stall: 'Food stall', cctv: 'CCTV camera', down: 'Friend down', npc: 'Unknown number' };
+/** Left out of the round map when they are off its edge. */
+const SMALL = new Set<MapItem['kind']>(['trail', 'auto', 'stall', 'cctv', 'bike']);
 const S = 2, XA = -70, XB = 1290, ZE = 180; // 2 px per metre; the stretch of town that is drawn
 
 /** Where the centre line of the walk lies on a north-up map, one entry per metre of x. */
@@ -33,7 +35,7 @@ export class MapView {
   }
   /** How far the road at x is turned from the world's own axes, for the north marker. */
   turn(x: number) { return bend(x); }
-  private icon(g: CanvasRenderingContext2D, i: MapItem, k: number, up: number, at = warp(i.x, i.z)) {
+  private icon(g: CanvasRenderingContext2D, i: MapItem, k: number, up: number, at = warp(i.x, i.z), label = i.label) {
     g.save(); g.translate(at[0], at[1]); g.scale(k, k); g.rotate(up); const dot = (c: string, r: number, s = '#14110c') => { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = s; g.stroke(); }; const txt = (t: string, c: string, px = 11, dy = 4) => { g.font = `700 ${px}px Khand`; g.textAlign = 'center'; g.fillStyle = c; g.fillText(t, 0, dy); };
     switch (i.kind) {
       case 'me': case 'mate': case 'elrich': { const a = bend(i.x) - (i.yaw ?? 0) - up; g.rotate(a); g.beginPath(); g.moveTo(0, 11); g.lineTo(7.5, -7); g.lineTo(0, -3); g.lineTo(-7.5, -7); g.closePath(); g.fillStyle = i.kind === 'me' ? '#ffffff' : i.color ?? '#2f7d5a'; g.fill(); g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = '#14110c'; g.stroke(); g.rotate(-a); break; }
@@ -41,14 +43,14 @@ export class MapView {
       case 'home': dot('#1f7a4d', 10, '#fff'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -6); g.lineTo(6, 0); g.lineTo(4, 0); g.lineTo(4, 5); g.lineTo(-4, 5); g.lineTo(-4, 0); g.lineTo(-6, 0); g.fill(); break;
       case 'station': g.fillStyle = '#14110c'; g.fillRect(-17, -8, 34, 16); g.fillStyle = '#f5c518'; g.fillRect(-15, -6, 30, 12); txt('VIRAR', '#14110c', 11, 4); break; case 'auto': dot('#f5c518', 4); break; case 'bike': dot('#e8742a', 6.5); g.lineWidth = 1.5; g.strokeStyle = '#fff'; for (const q of [-2.6, 2.6]) { g.beginPath(); g.arc(q, 1, 1.7, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(-2.6, 1); g.lineTo(0, -2); g.lineTo(2.6, 1); g.stroke(); break; case 'stall': dot('#c8641e', 3.4); break; case 'cctv': g.fillStyle = '#1d4f91'; g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(-6.5, -5, 13, 10, 2); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 2.6, 0, 7); g.fillStyle = '#fff'; g.fill(); break; case 'down': dot('#d63a26', 9, '#fff'); g.fillStyle = '#fff'; g.fillRect(-1.8, -5.5, 3.6, 11); g.fillRect(-5.5, -1.8, 11, 3.6); break; case 'trail': dot('rgba(245,197,24,.75)', 3.4); break;
     }
-    if (i.label) { g.font = '700 12px Khand'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#f7f1e1'; g.strokeText(i.label, 0, -14); g.fillStyle = '#14110c'; g.fillText(i.label, 0, -14); } g.restore();
+    if (label) { g.font = '700 12px Khand'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#f7f1e1'; g.strokeText(label, 0, -14); g.fillStyle = '#14110c'; g.fillText(label, 0, -14); } g.restore();
   }
   private zones(g: CanvasRenderingContext2D, items: MapItem[]) { for (const i of items) if (i.r) { const [x, y] = warp(i.x, i.z); g.beginPath(); g.arc(x, y, i.r, 0, 7); g.fillStyle = 'rgba(214,58,38,.13)'; g.fill(); g.lineWidth = 1.4; g.setLineDash([5, 4]); g.strokeStyle = 'rgba(190,40,20,.85)'; g.stroke(); g.setLineDash([]); if (i.yaw !== undefined && i.kind === 'last') { const a = heading(i.x, i.yaw); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); g.lineWidth = 3; g.strokeStyle = '#b3260f'; g.stroke(); } } }
   private town(g: CanvasRenderingContext2D) { g.drawImage(this.base, BOX.x0, BOX.y0, this.base.width / S, this.base.height / S); if (this.wet) { g.fillStyle = 'rgba(74,126,160,.62)'; g.fill(this.pools); } }
   /** Round, heading-up. Important markers outside the disc stick to its edge. */
   mini(cv: HTMLCanvasElement, x: number, z: number, yaw: number, items: MapItem[], m = 1.5) {
     const g = cv.getContext('2d')!, n = cv.width, R = n / 2, d = n / 210, [px, py] = warp(x, z), a = heading(x, yaw), rot = -Math.PI / 2 - a, s = m * d; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.save(); g.beginPath(); g.arc(R, R, R - 2, 0, 7); g.clip(); g.fillStyle = '#cbbd98'; g.fillRect(0, 0, n, n); g.translate(R, R * 1.12); g.rotate(rot); g.scale(s, s); g.translate(-px, -py); this.town(g); this.zones(g, items);
-    const lim = (R - 14 * d) / s, cx = px + Math.cos(a) * R * 0.12 / s, cy = py + Math.sin(a) * R * 0.12 / s; for (const i of items) { let at = warp(i.x, i.z); const dx = at[0] - cx, dy = at[1] - cy, l = Math.hypot(dx, dy); if (l > lim) { if (['trail', 'auto', 'stall', 'cctv', 'bike'].includes(i.kind)) continue; at = [cx + dx / l * lim, cy + dy / l * lim]; } this.icon(g, { ...i, label: undefined }, 1 / m, -rot, at); } g.restore();
+    const lim = (R - 14 * d) / s, cx = px + Math.cos(a) * R * 0.12 / s, cy = py + Math.sin(a) * R * 0.12 / s; for (const i of items) { let at = warp(i.x, i.z); const dx = at[0] - cx, dy = at[1] - cy, l = Math.hypot(dx, dy); if (l > lim) { if (SMALL.has(i.kind)) continue; at = [cx + dx / l * lim, cy + dy / l * lim]; } this.icon(g, i, 1 / m, -rot, at, ''); } g.restore();
   }
   private views = new WeakMap<HTMLCanvasElement, { z: number; x: number; y: number }>();
   /** Scroll to zoom at the mouse or pinch with two fingers, drag to move. A drag never counts as a click on the map. */

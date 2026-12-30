@@ -9,6 +9,7 @@ import { averageColor, type Mat } from './materials';
 import type { PropLibrary } from './props';
 import { buildStation } from './station';
 import { board } from './signs';
+import { many, settled, shade } from './draw';
 import { Sight } from './Sight';
 import { Water } from './water';
 import { Grass } from './Grass';
@@ -17,7 +18,7 @@ import { isTree, TREE_FAR } from './trees';
 
 const CW = 62, X0 = -70, ZC = [-190, -113, -37, 37, 113, 190]; // sector columns (m) and rows
 interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; walls: [Wall, Wall][]; near: THREE.Group | null; far: THREE.Group | null; box: [number, number, number, number, number] }
-interface Batch { m: Float32Array; tint: Float32Array; n: number }
+interface Batch { k: string; m: Float32Array; tint: Float32Array; n: number; size: Size; /** From here on the plain version is enough; 0 for never. */ edge: number; small: boolean; /** The shared meshes it goes into: with shadows, without, and the plain ones. */ into: [string, string, string, string] }
 interface Size { r: number; y0: number; y1: number }
 interface Pool { meshes: THREE.InstancedMesh[]; cap: number; n: number; hash: number; last: number }
 type Place = { x: number; y: number; z: number; r: number; s: number; tint?: THREE.Color };
@@ -33,7 +34,7 @@ export class City {
     this.sectors = [...map.values()]; this.sight = new Sight(world); this.cover = coverage(world.buildings);
     for (const s of this.sectors) { const B = s.box = [1e9, 1e9, -1e9, -1e9, 10] as Sector['box'], add = (x: number, z: number, hw: number, hd: number, h: number) => { B[0] = Math.min(B[0], x - hw); B[1] = Math.min(B[1], z - hd); B[2] = Math.max(B[2], x + hw); B[3] = Math.max(B[3], z + hd); B[4] = Math.max(B[4], h); }; for (const b of s.buildings) add(b.x, b.z, b.w / 2 + 2, b.d / 2 + 2, b.floors * FLOOR_H + 5); for (const [w] of s.walls) add((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2 + 0.3, (w.z1 - w.z0) / 2 + 0.3, w.h + 0.7); if (s.cx > 40) add(s.cx, LONG[s.iz], CW / 2, 10, 1); for (const p of s.props) add(p.x, p.z, p.k === 'divider' ? p.s! / 2 : 6, 6, 14); }
     for (const h of world.hides) if (h.shop) { const b = world.buildings.find(q => Math.abs(q.x - h.x) < q.w / 2 && Math.abs(q.z - h.z) < q.d / 2); if (b) this.hideShops.set(b.id + '_' + Math.floor((h.x - (b.x - b.w / 2)) / (b.w / b.shops)), true); }
-    this.water = new Water(world, mats.dirt); this.grass = new Grass(world); const floor = this.ground(); this.flat = [floor, this.water.root, this.grass.mesh]; this.root.add(floor, this.water.root, this.grass.mesh, this.boards(), this.wires(), this.station = buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns();
+    this.water = new Water(world, mats.dirt); this.grass = new Grass(world); const floor = this.ground(); this.flat = [floor, this.water.root, this.grass.mesh]; this.root.add(floor, this.water.root, this.grass.mesh, this.boards(), this.wires(), this.station = buildStation(world, mats, lib), this.poolRoot); this.makeSignals(); this.makeSigns(); settled(this.root);
   }
 
   /** The part of town being built at the moment. Its houses go up a few at a time, so that no frame has to wait for all of them. */
@@ -57,26 +58,26 @@ export class City {
     }
     this.fillPools(); this.grass.update(x, z); return left;
   }
-  private place(s: Sector, far: boolean, g: THREE.Group) { if (far) { s.far = g; g.visible = !s.near; } else { if (s.far) s.far.visible = false; s.near = g; } this.root.add(g); }
+  private place(s: Sector, far: boolean, g: THREE.Group) { if (far) { s.far = g; g.visible = !s.near; } else { if (s.far) s.far.visible = false; s.near = g; } this.root.add(settled(g)); }
   private size(k: string): Size { let q = this.sizes.get(k); if (!q) { const b = new THREE.Box3(); for (const p of this.lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); } q = { r: Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)), y0: b.min.y, y1: b.max.y }; if (b.isEmpty()) q = { r: 0.1, y0: 0, y1: 0.1 }; this.sizes.set(k, q); } return q; }
   /** Every kind of prop shares one instanced mesh per part. Each frame it is filled with only the props the player can see. */
   private fillPools() {
     const S = this.sight; for (const p of this.pools.values()) { p.n = 0; p.hash = 7; }
     for (const s of this.sectors) {
       const near = !!s.near?.visible, g = near ? s.near! : s.far?.visible ? s.far : null; if (!g) continue;
-      for (const [k, b] of g.userData.inst as Map<string, Batch>) {
-        const pre = near && !NO_SHADOW.test(k) ? 's|' : 'f|', edge = isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : 0, z = this.size(k), small = z.y1 < 1.3 && z.r < 1.3; let kind = k, p = this.pools.get(pre + k);
+      for (const b of g.userData.inst as Batch[]) {
+        const M = b.m, z = b.size, edge = b.edge, at = near && !NO_SHADOW.test(b.k) ? 0 : 2; let p = this.pools.get(b.into[at]), far = edge ? this.pools.get(b.into[at + 1]) : undefined;
         for (let i = 0; i < b.n; i++) {
-          const o = i * 16, x = b.m[o + 12], y = b.m[o + 13], q = b.m[o + 14], sc = b.m[o + 5]; if (small && S.away(x, q) > 60) continue; if (!S.spot(x, q, z.r * sc, y + z.y0 * sc, y + z.y1 * sc)) continue;
-          if (edge) { kind = S.away(x, q) > edge ? k + '~' : k; p = this.pools.get(pre + kind); }
-          if (!p || p.n >= p.cap) p = this.grow(pre + kind, kind, p); for (const im of p.meshes) { const A = im.instanceMatrix.array, w = p.n * 16; for (let j = 0; j < 16; j++) A[w + j] = b.m[o + j]; if (im.instanceColor) { const C = im.instanceColor.array, v = p.n * 3; C[v] = b.tint[i * 3]; C[v + 1] = b.tint[i * 3 + 1]; C[v + 2] = b.tint[i * 3 + 2]; } } p.n++; p.hash = (Math.imul(p.hash, 31) + ((x * 64) | 0) * 7 + ((q * 64) | 0) * 13 + ((y * 8) | 0)) | 0;
+          const o = i * 16, x = M[o + 12], y = M[o + 13], q = M[o + 14], sc = M[o + 5]; if (b.small && S.away(x, q) > 60) continue; if (!S.spot(x, q, z.r * sc, y + z.y0 * sc, y + z.y1 * sc)) continue;
+          const off = edge > 0 && S.away(x, q) > edge; let into = off ? far : p; if (!into || into.n >= into.cap) { into = this.grow(b.into[at + +off], off ? b.k + '~' : b.k, into); if (off) far = into; else p = into; }
+          for (const im of into.meshes) { const A = im.instanceMatrix.array, w = into.n * 16; for (let j = 0; j < 16; j++) A[w + j] = M[o + j]; if (im.instanceColor) { const C = im.instanceColor.array, v = into.n * 3; C[v] = b.tint[i * 3]; C[v + 1] = b.tint[i * 3 + 1]; C[v + 2] = b.tint[i * 3 + 2]; } } into.n++; into.hash = (Math.imul(into.hash, 31) + ((x * 64) | 0) * 7 + ((q * 64) | 0) * 13 + ((y * 8) | 0)) | 0;
         }
       }
     }
     for (const p of this.pools.values()) { const fresh = p.hash !== p.last; p.last = p.hash; for (const im of p.meshes) { im.count = p.n; im.visible = p.n > 0; if (fresh && p.n) { const M = im.instanceMatrix, C = im.instanceColor; M.clearUpdateRanges(); M.addUpdateRange(0, p.n * 16); M.needsUpdate = true; if (C) { C.clearUpdateRanges(); C.addUpdateRange(0, p.n * 3); C.needsUpdate = true; } } } }
   }
   private grow(key: string, k: string, old?: Pool): Pool {
-    const cap = old ? old.cap * 2 : 24, meshes = this.lib.get(k).map((part, i) => { const im = new THREE.InstancedMesh(part.geometry, part.material, cap), was = old?.meshes[i]; if (part.tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); if (was) { (im.instanceMatrix.array as Float32Array).set(was.instanceMatrix.array); if (im.instanceColor && was.instanceColor) (im.instanceColor.array as Float32Array).set(was.instanceColor.array); was.removeFromParent(); was.dispose(); } im.castShadow = key[0] === 's' && !part.material.transparent; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.userData.k = k; this.poolRoot.add(im); return im; });
+    const cap = old ? old.cap * 2 : 24, meshes = this.lib.get(k).map((part, i) => { const im = new THREE.InstancedMesh(part.geometry, many(part.material, !!part.tint), cap), was = old?.meshes[i]; if (part.tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); if (was) { (im.instanceMatrix.array as Float32Array).set(was.instanceMatrix.array); if (im.instanceColor && was.instanceColor) (im.instanceColor.array as Float32Array).set(was.instanceColor.array); was.removeFromParent(); was.dispose(); } im.castShadow = key[0] === 's' && !part.material.transparent; im.receiveShadow = true; im.frustumCulled = false; im.matrixAutoUpdate = false; im.userData.k = k; shade(im, 'many'); this.poolRoot.add(im); return im; });
     const p: Pool = { cap, meshes, n: old?.n ?? 0, hash: old?.hash ?? 7, last: NaN }; this.pools.set(key, p); return p;
   }
   private drop(s: Sector) { if (s.near) { dispose(s.near); s.near = null; } if (s.far) { dispose(s.far); s.far = null; } }
@@ -95,7 +96,7 @@ export class City {
     if (far) g.flatten(m => averageColor(this.mats[m])); else yield;
     for (const { mat, geo } of g.pieces()) { if (!far) yield; const m = new THREE.Mesh(geo, this.mats[mat]); m.castShadow = !far && !SHEER.has(mat); m.renderOrder = mat === 'decal' ? 1 : mat === 'glow' ? 3 : 0; m.receiveShadow = true; group.add(m); }
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    const batches = new Map<string, Batch>(); for (const [k, l] of inst) { const b: Batch = { m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.set(k, b); } group.userData.inst = batches;
+    const batches: Batch[] = []; for (const [k, l] of inst) { const size = this.size(k), b: Batch = { k, m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length, size, edge: isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : 0, small: size.y1 < 1.3 && size.r < 1.3, into: [`s|${k}`, `s|${k}~`, `f|${k}`, `f|${k}~`] }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.push(b); } group.userData.inst = batches;
     group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); return group;
   }
 

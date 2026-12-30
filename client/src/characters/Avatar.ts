@@ -4,6 +4,7 @@ import type { Look } from '../../../shared/types';
 import type { Assets } from '../assets/Assets';
 import { Kit, type Part } from '../world/GeoBuilder';
 import { clipFor } from '../animations/clips';
+import { shade } from '../world/draw';
 import { restful } from './animal';
 import { People, type Fit, type Mix } from './body';
 import { Face } from './face';
@@ -53,7 +54,7 @@ export class Avatar {
     const F = !!o.female, P = this.lib = people(a, F, !!o.lod), mix = this.mix = mixFor(look.who, o.face ?? 0, F, P.info.shapes.length, look.build); this.fit = P.fit(mix); const sk = P.skeleton(this.fit); for (const b of sk.bones) this.bones.set(b.name, b);
     const top = o.saree ? 'TShirt' : F && look.top === 3 ? 'Shirt' : TOPS[look.top] ?? 'TShirt', bottom = o.saree ? 'Saree' : BOTTOMS[look.bottom] ?? 'Jeans', has = (n: string, or: string) => P.has(n) ? n : or, shirt = has(top, 'Shirt'), legs = o.saree ? 'SareeSkirt' : has(bottom, 'Joggers'), shoes = has(shoesOf(look, o), 'Leather'), kurta = look.top === 3 && !o.saree; let hair = F ? HAIR_F[look.hair] ?? 'HairLong' : HAIR[look.hair] ?? 'HairSide'; if (hair === 'HairCurls' && o.lod) hair = 'HairAfro';
     const scene = new THREE.Group(); scene.add(sk.bones[0]); this.root.add(scene); this.root.updateMatrixWorld(true); const worn = [kurta ? 'Kurta' : top, bottom, shoes], cap = /^Cap/.test(hair);
-    const add = (n: string, mat: THREE.Material, trim: [number, number] | null = null) => { if (!P.has(n)) return; const m = new THREE.SkinnedMesh(P.shape(n, mix, worn, trim), mat); m.name = n; m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); this.meshes.push(m); return m; };
+    const add = (n: string, mat: THREE.Material, trim: [number, number] | null = null) => { if (!P.has(n)) return; const m = new THREE.SkinnedMesh(P.shape(n, mix, worn, trim), mat); m.name = n; m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; shade(m, 'bones'); scene.add(m); this.meshes.push(m); return m; };
     add('Skin', skinMaterial(a, F, look.skin, look.beard, look.hairColor, look.hair === 1 && !F ? 0.9 : cap ? 0.8 : 0.96)); add('Eyes', eyeMaterial(a)); add('Brow' + (F ? 3 + (Math.floor((o.face ?? 0) * 3) % 2) : look.who ? [2, 0, 1, 3, 4][look.who - 1] : Math.floor((o.face ?? 0) * 5) % 5), browMaterial(a, look.hairColor));
     const friend = !!look.who && !F; if (friend) hair = '';
     if (cap && !friend) add(hair, clothMaterial(a, 'Cap', F, look.topAccent, look.topAccent, 0)); else if (hair) add(hair, hairMaterial(a, (PIC[hair] ?? 'hair_' + hair.slice(4).toLowerCase()) + '.webp', look.hairColor, hair === 'HairCrop' || hair === 'HairSide' ? 0.3 : 0.42));
@@ -61,7 +62,7 @@ export class Avatar {
     const E = this.meshes.find(m => m.name === 'Eyes')!.geometry.attributes.position; let top2 = 0; for (let i = 0; i < E.count; i++) { if (E.getZ(i) < 0.08 && !E.getY(i)) continue; top2 = Math.max(top2, E.getY(i)); } let n = 0; for (let i = 0; i < E.count; i++) if (E.getY(i) > top2 - 0.03) { this.brow.add(new THREE.Vector3().fromBufferAttribute(E, i)); n++; } this.brow.divideScalar(n); this.height = this.brow.y + 0.115; this.toEyes.copy(this.brow).applyMatrix4(this.bones.get('Head')!.matrixWorld.clone().invert()); this.headTurn.copy(this.bones.get('Head')!.getWorldQuaternion(new THREE.Quaternion()).invert());
     if (friend) { /* the five friends keep their own faces */
       const skin = this.meshes[0], drop = this.meshes.filter(m => m.name === 'Eyes' || m.name.startsWith('Brow')), h = headFor(a, P, look, o.face ?? 0, skin.geometry, this.brow, [o.lod, ...worn].join()); for (const m of drop) m.removeFromParent(); this.meshes = this.meshes.filter(m => !drop.includes(m)); skin.geometry = bodyOnly(skin.geometry, [look.who, o.lod, ...worn].join());
-      for (const [n, g, mat] of h.meshes) { const m = new THREE.SkinnedMesh(g, mat); m.name = n; m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (n === 'Lids') { m.visible = false; this.lids = m; } scene.add(m); this.meshes.push(m); } this.attach('Head', h.pinned);
+      for (const [n, g, mat] of h.meshes) { const m = new THREE.SkinnedMesh(g, mat); m.name = n; m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; shade(m, 'bones'); if (n === 'Lids') { m.visible = false; this.lids = m; } scene.add(m); this.meshes.push(m); } this.attach('Head', h.pinned);
     }
     if (look.glasses && !friend) { const g = add('Glasses', frameMaterial()); if (g) { this.onHead.push(g); this.lenses(g, look.glasses); } }
     if (look.who === 2 && !friend) for (const s of ['l', 'r']) { const t = this.lobe(s === 'l' ? 1 : -1); this.attach('Head', acc().stud.map(p => ({ geometry: p.geometry.clone().translate(t.x, t.y, t.z), material: p.material }))); } if (look.bag) this.bag(shirt); if (look.who === 1 || look.who === 4 || look.who === 5) this.watch();
@@ -91,8 +92,9 @@ export class Avatar {
   }
   /** Small things far away cost a draw call each and cannot be seen. */
   detail(on: boolean) { for (const m of this.meshes) if (m.name === 'Eyes' || (m.name.startsWith('Brow') && !this.lids)) m.visible = on; this.face.on = on; }
-  /** Pins a prop, modelled around a standing person with arms out, to a bone. Call before moving the avatar. */
-  attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = !(p.material as THREE.Material).transparent; b.add(m); if (bone === 'Head') this.onHead.push(m); } }
+  private pinned: THREE.BufferGeometry[] = [];
+  /** Pins a prop, modelled around a standing person with arms out, to a bone. Call before moving the avatar. The shape belongs to this person and goes when they go. */
+  attach(bone: string, parts: Part[]) { const b = this.bones.get(bone); if (!b) return; const inv = b.matrixWorld.clone().invert(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(inv); m.castShadow = !(p.material as THREE.Material).transparent; this.pinned.push(p.geometry); b.add(m); if (bone === 'Head') this.onHead.push(m); } }
   /** Cross-fades to the clip for a network animation id and matches the stride to the real speed. */
   play(id: number, speed: number, fade = 0.2) {
     const c = clipFor(id, speed); this.anim = id; let act = this.actions.get(c.name); if (!act) { const clip = this.a.clips.find(q => q.name === c.name); if (!clip) return; act = this.mixer.clipAction(clip); this.actions.set(c.name, act); if (!c.loop) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; } }
@@ -146,7 +148,7 @@ export class Avatar {
       else { pointBone(U, L, A3.set(fx * 0.22 + rx * 0.2, -0.95, fz * 0.22 + rz * 0.2), this.hold); pointBone(L, H, A3.set(fx * 0.97 - rx * 0.1, 0.12 - (T?.pitch ?? 0) * 0.5, fz * 0.97 - rz * 0.1), this.hold); } }
     if (!this.lamp) this.root.add(this.lamp = torchModel()); this.lampNear(false); this.lamp.children.forEach(q => { q.visible = true; }); this.lamp.visible = !!T; if (!T) return; const M = this.bones.get('middle_01_r'); H.getWorldPosition(this.tip); if (M) this.tip.lerp(M.getWorldPosition(A1), 0.85); this.lamp.position.copy(this.root.worldToLocal(A2.copy(this.tip))); this.lamp.rotation.set(T.pitch, T.yaw, 0); const w = ry + T.yaw, c = Math.cos(T.pitch); this.beam.set(Math.sin(w) * c, -Math.sin(T.pitch), Math.cos(w) * c); this.tip.addScaledVector(this.beam, 0.2);
   }
-  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); }
+  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); for (const m of this.meshes) m.skeleton?.dispose(); for (const g of this.pinned) g.dispose(); }
 
   /** Freezes a pose into still copies of every mesh, keeping their materials (riders and drivers). `paint` may move points. */
   still(anim: number, time: number, paint?: (mesh: string, rest: THREE.Vector3, p: THREE.Vector3, n: THREE.Vector3) => void): Part[] {

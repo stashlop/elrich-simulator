@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Ambient, mainGreen } from '../../../shared/ambient';
+import { Ambient, mainGreen, type Vehicle } from '../../../shared/ambient';
 import { ANIM, type RoleId } from '../../../shared/constants';
 import type { Look, TimeOfDay } from '../../../shared/types';
 import { RURAL_X, World } from '../../../shared/world';
@@ -53,18 +53,20 @@ export class Stage {
 
 /** City sound bed: engines of the nearest vehicles, station crowd, train, rain, crickets, dogs and impatient horns. */
 class Ambience {
-  /** 0 to 1: everything alive goes quiet when it is near. */ hush = 0; private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
+  /** 0 to 1: everything alive goes quiet when it is near. */ hush = 0; private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number; kinds: Map<string, boolean>; near: Vehicle[]; /** Which vehicle each recording belongs to. */ whose: number[] }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
   constructor(private s: Stage) {
-    const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); this.l.crickets = a.loop('crickets', false);
+    const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per, kinds: new Map(), near: [], whose: Array(n).fill(-1) }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); this.l.crickets = a.loop('crickets', false);
     set('auto', 3, /^auto/, 0.42, 0.75, 0.05); set('car', 3, /^car/, 0.34, 0.8, 0.045); set('heavy', 2, /bus|truck/, 0.3, 0.7, 0.05); set('auto', 2, /scooter|motor/, 0.24, 1.25, 0.07);
   }
+  private D(v: Vehicle, c: THREE.Vector3) { return Math.sqrt((v.x - c.x) ** 2 + (v.z - c.z) ** 2); }
   update(t: number, dt: number) {
     this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic, late = tr.night;
     this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.42 : 0); this.l.crickets.set(0, 0, 0, (late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0) * Math.max(0, 1 - this.hush * 2.2));
     const st = tr.trainState; this.l.train.set(-26, 1, st ? Math.max(st.z - 90, Math.min(st.z + 90, c.z)) : 0, st && st.moving > 0 && c.x < 160 ? 0.55 : 0, 0.55 + (st?.moving ?? 0) * 0.5); if (st && st.moving > 0.8 && !this.horned) { this.horned = true; if (c.x < 200) this.s.audio.play('trainhorn', { at: { x: -26, z: -60 }, ref: 22, gain: 0.6 }); } if (!st) this.horned = false;
     for (const m of this.motors) {
-      const near = tr.list.filter(v => m.of.test(v.kind)).map(v => ({ v, d: Math.hypot(v.x - c.x, v.z - c.z) })).sort((p, q) => p.d - q.d);
-      m.loops.forEach((l, i) => { const n = near[i]; if (!n || n.d > 55) { l.set(0, 0, 0, 0); return; } const { v, d } = n, away = v.v * (Math.sin(v.yaw) * (v.x - c.x) + Math.cos(v.yaw) * (v.z - c.z)) / Math.max(d, 1); /* the note drops as it drives past */ l.set(v.x, 0.6, v.z, m.gain, (m.rate + v.v * m.per) * (1 - Math.max(-0.12, Math.min(0.12, away * 0.006)))); });
+      // each recording stays with its vehicle for as long as that is among the nearest, so that nothing jumps from one side to the other
+      const near = m.near; near.length = 0; for (const v of tr.list) { let is = m.kinds.get(v.kind); if (is === undefined) m.kinds.set(v.kind, is = m.of.test(v.kind)); if (!is) continue; const d = Math.sqrt((v.x - c.x) ** 2 + (v.z - c.z) ** 2); if (d > 55) continue; let i = near.length < m.loops.length ? near.length : m.loops.length; if (i === m.loops.length && d >= this.D(near[i - 1], c)) continue; if (i === m.loops.length) i--; while (i > 0 && this.D(near[i - 1], c) > d) { near[i] = near[i - 1]; i--; } near[i] = v; }
+      for (let i = 0; i < m.loops.length; i++) { let v = near.find(q => q.id === m.whose[i]); if (!v) { v = near.find(q => !m.whose.includes(q.id)); m.whose[i] = v ? v.id : -1; } const l = m.loops[i]; if (!v) { l.set(0, 0, 0, 0); continue; } const d = this.D(v, c), away = v.v * (Math.sin(v.yaw) * (v.x - c.x) + Math.cos(v.yaw) * (v.z - c.z)) / Math.max(d, 1); /* the note drops as it drives past */ l.set(v.x, 0.6, v.z, m.gain, (m.rate + v.v * m.per) * (1 - Math.max(-0.12, Math.min(0.12, away * 0.006)))); }
     }
     if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) { const big = /bus|truck/.test(v.kind), small = /auto|scooter|motor/.test(v.kind), o = { at: { x: v.x, z: v.z }, ref: big ? 12 : 9, gain: small ? 0.3 : 0.42, rate: (big ? 0.68 : small ? 1.5 : 1) * (0.94 + (v.id * 37 % 12) / 100) }; this.s.audio.play('horn', o); if (Math.random() < 0.45) setTimeout(() => this.s.audio.play('horn', o), small ? 300 : 480); } }
     if (this.T > this.nextBark && this.hush < 0.2) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;

@@ -3,7 +3,7 @@ import { air, AIR } from './air';
 
 const MAX = 320, DUST = 0, SMOKE = 0.3, FIRE = 1, SPARK = 2;
 interface Bit { kind: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s0: number; s1: number; seed: number }
-const R = (a: number, b: number) => a + Math.random() * (b - a);
+const byKind = (a: Bit, b: Bit) => a.kind - b.kind, R = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Flames, smoke and sparks when light burns something away, and black dust when it leaves by itself. One draw call for all of it. */
 export class Burst {
@@ -30,8 +30,8 @@ export class Burst {
   /** It simply stops being there. */
   dust(x: number, y: number, z: number) { for (let i = 0; i < 34; i++) { const a = R(0, 6.28), v = R(0.2, 1.1); this.add({ kind: DUST, x: x + Math.sin(a) * 0.15, y: y + R(0.15, 2.05), z: z + Math.cos(a) * 0.15, vx: Math.sin(a) * v, vy: R(-0.15, 0.6), vz: Math.cos(a) * v, life: R(0.7, 1.7), s0: R(0.2, 0.36), s1: R(0.55, 1.05), seed: R(0, 50) }); } }
   update(dt: number) {
-    this.glow = Math.max(0, this.glow - dt / 1.5); this.mesh.material.uniforms.uGlow.value = this.glow; const g = this.mesh.geometry; if (!this.bits.length) { g.instanceCount = 0; return; } let n = 0; this.bits = this.bits.filter(b => (b.t += dt) < b.life).sort((a, b) => a.kind - b.kind);
-    for (const b of this.bits) { if (b.t < 0) continue; const k = b.t / b.life, slow = Math.exp(-dt * (b.kind === SPARK ? 0.9 : 1.5)); b.vx *= slow; b.vz *= slow; if (b.kind === SPARK) { b.vy -= 2.6 * dt; b.vx += (Math.random() - 0.5) * dt * 9; b.vz += (Math.random() - 0.5) * dt * 9; } b.x += b.vx * dt; b.y = Math.max(0.02, b.y + b.vy * dt); b.z += b.vz * dt; this.pos.set([b.x, b.y, b.z, b.s0 + (b.s1 - b.s0) * Math.sqrt(k)], n * 4); this.more.set([k, b.seed, b.kind], n * 3); n++; }
+    this.glow = Math.max(0, this.glow - dt / 1.5); this.mesh.material.uniforms.uGlow.value = this.glow; const g = this.mesh.geometry; if (!this.bits.length) { g.instanceCount = 0; return; } let n = 0; const L = this.bits, P = this.pos, A = this.more; for (const b of L) if ((b.t += dt) < b.life) L[n++] = b; L.length = n; L.sort(byKind); n = 0;
+    for (const b of this.bits) { if (b.t < 0) continue; const k = b.t / b.life, slow = Math.exp(-dt * (b.kind === SPARK ? 0.9 : 1.5)); b.vx *= slow; b.vz *= slow; if (b.kind === SPARK) { b.vy -= 2.6 * dt; b.vx += (Math.random() - 0.5) * dt * 9; b.vz += (Math.random() - 0.5) * dt * 9; } b.x += b.vx * dt; b.y = Math.max(0.02, b.y + b.vy * dt); b.z += b.vz * dt; const i = n * 4, j = n * 3; P[i] = b.x; P[i + 1] = b.y; P[i + 2] = b.z; P[i + 3] = b.s0 + (b.s1 - b.s0) * Math.sqrt(k); A[j] = k; A[j + 1] = b.seed; A[j + 2] = b.kind; n++; }
     g.instanceCount = n; g.attributes.iP.needsUpdate = g.attributes.iA.needsUpdate = true;
   }
   clear() { this.bits = []; this.glow = 0; this.mesh.geometry.instanceCount = 0; }

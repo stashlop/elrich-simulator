@@ -4,6 +4,7 @@ import type { Part } from './GeoBuilder';
 import { sunk } from './holes';
 import type { PropLibrary } from './props';
 import type { Sight } from './Sight';
+import { many, settled, shade } from './draw';
 import { beams, lightsOn } from './vehicles';
 
 const MAX = 8, UP = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), SIDE = new THREE.Vector3(0, 0, 1);
@@ -14,8 +15,8 @@ interface Bike { x: number; z: number; yaw: number; by: string; back: string }
 export class Bikes {
   readonly root = new THREE.Group(); readonly list: Bike[] = []; private im: { m: THREE.InstancedMesh; light: boolean }[]; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private A = new THREE.Quaternion(); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1);
   constructor(lib: PropLibrary) {
-    const make = (p: Part, light: boolean) => { const m = new THREE.InstancedMesh(p.geometry, p.material, MAX); m.frustumCulled = false; m.count = 0; m.castShadow = m.receiveShadow = !light; if (light) m.renderOrder = 3; else if (p.tint) for (let i = 0; i < MAX; i++) m.setColorAt(i, CAR_COL[(i * 3 + 1) % CAR_COL.length]); this.root.add(m); return { m, light }; };
-    this.im = [...lightsOn(lib.get('motorcycle')).map(p => make(p, false)), make(beams('motorcycle'), true)];
+    const make = (p: Part, light: boolean) => { const m = new THREE.InstancedMesh(p.geometry, many(p.material, !light && !!p.tint), MAX); shade(m, 'many'); m.frustumCulled = false; m.count = 0; m.castShadow = m.receiveShadow = !light; if (light) m.renderOrder = 3; else if (p.tint) for (let i = 0; i < MAX; i++) m.setColorAt(i, CAR_COL[(i * 3 + 1) % CAR_COL.length]); this.root.add(m); return { m, light }; };
+    this.im = [...lightsOn(lib.get('motorcycle')).map(p => make(p, false)), make(beams('motorcycle'), true)]; settled(this.root);
   }
   set(i: number, b: Bike) { this.list[i] = b; }
   update(rider: (id: string) => Ridden | undefined, cam: THREE.Vector3, sight: Sight) {
@@ -24,5 +25,5 @@ export class Bikes {
     for (const [i, b] of this.list.entries()) { n = i + 1; const r = b?.by ? rider(b.by) : undefined, x = r ? r.pos.x : b?.x ?? 0, z = r ? r.pos.z : b?.z ?? 0; if (!b || (b.by && !r?.visible) || Math.hypot(x - cam.x, z - cam.z) > 95 || !sight.spot(x, z, 1.6, 0, 1.4)) { put(i, 0, -50, 0, 0, 0, false); continue; } if (r) put(i, x, r.pos.y, z, r.yaw, r.lean, true); else put(i, x, 0, z, b.yaw, -0.14, false); }
     for (const q of this.im) { q.m.count = q.light ? on : n; q.m.visible = q.m.count > 0; q.m.instanceMatrix.needsUpdate = true; }
   }
-  dispose() { this.root.removeFromParent(); for (const q of this.im) q.m.dispose(); }
+  dispose() { this.root.removeFromParent(); for (const q of this.im) { q.m.dispose(); if (q.light) q.m.geometry.dispose(); } }
 }

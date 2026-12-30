@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-// @ts-ignore n8ao ships without type declarations
-import { N8AOPass } from 'n8ao';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import type { TimeOfDay } from '../../../shared/types';
@@ -17,7 +15,9 @@ import { Air, air } from '../world/air';
 import { Clouds } from '../world/clouds';
 import { Land } from '../world/land';
 import { Sea } from '../world/sea';
+import { reachOnly } from '../world/draw';
 import { Grade, look, MotionBlur } from './film';
+import { makeOcclusion } from './occlusion';
 import { prefs } from './prefs';
 import { handheld } from './touch';
 import type { Mat } from '../world/materials';
@@ -33,12 +33,14 @@ const SKY: Record<TimeOfDay, { hdr: string; sun: string; si: number; env: number
 };
 /** Compass bearing of the sun: low over the rooftops to the walker's right, lighting the station front, never straight in the walker's eyes. */
 const SUN_AZ = 1.12;
+reachOnly();
+type Lamp = { x: number; z: number; r: number; d?: number };
 export class Engine {
-  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(62, 1, 0.08, 6500); readonly sun = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight(0xcfe0ee, 0x8a7354, 0.3);
+  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); /** Updates places itself, once a frame. */ readonly camera = new THREE.PerspectiveCamera(62, 1, 0.08, 6500); readonly sun = new THREE.DirectionalLight(); private hemi = new THREE.HemisphereLight(0xcfe0ee, 0x8a7354, 0.3);
   private composer!: EffectComposer; private bloom!: UnrealBloomPass; readonly grade = new ShaderPass(Grade); private pmrem: THREE.PMREMGenerator; private envs = new Map<string, { env: THREE.Texture; dir: THREE.Vector3 }>(); private sunDir = new THREE.Vector3(0.5, 0.6, 0.3); quality: Quality = 'high'; time: TimeOfDay = 'night'; private lamps: THREE.SpotLight[] = []; private torches: { l: THREE.SpotLight; beam: THREE.Mesh }[] = []; private rain: THREE.LineSegments; frameMs = 16; private frame = 0; private scale = 1; private win = { n: 0, sum: 0, skip: true, slow: 0 }; private before = 0; private capped = false; readonly air = new Air(); readonly land = new Land(); readonly sea = new Sea(); readonly clouds = new Clouds(); private blur: MotionBlur | null = null; private fogD = 0.003; autoScale = true; onDowngrade: ((q: Quality) => void) | null = null;
   constructor(canvas: HTMLCanvasElement, private assets: Assets) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false; r.setOpaqueSort(nearFirst); assets.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
-    this.pmrem = new THREE.PMREMGenerator(r); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 1; s.shadow.camera.far = 260; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.045; this.scene.add(s, s.target, this.hemi);
+    this.scene.matrixWorldAutoUpdate = false; this.pmrem = new THREE.PMREMGenerator(r); const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 1; s.shadow.camera.far = 260; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.045; this.scene.add(s, s.target, this.hemi);
     for (let i = 0; i < 5; i++) { const l = new THREE.SpotLight('#ffd49a', 0, 22, 1.05, 0.7, 1.4); l.visible = false; this.scene.add(l, l.target); this.lamps.push(l); }
     for (let i = 0; i < 4; i++) { const l = new THREE.SpotLight('#ffefcf', 0, 75, 0.5, 0.75, 0.8), beam = makeBeam(); l.visible = beam.visible = false; if (!i) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0015; l.shadow.normalBias = 0.03; l.shadow.camera.near = 0.2; } this.scene.add(l, l.target, beam); this.torches.push({ l, beam }); }
     this.rain = makeRain(); this.rain.visible = false; this.scene.add(this.rain, this.fork.mesh, this.air.dome, this.land.root, this.sea.mesh, this.clouds.mesh); this.buildComposer(); this.resize(); addEventListener('resize', () => this.resize());
@@ -63,7 +65,7 @@ export class Engine {
   buildComposer() { this.blur = null;
     const scene = this.view?.scene ?? this.scene, camera = this.view?.camera ?? this.camera;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.plain && !handheld ? 0 : 4 /* a phone's chip smooths edges almost for free */ }); this.composer?.dispose(); this.composer = new EffectComposer(this.renderer, rt); 
-    if (this.quality === 'high' || this.quality === 'ultra') { const g = new N8AOPass(scene, camera, 4, 4); g.setQualityMode(this.quality === 'ultra' ? 'Medium' : 'Performance'); Object.assign(g.configuration, { aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.4, halfRes: true, gammaCorrection: false, transparencyAware: true /* or it searches the whole scene every frame */ }); g.beautyRenderTarget.samples = 4; this.composer.addPass(g); this.blur = this.view || !prefs.blur ? null : new MotionBlur(this.camera, g.beautyRenderTarget.depthTexture); if (this.blur) this.composer.addPass(this.blur); } else this.composer.addPass(new RenderPass(scene, camera));
+    if (this.quality === 'high' || this.quality === 'ultra') { const g = makeOcclusion(scene, camera, { aoRadius: 1.6, distanceFalloff: 0.6, intensity: 2.4, halfRes: true, gammaCorrection: false }, this.quality === 'ultra' ? 'Medium' : 'Performance'); this.composer.addPass(g); this.blur = this.view || !prefs.blur ? null : new MotionBlur(this.camera, g.beautyRenderTarget.depthTexture); if (this.blur) this.composer.addPass(this.blur); } else this.composer.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.45, 2.2); if (!this.plain) this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.grade);
   }
   /** No smoothed edges and no glow. */ private get plain() { return this.quality === 'low' || this.quality === 'lowest'; }
@@ -82,10 +84,19 @@ export class Engine {
   /** Light from the sky as a whole. The simplest setting replaces the picture of the sky, looked up for every pixel, by a little more light from above. */
   private ambient() { const bare = this.quality === 'lowest', k = SKY[this.time], e = this.envs.get(k.hdr); if (!e) return; this.scene.environment = bare ? null : e.env; this.hemi.intensity = this.dark.hemi = k.hemi + (bare ? 0.62 : 0); }
   /** Keeps shadows, street lights and rain centred on what the player is looking at. */
-  focus(p: THREE.Vector3, lampPos: { x: number; z: number; r: number }[]) {
-    const s = this.sun, R = this.quality === 'high' || this.quality === 'ultra' ? 62 : 48, c = s.shadow.camera; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); } const fwd = new THREE.Vector3(); this.camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const step = (2 * R) / s.shadow.mapSize.x * 8, x = Math.round((p.x + fwd.x * R * 0.55) / step) * step, z = Math.round((p.z + fwd.z * R * 0.55) / step) * step; s.target.position.set(x, 0, z); s.position.set(x, 0, z).addScaledVector(this.sunDir, 120);
-    { const fx = p.x + fwd.x * 14, fz = p.z + fwd.z * 14, near = lampPos.map(l => ({ l, d: Math.hypot(l.x - fx, l.z - fz) })).sort((a, b) => a.d - b.d); this.lamps.forEach((q, i) => { const n = near[i]; if (!n || n.d > 70) { q.intensity = 0; return; } const lx = n.l.x + Math.sin(n.l.r) * 2.1, lz = n.l.z + Math.cos(n.l.r) * 2.1; q.position.set(lx, 7.2, lz); q.target.position.set(lx, 0, lz); q.intensity = 95 * this.power; }); this.current(); }
+  focus(p: THREE.Vector3, lampPos: Lamp[]) {
+    const s = this.sun, R = this.quality === 'high' || this.quality === 'ultra' ? 62 : 48, c = s.shadow.camera; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); } const fwd = this.ahead; this.camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const step = (2 * R) / s.shadow.mapSize.x * 8, x = Math.round((p.x + fwd.x * R * 0.55) / step) * step, z = Math.round((p.z + fwd.z * R * 0.55) / step) * step; s.target.position.set(x, 0, z); s.position.set(x, 0, z).addScaledVector(this.sunDir, 120);
+    this.shine(p.x + fwd.x * 14, p.z + fwd.z * 14, lampPos); this.current();
     if (this.rain.visible) { this.rain.position.set(this.camera.position.x, 0, this.camera.position.z); }
+  }
+  private ahead = new THREE.Vector3(); private slots: { l: Lamp | null; k: number }[] = Array.from({ length: 5 }, () => ({ l: null, k: 0 })); private chosen: Lamp[] = []; private lampT = 0;
+  /** Lights the road under the nearest street lamps. The few lights there are move from lamp to lamp, and each one fades out before it leaves. */
+  private shine(x: number, z: number, all: Lamp[]) {
+    const now = performance.now(), dt = Math.min(0.1, (now - this.lampT) / 1000), S = this.slots, C = this.chosen; this.lampT = now; let n = 0; while (n < 5 && this.lamps[n].visible) n++;
+    C.length = 0; for (const l of all) { l.d = (l.x - x) ** 2 + (l.z - z) ** 2; if (l.d > 70 * 70 || (C.length === n && l.d >= C[n - 1].d!)) continue; let i = C.length < n ? C.length : n - 1; while (i > 0 && C[i - 1].d! > l.d) { C[i] = C[i - 1]; i--; } C[i] = l; }
+    const cut = !S.some(s => s.l && C.includes(s.l)); /* somewhere else altogether */ for (let i = 0; i < n; i++) { const s = S[i], q = this.lamps[i], stay = !!s.l && C.includes(s.l); if (!stay && (s.k <= 0 || cut || !s.l)) { s.l = null; for (const l of C) if (!S.some(o => o.l === l)) { s.l = l; break; } s.k = cut ? 1 : 0; } else s.k = Math.max(0, Math.min(1, s.k + (stay ? dt : -dt) * 3)); if (!s.l) { q.intensity = 0; continue; }
+      const lx = s.l.x + Math.sin(s.l.r) * 2.1, lz = s.l.z + Math.cos(s.l.r) * 2.1; q.position.set(lx, 7.2, lz); q.target.position.set(lx, 0, lz); q.intensity = 95 * this.power * s.k; }
+    for (let i = n; i < 5; i++) S[i].l = null;
   }
   /** Set every frame by the stage: draw the mirrored town for water and puddles, leaving these objects out. */
   mirrorOut: THREE.Object3D[] | null = null; private mirrorRt: THREE.WebGLRenderTarget | null = null; private eye2 = new THREE.PerspectiveCamera();
@@ -112,7 +123,7 @@ export class Engine {
   /** While shaders for another time of day are being built the last picture stays up. */
   private hold = false;
   render(dt: number) { if (this.hold && !this.view) return;
-    mirror.t.value += dt; this.strike(dt); if (!this.view) { air.uTime.value += dt; const y = this.camera.position.y; (this.scene.fog as THREE.FogExp2 | null)?.color && ((this.scene.fog as THREE.FogExp2).density = this.fogD / (1 + Math.max(0, y - 12) * 0.035)); this.sea.update(this.camera.position); this.land.street(y); this.clouds.render(this.renderer, this.camera); this.blur?.step(dt); } (this.rain.material as THREE.ShaderMaterial).uniforms.uT.value += dt; this.grade.uniforms.uT.value += dt; this.renderer.info.reset(); this.reflect(); if (this.frame++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true; if (this.film && !this.view) this.develop(); this.composer.render(dt); for (const q of this.torches) { q.l.intensity = 0; q.beam.visible = false; } this.frameMs += (Math.min(dt, 0.2) * 1000 - this.frameMs) * 0.03;
+    mirror.t.value += dt; this.strike(dt); if (!this.view) { air.uTime.value += dt; const y = this.camera.position.y; (this.scene.fog as THREE.FogExp2 | null)?.color && ((this.scene.fog as THREE.FogExp2).density = this.fogD / (1 + Math.max(0, y - 12) * 0.035)); this.sea.update(this.camera.position); this.land.street(y); this.clouds.render(this.renderer, this.camera); this.blur?.step(dt); } (this.rain.material as THREE.ShaderMaterial).uniforms.uT.value += dt; this.grade.uniforms.uT.value += dt; this.renderer.info.reset(); /* the reflection, the picture and the shading see the same places */ this.scene.updateMatrixWorld(); this.reflect(); if (this.frame++ % 2 === 0) this.renderer.shadowMap.needsUpdate = true; if (this.film && !this.view) this.develop(); this.composer.render(dt); for (const q of this.torches) { q.l.intensity = 0; q.beam.visible = false; } this.frameMs += (Math.min(dt, 0.2) * 1000 - this.frameMs) * 0.03;
     if (this.autoScale && !this.capped && document.visibilityState === 'visible') this.adapt(dt);
   }
   /** Lowers resolution, then quality, but only while that really buys time. Browsers cap pages at 30 FPS on a low battery, and no setting can fix that. */
@@ -129,7 +140,7 @@ const FWD = new THREE.Vector3(0, 0, 1), BOLT = new THREE.Color('#a9bcd6'), NIGHT
 /** Dust in the torch light: a soft additive cone that fades along its length and towards its edges. */
 type Item = { groupOrder: number; renderOrder: number; z: number; id: number; object: THREE.Object3D; material: THREE.Material };
 /** Rough distance of something to draw: near walls first, then props, then the next streets, and the ground after everything that stands on it. */
-const depth = (q: Item) => q.material.userData.ground ? 20 : (q.object as THREE.InstancedMesh).isInstancedMesh ? 1 : q.z >= 1 ? 0 : Math.min(9, Math.floor(0.16 / (1 - q.z) / 34));
+const depth = (q: Item) => q.material.userData.ground ? 20 : (q.object as THREE.InstancedMesh).isInstancedMesh ? 1 : q.z >= 1 ? 0 : 0.16 / (1 - q.z) < 34 ? 0 : 0.16 / (1 - q.z) < 90 ? 2 : 3;
 /** Drawing order. Whatever hides the most comes first, so that the graphics card can skip surfaces nobody will see. Within a distance, equal materials stay together. */
 function nearFirst(a: Item, b: Item) { return a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || depth(a) - depth(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id; }
 function makeBeam() { const L = 7, g = new THREE.CylinderGeometry(L * 0.3, 0.03, L, 72, 1, true).translate(0, L / 2, 0).rotateX(Math.PI / 2); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying float k;varying vec3 n,v;void main(){k=position.z/7.;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'varying float k;varying vec3 n,v;void main(){float e=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(vec3(1.,.93,.78)*.075*pow(max(1.-k,0.),1.8)*e*e*smoothstep(0.,.02,k),1.);}' })); m.frustumCulled = false; m.renderOrder = 5; return m; }
