@@ -21,6 +21,18 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.1
+
+- **Smoother.** The game needs about half as much of the processor for each picture as before, and no longer uses more memory with every match.
+- **People move like people.** Feet stay on the ground they step on, bodies turn, lean, land and get their breath back, and friends run in curves instead of small jerks.
+- **Better to steer.** You gain and lose speed over a moment, and a jump tapped just before you land still counts.
+- **His tracks.** Elrich loses things on his way: a notebook, a shoe, his college card. Press `E` on one and it shows where he went next.
+- **His phone.** His dad keeps calling him too. When you hear it ring, he is close.
+- **Temple bells.** Ring one with `E` and the anomaly leaves you alone for a while. Everything else hears it as well.
+- **Skip the opening.** Press `Space`. It ends as soon as everybody wants it to.
+- **A wet monsoon.** Lamps and signs shine back from the street, rain shows where light falls on it, and it drums on the roof you hide under.
+- **Sound with a place.** Halls and streets echo, houses muffle what is behind them, and tiles, tar and earth each sound different under your feet.
+
 ## What's new in 2.0
 
 - **Phones and tablets.** Open the website on a phone, turn it sideways and play with the buttons on the screen. The picture is tuned for small screens: sharp edges and the relief of the streets stay, and textures take about a third of the memory.
@@ -69,7 +81,8 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 4. **Do not trust your eyes, or your ears.** Sometimes it stands there looking exactly like Elrich. Two seconds of torchlight give it away. It also calls you with the voice of a friend. The list at the top left shows who is really talking.
 5. **It is not alone.** A woman in white cries with her back to you: switch the torch off (left mouse button or `L`) and walk past, because light or company makes her run at you. A plaster figure only moves when nobody is looking at it. The camera flash drives both away.
 6. **Take a motorbike.** Six are parked along the way, two beside the bus stand. `E` gets on and off, `W` is the throttle, `S` the brake, `Shift` goes faster, and the mouse or `A` and `D` steer. The tank lasts a little over a minute, and everything can hear the engine. Two fit on a bike: press `E` next to a friend who has stopped to sit behind them and handle the torch and the flash. If you have Elrich by the hand, he climbs on behind you.
-7. **Bring him home, all of you.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win, but the door only opens once everybody is there and on their feet. Only friends who were taken or lost their connection are not waited for. Friends who were taken come back the first time somebody finds Elrich.
+7. **Look and listen.** Things that Elrich lost lie on the ground and point to where he went. His phone rings when his dad calls him. A temple bell drives the anomaly off, and then has to rest for a while.
+8. **Bring him home, all of you.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win, but the door only opens once everybody is there and on their feet. Only friends who were taken or lost their connection are not waited for. Friends who were taken come back the first time somebody finds Elrich.
 
 If blood creeps in from the edges of the picture and the crickets go quiet, it is close.
 
@@ -152,10 +165,10 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 |---|---|
 | `W` `A` `S` `D`, mouse | Move, look around |
 | `Shift` | Sprint |
-| `Space` | Jump low walls |
+| `Space` | Jump low walls. Skip the opening |
 | `C` | Crouch on or off |
 | `Q` | Walk slowly and quietly |
-| `E` | Hold to search, help a friend up or take Elrich's hand. Press to eat, ride or ring the bell |
+| `E` | Hold to search, help a friend up or take Elrich's hand. Press to eat, ride, ring a bell or look at something on the ground |
 | Left mouse button | Torch on or off |
 | Right mouse button | Camera flash, which also takes a photo |
 | `F` | Answer dad. Camera flash when nobody is calling |
@@ -368,6 +381,9 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
 - **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
+- **Movement.** `MOVE` in `shared/constants.ts` says how fast people gain and lose speed, and `shared/physics.ts` applies it the same way on both sides. `client/src/animations/Motion.ts` blends standing, walking, jogging and sprinting so that feet keep pace with the ground, and footsteps and the camera follow the same feet. `Actor.path()` draws other players on a smooth curve through the places the server sent.
+- **Tracks, his phone and temple bells.** The rules are `server/src/gameplay/Clues.ts`, the numbers `CLUE`, `RINGS` and `BELL` in `shared/constants.ts`, and the things on the ground `client/src/world/Things.ts`. A thing is never sent before it is as old as dad's locations.
+- **Roofs and floors.** `client/src/world/ground.ts` knows where it stays dry and what feet walk on. The rain, its sound and the footsteps all ask there.
 - **Voice chat.** `client/src/audio/Voice.ts` records, sends and plays; `Room.voice()` passes each piece on without looking inside. How far a voice carries is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what the anomaly and Elrich make of it.
 - **Monsoon.** The numbers are `RAIN` in `shared/constants.ts`. `shared/flood.ts` says how deep the water is anywhere at any time, the same on both sides.
 - **Phones.** `client/src/game/touch.ts` knows whether somebody plays with their fingers and turns key names into button names, and `client/src/ui/Pad.ts` draws the stick and the buttons, which press the same keys as a keyboard. Phones get half-size textures (`Assets.ts`), a fixed number of dots per picture with smooth edges (`Engine.ts`) and keep the relief in the simpler light (`lite.ts`).

@@ -26,12 +26,14 @@ const halves = new WeakMap<THREE.AnimationClip, [THREE.AnimationClip, THREE.Anim
 function halve(c: THREE.AnimationClip) { let h = halves.get(c); if (!h) { const [b, l] = [false, true].map(leg => new THREE.AnimationClip(c.name + (leg ? '~legs' : '~body'), c.duration, c.tracks.filter(t => LEG.test(t.name.split('.')[0]) === leg))); halves.set(c, h = [b, l]); } return h; }
 /** The moments in a cycle when the left and the right foot come down. */
 const DOWN = [0.07, 0.57], wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v)), smooth = (k: number) => k * k * (3 - 2 * k);
-type Layer = { key: string; w: number; gait: Gait | null; body: THREE.AnimationAction[]; legs: THREE.AnimationAction[]; one: THREE.AnimationAction | null };
+/** One clip on one person, body and legs. Several gaits can use it at once, standing still above all, so their shares are added up here. */
+type Part = { body: THREE.AnimationAction; legs: THREE.AnimationAction; b: number; l: number; rests: boolean };
+type Layer = { key: string; w: number; gait: Gait | null; parts: Part[]; one: THREE.AnimationAction | null };
 type Saved = [THREE.Bone, THREE.Quaternion, THREE.Vector3][];
 const Q = new THREE.Quaternion(), P = new THREE.Quaternion(), R = new THREE.Quaternion(), A = new THREE.Vector3();
 
 export class Motion {
-  readonly mixer: THREE.AnimationMixer; private layers: Layer[] = []; private cur: Layer | null = null; private fade = 0.2; private t = Math.random() * 60; speed = 0;
+  readonly mixer: THREE.AnimationMixer; private parts = new Map<string, Part>(); private layers: Layer[] = []; private cur: Layer | null = null; private fade = 0.2; private t = Math.random() * 60; speed = 0;
   /** Where the feet are in their cycle, 0 to 1. */ phase = 0.3; /** Counts footfalls. */ steps = 0; /** The way they move, measured from the way they face: 0 ahead, a quarter turn to the side. */ heading = 0; /** Seen from inside: no leaning, which would push the chest into the picture. */ own = false;
   private back = false; private hips = 0; private plant = 0; private turning = false; private stillFor = 0; private shuffle = 0; private yaw = NaN; private lean = 0; private roll = 0; private was = 0; private puff = 0; private rise = 0; private jolt = 0; private land: THREE.AnimationAction | null = null;
   private pelvis: THREE.Bone | undefined; private spine: THREE.Bone[]; private up = new THREE.Vector3(); private side = new THREE.Vector3(); private ahead = new THREE.Vector3(); private unit = 1;
@@ -40,15 +42,16 @@ export class Motion {
     /* up, sideways and ahead as the bone above the hips has them */ const top = this.pelvis?.parent; if (top) { top.updateWorldMatrix(true, false); top.matrixWorld.decompose(A, Q, this.side); this.unit = 1 / (this.side.y || 1); Q.invert(); this.up.set(0, 1, 0).applyQuaternion(Q); this.side.set(1, 0, 0).applyQuaternion(Q); this.ahead.set(0, 0, 1).applyQuaternion(Q); }
   }
   private clip(n: string) { return this.clips.find(c => c.name === n); }
+  private part(n: string): Part | null { let p = this.parts.get(n); if (p) return p; const k = this.clip(n); if (!k) return null; const [body, legs] = halve(k).map(q => this.mixer.clipAction(q)), rests = RESTS.has(n); this.parts.set(n, p = { body, legs, b: 0, l: 0, rests }); for (const a of [body, legs]) { a.reset().play(); a.timeScale = rests ? 1 : 0; a.time = rests ? this.t % k.duration : 0; } return p; }
   /** Goes over to the clip for a network animation id. Everything on foot shares one blend and needs no change of clip between walking and running. */
   play(id: number, speed: number, fade = 0.2) {
     this.speed = speed; const gait = GAITS[id] ?? null, c = clipFor(id), key = gait ? gait.name : c.name; if (this.cur?.key === key) return; let l = this.layers.find(q => q.key === key);
-    if (!l) { l = { key, w: 0, gait, body: [], legs: [], one: null }; if (gait) for (const n of gait.clips) { const k = this.clip(n); if (!k) return; const [b, g] = halve(k), t = this.t + Math.random() * 9; for (const [q, list] of [[b, l.body], [g, l.legs]] as const) { const a = this.mixer.clipAction(q); a.reset().play(); a.timeScale = RESTS.has(n) ? 1 : 0; a.time = RESTS.has(n) ? t % k.duration : 0; list.push(a); } } else { const k = this.clip(c.name); if (!k) return; l.one = this.mixer.clipAction(k); } this.layers.push(l); }
+    if (!l) { l = { key, w: 0, gait, parts: [], one: null }; if (gait) for (const n of gait.clips) { const q = this.part(n); if (!q) return; l.parts.push(q); } else { const k = this.clip(c.name); if (!k) return; l.one = this.mixer.clipAction(k); } this.layers.push(l); }
     if (l.one) { const a = l.one; if (!c.loop) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } a.reset().play(); a.timeScale = c.rate; }
     this.cur = l; this.fade = fade; if (fade <= 0) for (const q of this.layers) q.w = q === l ? 1 : 0;
   }
   /** One fixed pose, for bodies that are made into a statue. */
-  pose(id: number, time: number) { this.mixer.stopAllAction(); this.layers = []; this.cur = null; this.land = null; const c = clipFor(id), k = this.clip(c.name); if (!k) return; const a = this.mixer.clipAction(k); a.reset().setEffectiveWeight(1).play(); a.timeScale = 0; a.time = time * c.rate % k.duration; this.mixer.update(0); }
+  pose(id: number, time: number) { this.mixer.stopAllAction(); this.layers = []; this.parts.clear(); this.cur = null; this.land = null; const c = clipFor(id), k = this.clip(c.name); if (!k) return; const a = this.mixer.clipAction(k); a.reset().setEffectiveWeight(1).play(); a.timeScale = 0; a.time = time * c.rate % k.duration; this.mixer.update(0); }
   /** Put somewhere new: both feet point ahead. */
   arrive() { this.yaw = NaN; this.speed = this.was = this.lean = this.roll = 0; }
   /** Knees give when somebody comes down from a jump. */
@@ -56,13 +59,13 @@ export class Motion {
   /** Weights for this frame, then the mixer. */
   update(dt: number, yaw: number) {
     this.t += dt; if (!this.cur) { this.mixer.update(dt); return; } if (Number.isNaN(this.yaw) || Math.abs(wrap(yaw - this.yaw)) > 1.2) { this.plant = yaw; this.yaw = yaw; this.hips = 0; } const step = dt / Math.max(0.001, this.fade); let sum = 0; for (const l of this.layers) { l.w = l === this.cur ? Math.min(1, l.w + step) : Math.max(0, l.w - step); sum += smooth(l.w); }
-    for (let i = this.layers.length - 1; i >= 0; i--) { const l = this.layers[i]; if (l.w > 0 || l === this.cur) continue; l.one?.stop(); for (const a of l.body) a.stop(); for (const a of l.legs) a.stop(); this.layers.splice(i, 1); }
+    for (let i = this.layers.length - 1; i >= 0; i--) { const l = this.layers[i]; if (l.w > 0 || l === this.cur) continue; l.one?.stop(); this.layers.splice(i, 1); for (const [n, p] of this.parts) if (l.parts.includes(p) && !this.layers.some(q => q.parts.includes(p))) { p.body.stop(); p.legs.stop(); this.parts.delete(n); } }
     const gait = this.cur.gait, v = gait ? this.speed : 0, moving = v > 0.45; this.turn(dt, yaw, !!gait, moving); let soft = 0; if (this.jolt > 0) { this.jolt = Math.max(0, this.jolt - dt * 2.3); soft = smooth(this.jolt) * (moving ? 0.35 : 0.75); if (!this.jolt) { this.land?.stop(); soft = 0; } } if (this.land && soft) this.land.setEffectiveWeight(soft);
     // the feet: how far through the cycle, at a pace that covers exactly the ground they pass
-    let rise = 0, go = 1; for (const l of this.layers) { const w = smooth(l.w) / (sum || 1) * (1 - soft); if (l.one) { l.one.setEffectiveWeight(w); continue; } const g = l.gait!, at = Math.max(this.speed, this.shuffle * 0.55), n = g.knots.length; let i = 0; while (i < n - 2 && at > g.knots[i + 1].v) i++; const a = g.knots[i], b = g.knots[i + 1], k = Math.min(1, Math.max(0, (at - a.v) / (b.v - a.v)));
-      if (l === this.cur) go = a.go + (b.go - a.go) * k; rise += w * (a.lift + (b.lift - a.lift) * k); for (let j = 0; j < g.clips.length; j++) { l.body[j].setEffectiveWeight(w * (g.body[i][j] + (g.body[i + 1][j] - g.body[i][j]) * k)); l.legs[j].setEffectiveWeight(w * (g.legs[i][j] + (g.legs[i + 1][j] - g.legs[i][j]) * k)); } }
+    let rise = 0, go = 1; for (const p of this.parts.values()) p.b = p.l = 0; for (const l of this.layers) { const w = smooth(l.w) / (sum || 1) * (1 - soft); if (l.one) { l.one.setEffectiveWeight(w); continue; } const g = l.gait!, at = Math.max(this.speed, this.shuffle * 0.55), n = g.knots.length; let i = 0; while (i < n - 2 && at > g.knots[i + 1].v) i++; const a = g.knots[i], b = g.knots[i + 1], k = Math.min(1, Math.max(0, (at - a.v) / (b.v - a.v)));
+      if (l === this.cur) go = a.go + (b.go - a.go) * k; rise += w * (a.lift + (b.lift - a.lift) * k); for (let j = 0; j < g.clips.length; j++) { l.parts[j].b += w * (g.body[i][j] + (g.body[i + 1][j] - g.body[i][j]) * k); l.parts[j].l += w * (g.legs[i][j] + (g.legs[i + 1][j] - g.legs[i][j]) * k); } }
     this.rise = rise; if (gait) { const pace = Math.max(Math.min(2.3, v / go), this.shuffle * 1.25), was = this.phase; if (!moving && this.shuffle < 0.05 && v < 0.12) this.phase = Math.abs(this.phase - 0.3) < 0.25 ? 0.3 : 0.8; /* the next stride starts from both feet together */ else { this.phase += pace * dt * (this.back && moving ? -1 : 1); if (moving) for (const d of DOWN) if (Math.floor(this.phase - d) !== Math.floor(was - d)) this.steps++; this.phase -= Math.floor(this.phase); } }
-    for (const l of this.layers) if (l.gait) for (let j = 0; j < l.body.length; j++) { const a = l.body[j], b = l.legs[j]; if (a.timeScale) continue; a.time = b.time = this.phase * a.getClip().duration; }
+    for (const p of this.parts.values()) { p.body.setEffectiveWeight(p.b); p.legs.setEffectiveWeight(p.l); if (!p.rests) p.body.time = p.legs.time = this.phase * p.body.getClip().duration; }
     this.mixer.update(dt); const y = dt > 0 ? wrap(yaw - this.yaw) / dt : 0, acc = dt > 0 ? (v - this.was) / dt : 0, k = Math.min(1, dt * 6); this.yaw = yaw; this.was = v; this.lean += (clamp(acc * 0.014, 0.12) * (this.back ? -1 : 1) - this.lean) * k; this.roll += (clamp(-y * v * 0.012, 0.13) - this.roll) * k;
     this.puff += v > 5.5 ? (1 - this.puff) * Math.min(1, dt * 0.16) : this.cur.key === 'weary' ? (1 - this.puff) * Math.min(1, dt * 0.6) : -this.puff * Math.min(1, dt * 0.14);
   }
