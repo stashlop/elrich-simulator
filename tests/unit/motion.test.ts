@@ -33,3 +33,8 @@ test('standing still survives every way of getting there', () => {
 test('changing over never leaves the body without a clip', () => {
   const f = figure(), list = [ANIM.idle, ANIM.jog, ANIM.jump, ANIM.sprint, ANIM.grab, ANIM.crouchWalk, ANIM.tired, ANIM.creep, ANIM.idle]; for (let r = 0; r < 60; r++) { const id = list[r * 7 % list.length]; f.run(0.02 + (r % 5) * 0.04, id, r % 3 ? 3 : 0); if (r % 9 === 0) f.m.touch(); const q = f.bones.get('pelvis')!.position; assert.ok(q.y > 0.95 && q.y < 1.2, `hips at ${q.y}`); assert.ok(Math.abs(f.bones.get('thigh_l')!.position.y - 0.5) < 0.02, 'the legs have a clip as well'); for (const b of f.bones.values()) assert.ok(Number.isFinite(b.quaternion.w) && Math.abs(b.quaternion.length() - 1) < 1e-3); }
 });
+
+test('hands can do something while the legs keep running', () => {
+  const f = figure(), swing = (secs: number, v: number) => { let lo = 9, hi = -9; for (let i = 0; i < secs * 60; i++) { f.run(1 / 60, ANIM.grab, v); const a = f.bones.get('thigh_l')!.quaternion.x; lo = Math.min(lo, a); hi = Math.max(hi, a); } return hi - lo; };
+  f.run(1, ANIM.jog, 4.5); const at = f.m.steps; f.run(0.5, ANIM.grab, 4.5); assert.ok(swing(1, 4.5) > 0.3, 'the legs swing on'); assert.ok(f.m.steps - at >= 3, 'and take steps'); f.run(1, ANIM.grab, 0); assert.ok(swing(1, 0) < 0.02, 'who stands still keeps the stance of the clip'); f.run(1, ANIM.idle, 0); const y = f.bones.get('pelvis')!.position.y; assert.ok(y > 0.95 && y < 1.2);
+});

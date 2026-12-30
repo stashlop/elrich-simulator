@@ -6,6 +6,7 @@ import { TASKS, count, SUBJECTS } from '../../../shared/photos';
 import { PHASE } from '../../../shared/constants';
 import type { Film } from '../../../shared/types';
 import type { Photo } from '../game/photos';
+import { spread } from './spread';
 import { forPad, press, touch, words } from '../game/touch';
 
 export interface Label { id: string; x: number; y: number; text: string; sub?: string; kind: string; bubble?: string; edge?: boolean; /** Speaking right now. */ talk?: boolean }
@@ -14,7 +15,7 @@ export interface HudState { stamina: number; tired: boolean; crouch: boolean; /*
 
 /** In-game overlay. The top bar borrows from the departure board of a Mumbai local. */
 export class Hud {
-  readonly root = h('div.hud'); private $: Record<string, HTMLElement> = {}; private mini = h('canvas.mini', { width: 420, height: 420 }); private big = h('canvas.big'); private labels = new Map<string, { el: HTMLElement; t: HTMLElement; s: HTMLElement; b: HTMLElement }>(); private items: MapItem[] = []; mapOpen = false; chatOpen = false; private bannerT = 0; private captionT = 0; private teamRows = new Map<string, HTMLElement[]>();
+  readonly root = h('div.hud'); private $: Record<string, HTMLElement> = {}; private mini = h('canvas.mini', { width: 420, height: 420 }); private big = h('canvas.big'); private labels = new Map<string, { el: HTMLElement; t: HTMLElement; s: HTMLElement; b: HTMLElement; /** Size, and what it was measured for. */ w: number; h: number; of: string; /** How far it has moved out of another one's way. */ off: number }>(); private items: MapItem[] = []; mapOpen = false; chatOpen = false; private bannerT = 0; private captionT = 0; private teamRows = new Map<string, HTMLElement[]>();
   onMark: (x: number, z: number) => void = () => {}; onChat: (i: number) => void = () => {}; onAnswer: () => void = () => {}; onCloseMap: () => void = () => {}; onSkip: () => void = () => {};
   constructor(parent: HTMLElement, private map: MapView) {
     const $ = this.$, r = (k: string, sel: string, ...c: (Node | string)[]): HTMLElement => ($[k] = h(sel, null, ...c));
@@ -76,7 +77,9 @@ export class Hud {
   private spot = { key: '', right: 0, bottom: 0 };
   /** Where the team list ends. Measured again only when it can have changed. */
   private panel() { const key = `${innerWidth} ${innerHeight} ${this.teamRows.size}`; if (this.spot.key !== key) { const r = this.$.team.getBoundingClientRect(); this.spot = { key, right: r.right, bottom: r.bottom }; } return this.spot; }
-  setLabels(l: Label[]) { const seen = new Set<string>(), T = this.panel(); for (const q of l) { seen.add(q.id); /* markers slide along below the team list instead of over it */ if (q.sub && q.x < T.right + 60 && q.y - 46 < T.bottom) q.y = T.bottom + 46; let e = this.labels.get(q.id); if (!e) { const t = h('b'), s = h('small'), b = h('p'), el = h('div.lbl', null, b, t, s); this.$.labels.append(el); this.labels.set(q.id, e = { el, t, s, b }); } if (e.el.dataset.k !== q.kind) e.el.dataset.k = q.kind; text(e.t, q.text); text(e.s, q.sub ?? ''); text(e.b, q.bubble ?? ''); cls(e.b, 'on', !!q.bubble); cls(e.el, 'talks', !!q.talk); e.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`; } for (const [id, e] of this.labels) if (!seen.has(id)) { e.el.remove(); this.labels.delete(id); } }
+  setLabels(l: Label[]) { const seen = new Set<string>(), T = this.panel(), places: { q: Label; e: { el: HTMLElement; w: number; h: number; of: string; off: number } }[] = []; for (const q of l) { seen.add(q.id); /* markers slide along below the team list instead of over it */ if (q.sub && q.x < T.right + 60 && q.y - 46 < T.bottom) q.y = T.bottom + 46; let e = this.labels.get(q.id); if (!e) { const t = h('b'), s = h('small'), b = h('p'), el = h('div.lbl', null, b, t, s); this.$.labels.append(el); this.labels.set(q.id, e = { el, t, s, b, w: 0, h: 0, of: '', off: 0 }); } if (e.el.dataset.k !== q.kind) e.el.dataset.k = q.kind; text(e.t, q.text); text(e.s, q.sub ?? ''); text(e.b, q.bubble ?? ''); cls(e.b, 'on', !!q.bubble); cls(e.el, 'talks', !!q.talk); if (q.sub) places.push({ q, e }); else e.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`; }
+    for (const { q, e } of places) { const of = q.kind + q.text + q.sub!.length; if (of !== e.of) { e.of = of; e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; } } spread(places.map(({ q, e }) => ({ x: q.x, y: q.y, w: e.w, h: e.h })), 88).forEach((d, i) => { const { q, e } = places[i]; e.off += (d - e.off) * 0.25; e.el.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y + e.off).toFixed(1)}px) translate(-50%,-100%)`; }); cls(this.$.labels, 'under', this.bannerT > 0);
+    for (const [id, e] of this.labels) if (!seen.has(id)) { e.el.remove(); this.labels.delete(id); } }
   dispose() { this.root.remove(); }
 }
 export type { World };
