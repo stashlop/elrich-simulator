@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -26,17 +26,24 @@ export const HOME = 9;
 export const VIEW_RANGE = 45; // friends receive a visual of Elrich only inside this range AND with server-verified line of sight
 /** How long the search team can hide from the anomaly in one place, and how long that place then stays useless. */
 export const HIDE_MAX = 20;
+/** On Nightmare the hiding place throws you out sooner, and nobody waits as long for a fallen friend. */
+export const NIGHTMARE = { hide: 11, bleed: 0.7 };
 export const HIDE_AGAIN = 40;
 /** Knocked down: seconds until it comes back for you (shorter every time), seconds somebody has to hold E, and the calm after getting up. */
 export const DOWN = { bleed: [60, 45, 30], revive: 4, medic: 2, safe: 4 };
 /** The phone's camera flash: the only thing that stops the anomaly at once. */
 export const FLASH = { pause: 40, range: 14, stun: 3.5 };
-/** The anomaly grows in five phases, and each adds one thing to the ones before: blood at the edges of the picture, then the colours go, then lights fail, then the picture tears and shakes, then everything at once. After how many visits the next phase begins, and what everybody is told. */
-export const PHASE = { last: 5, visits: { easy: 3, normal: 2, hard: 1.5 }, says: ['', '', 'The colours drain away when it is near. And it has learned his face.', 'Lights fail when it comes close. Yours too.', 'It no longer stops at one of you.', 'Nothing holds it back any more. Get out of here.'] } as const;
+/** The anomaly has five levels, and each adds one thing to the ones before: blood at the edges of the picture, then the colours go, then lights fail, then the picture tears and shakes, then everything at once. The level it starts the night with, after how many visits it reaches the next, and what everybody is told. */
+export const PHASE = { last: 5, first: { easy: 1, normal: 1, hard: 1, nightmare: 2 }, visits: { easy: 3, normal: 2, hard: 1.5, nightmare: 1 }, says: ['', '', 'The colours drain away when it is near. It has learned his face, and your voices.', 'Lights fail when it comes close. Yours too.', 'It no longer stops at one of you. When you hide, it stands outside and listens.', 'Nothing holds it back any more. Get out of here.'] } as const;
+/** It listens. Metres a whisper and a shout carry, how much further it hears with every level it has reached and on each difficulty, and how much of that is left in the rain.
+ * `pull`: how much faster it returns while somebody talks. `rush`: seconds of talking within earshot before it runs at you. `hide`: metres within which a voice gives a hiding place away. `listen`: from which of its levels it waits outside hiding places, and for how many seconds. `bait`: how loud and how near a shout has to be to draw it off a friend, up to which level that works, and seconds until it works again. */
+export const HEAR = { whisper: 5, shout: 34, grow: 0.12, ear: { easy: 0.75, normal: 1, hard: 1.2, nightmare: 1.6 }, rain: 0.55, pull: 1.1, rush: 1.5, hide: 9, listen: { easy: 5, normal: 4, hard: 3, nightmare: 2 }, stand: 6, bait: { loud: 0.72, near: 20, last: 3, pause: 6 }, /** A line from the quick chat is called out: this loud, for this long. */ call: { loud: 0.75, secs: 1.4 }, /** Elrich knocks when somebody calls out this close to his hiding place. */ elrich: 17 } as const;
 /** A torch held on the anomaly slows it, and burns it away after a while. */
 export const LIGHT = { range: 16, angle: 0.32, slow: 0.45 };
-/** The crying woman: how far light bothers her, how close is too close (on foot, with an engine running), seconds to turn round and to run. */
-export const LADY_RULE = { range: 15, near: 4, engine: 11, turn: 0.8, rush: 6 };
+/** What the monsoon changes: how much of a torch and of everybody's sight gets through the rain, how well a motorbike turns and brakes on wet tar, how much of its speed the deepest water takes from somebody on foot, from a motorbike and from what hunts them, and seconds between two bolts of lightning. */
+export const RAIN = { light: 0.75, sight: 0.72, turn: 0.8, brake: 0.6, wade: 0.5, ride: 0.62, haunt: 0.25, bolt: [16, 40], /** Seconds a bolt shows the street as if it were day. */ shine: 0.9 } as const;
+/** The crying woman: how far light bothers her, how close is too close (on foot, with an engine running), from where a voice bothers her, seconds to turn round and to run. */
+export const LADY_RULE = { range: 15, near: 4, engine: 11, voice: 9, turn: 0.8, rush: 6 };
 /** The plaster figure: half the angle a player sees, a moment of mercy after looking away, and how long it stays. */
 export const STILL_RULE = { view: 0.95, pause: 0.35, stay: 55 };
 export const SEARCH_TIME = 3.0;
@@ -47,7 +54,7 @@ export const GATE_RADIUS = 34; // the watchman lets nobody in without Elrich
 export const DELAYS = { easy: 30, normal: 90, hard: 180 } as const;
 export type Difficulty = keyof typeof DELAYS;
 /** How aggressive the anomaly is. */
-export const LEVELS = ['easy', 'normal', 'hard'] as const;
+export const LEVELS = ['easy', 'normal', 'hard', 'nightmare'] as const;
 export type Level = (typeof LEVELS)[number];
 export const LOCATION_INTERVAL = 28;
 export const FRIEND_RIDE = { secs: 6, pause: 100 };

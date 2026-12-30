@@ -16,6 +16,11 @@ export function gpuOf(gl: WebGLRenderingContext | WebGL2RenderingContext): Gpu {
   const plain = String(gl.getParameter(gl.RENDERER) ?? ''); if (!/^webkit webgl$|^mozilla$|^$/i.test(plain)) return readGpu(plain);
   const x = gl.getExtension('WEBGL_debug_renderer_info'); return readGpu(x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL) ?? '') : '');
 }
+/** What changes when the game meets a card for the first time. Built-in graphics start on the simplest picture, and a strong card found later leaves it again. Whoever switched the automatic choice off keeps their own. */
+export function firstQuality(g: Gpu, p: { quality: string; autoQuality: boolean; gpuTold: string }): { gpuTold: string; quality?: 'lowest' | 'high' } | null {
+  if ((g.power === 'light' || g.power === 'none') && p.gpuTold !== g.name) return { gpuTold: g.name, ...(p.autoQuality ? { quality: 'lowest' } : {}) };
+  if (g.power === 'strong' && p.gpuTold) return { gpuTold: '', ...(p.autoQuality && p.quality === 'lowest' ? { quality: 'high' } : {}) }; return null;
+}
 /** What to do about a slow card, in order. No page can switch cards by itself: Windows and the browser decide. */
 export function gpuHelp(p: Power, app: boolean, windows: boolean): string[] {
   if (p === 'strong' || p === 'unknown') return [];

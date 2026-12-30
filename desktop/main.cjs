@@ -31,6 +31,6 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   const fail = e => { dialog.showErrorBox('Elrich Simulator', String(e?.message || e)); app.quit(); }; let busy = false;
   const known = e => win && e.sender === win.webContents; ipcMain.on('host', (e, on) => { if (!known(e) || busy) return; busy = true; open(!!on).catch(fail).finally(() => { busy = false; }); }); ipcMain.on('quit', e => { if (known(e)) app.quit(); });
-  app.whenReady().then(() => { Menu.setApplicationMenu(null); const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write']); session.defaultSession.setPermissionRequestHandler((_w, p, cb) => cb(ok.has(p))); return open(false); }).catch(fail);
+  app.whenReady().then(() => { Menu.setApplicationMenu(null); const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write']); /* the microphone for voice chat, never the camera */ session.defaultSession.setPermissionRequestHandler((_w, p, cb, d) => cb(ok.has(p) || (p === 'media' && !!d.mediaTypes?.length && d.mediaTypes.every(t => t === 'audio')))); return open(false); }).catch(fail);
   app.on('before-quit', () => { closing = true; server?.kill(); }); app.on('window-all-closed', () => app.quit());
 }

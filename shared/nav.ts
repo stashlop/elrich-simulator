@@ -2,14 +2,15 @@
 import { BOUNDS, type World } from './world';
 
 export class NavGrid {
-  readonly cell = 1.5; readonly w: number; readonly h: number; readonly blocked: Uint8Array; private x0 = BOUNDS.x0; private z0 = BOUNDS.z0;
-  constructor(private world: World) {
+  readonly cell = 1.5; readonly w: number; readonly h: number; readonly blocked: Uint8Array; /** How many metres of dry road one metre here counts for, where that is not one. */ private cost: Float32Array | null = null; private x0 = BOUNDS.x0; private z0 = BOUNDS.z0;
+  constructor(private world: World, heavy?: (x: number, z: number) => number) {
     this.w = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / this.cell); this.h = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / this.cell); this.blocked = new Uint8Array(this.w * this.h);
     const R = 0.42;
     for (const b of world.boxes) { if (b.y1 < 1.0 || b.y0 > 1.7) continue; const c = this.cell, wx = b.x1 - b.x0, wz = b.z1 - b.z0;
       // a wall or pole thinner than one cell could slip between two cell centres, so widen it until it always covers one
       const rx = Math.max(R, (c - wx) / 2 + 0.01), rz = Math.max(R, (c - wz) / 2 + 0.01);
       for (let i = Math.max(0, Math.ceil((b.x0 - rx - this.x0) / c - 0.5)); i <= Math.min(this.w - 1, Math.floor((b.x1 + rx - this.x0) / c - 0.5)); i++) for (let j = Math.max(0, Math.ceil((b.z0 - rz - this.z0) / c - 0.5)); j <= Math.min(this.h - 1, Math.floor((b.z1 + rz - this.z0) / c - 0.5)); j++) this.blocked[j * this.w + i] = 1; }
+    if (heavy) { this.cost = new Float32Array(this.w * this.h); for (let k = 0; k < this.cost.length; k++) { const p = this.pos(k); this.cost[k] = heavy(p.x, p.z); } }
   }
   idx(x: number, z: number) { const i = Math.max(0, Math.min(this.w - 1, Math.floor((x - this.x0) / this.cell))), j = Math.max(0, Math.min(this.h - 1, Math.floor((z - this.z0) / this.cell))); return j * this.w + i; }
   pos(k: number) { return { x: this.x0 + (k % this.w + 0.5) * this.cell, z: this.z0 + (Math.floor(k / this.w) + 0.5) * this.cell }; }
@@ -25,7 +26,7 @@ export class NavGrid {
     const D = new Float32Array(this.w * this.h).fill(1e9), start = this.open(this.idx(x, z)), c = this.cell, { w, h, blocked } = this; D[start] = 0;
     let bucket: number[][] = [[start]]; // integer-bucket Dijkstra (Dial)
     for (let d = 0; d < bucket.length && d <= max; d++) { const B = bucket[d]; if (!B) continue; for (let q = 0; q < B.length; q++) { const k = B[q], dk = D[k]; if (Math.floor(dk) < d) continue; const i = k % w, j = (k / w) | 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= w || b >= h) continue; const n = b * w + a; if (blocked[n] || (di && dj && (blocked[j * w + a] || blocked[b * w + i]))) continue; const nd = dk + (di && dj ? 1.4142 : 1) * c; if (nd < D[n] - 1e-4) { D[n] = nd; const f = Math.floor(nd); (bucket[f] ||= []).push(n); } } }
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= w || b >= h) continue; const n = b * w + a; if (blocked[n] || (di && dj && (blocked[j * w + a] || blocked[b * w + i]))) continue; const nd = dk + (di && dj ? 1.4142 : 1) * c * (this.cost ? this.cost[n] : 1); if (nd < D[n] - 1e-4) { D[n] = nd; const f = Math.floor(nd); (bucket[f] ||= []).push(n); } } }
       bucket[d] = []; yield D; }
     return D;
   }

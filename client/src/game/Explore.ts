@@ -1,6 +1,6 @@
 import { sunk } from '../world/holes';
 import * as THREE from 'three';
-import { ANIM, BTN, DT } from '../../../shared/constants';
+import { ANIM, BTN, DT, RAIN } from '../../../shared/constants';
 import { stepPlayer, type MoveState } from '../../../shared/physics';
 import type { TimeOfDay } from '../../../shared/types';
 import { BOUNDS, routeKm } from '../../../shared/world';
@@ -28,7 +28,7 @@ export class Explore {
   key(c: string) { if (c === 'KeyM' || c === 'Tab') this.toggleMap(); else if (c === 'KeyF') this.fly(!this.flying); else if (c === 'KeyL') { this.torch = !this.torch; this.s.audio.play('hover', { gain: 0.9, rate: 0.7 }); } else if (c === 'KeyN') void this.nextTime(); }
   click(b: number) { if (b === 0 && !this.mapOpen) this.key('KeyL'); }
   toggleMap(v = !this.mapOpen) { this.mapOpen = v; this.mapw.classList.toggle('on', v); if (v) this.input.unlock(); else if (this.input.enabled) this.input.lock(); }
-  private async nextTime() { if (this.busy) return; this.busy = true; this.time = (this.time + 1) % TIMES.length; const t = TIMES[this.time][0]; try { await this.s.setTime(t); } finally { this.busy = false; } if (this.dead && t !== 'night') await this.s.setTime('night'); }
+  private async nextTime() { if (this.busy) return; this.busy = true; this.time = (this.time + 1) % TIMES.length; const t = TIMES[this.time][0]; try { await this.s.setTime(t); this.map.wet = t === 'monsoon'; } finally { this.busy = false; } if (this.dead && t !== 'night') await this.s.setTime('night'); }
   /** Leaves the ground, or comes down on the nearest open spot below. */
   fly(on: boolean) { const c = this.s.engine.camera.position; this.flying = this.s.high = on; this.s.quality(); this.bank = 0; if (on) { this.air.copy(c); this.vel.set(0, 9, 0); this.me.hide(); } else this.go(c.x, c.z); }
   private soar(dt: number) {
@@ -41,8 +41,10 @@ export class Explore {
     x = Math.max(8, Math.min(BOUNDS.x1 - 2, x)); z = Math.max(BOUNDS.z0 + 2, Math.min(BOUNDS.z1 - 2, z)); const open = (a: number, b: number) => { let ok = a > 7 && a < BOUNDS.x1 - 1 && Math.abs(b) < BOUNDS.z1 - 1; this.s.world.near(a, b, 0.5, q => { if (q.y1 > 0.3) ok = false; }); return ok; };
     for (let r = 0; r < 60; r += 0.75) for (let i = 0, n = Math.max(1, Math.ceil(r * 5)); i < n; i++) { const a = x + Math.cos(i / n * 6.283) * r, b = z + Math.sin(i / n * 6.283) * r; if (!open(a, b)) continue; Object.assign(this.st, { x: a, y: 0, z: b, vx: 0, vy: 0, vz: 0, ground: true }); this.prev.set(a, 0, b); void this.s.settle(a, b); return; }
   }
+  private storm = 8;
   update(dt: number) {
-    if (this.flying) return this.soar(dt); const s = this.s, st = this.st; this.now += dt; this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.lastB = this.mapOpen ? 0 : this.input.sample(); this.prev.set(st.x, st.y, st.z); st.stamina = 100; st.tired = false; stepPlayer(st, this.lastB, this.input.yaw, DT, s.world, 'runner'); }
+    if (this.s.engine.time === 'monsoon' && this.now > this.storm) { this.s.bolt(Math.random()); this.storm = this.now + RAIN.bolt[0] + Math.random() * (RAIN.bolt[1] - RAIN.bolt[0]); }
+    if (this.flying) return this.soar(dt); const s = this.s, st = this.st; this.now += dt; this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.lastB = this.mapOpen ? 0 : this.input.sample(); this.prev.set(st.x, st.y, st.z); st.stamina = 100; st.tired = false; stepPlayer(st, this.lastB, this.input.yaw, DT, s.world, 'runner', s.wade(st.x, st.y, st.z)); }
     const k = this.acc / DT, x = this.prev.x + (st.x - this.prev.x) * k, y = this.prev.y + (st.y - this.prev.y) * k, z = this.prev.z + (st.z - this.prev.z) * k, v = Math.hypot(st.vx, st.vz), low = !!(this.lastB & BTN.crouch), { yaw, pitch: p } = this.input, sn = Math.sin(yaw), cs = Math.cos(yaw), c = s.engine.camera, av = this.me.av;
     av.first(true); this.me.torch = this.torch; this.me.aim = { yaw, pitch: p + 0.03 }; this.me.yaw = yaw; this.me.place(x, y, z, yaw, !st.ground ? ANIM.jump : low ? (v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle) : v < 0.4 ? ANIM.idle : v < 2.3 ? ANIM.walk : v < 5.4 ? ANIM.jog : ANIM.sprint, v, dt);
     this.eye += ((low ? 1.02 : 1.64) - (prefs.shake && st.ground ? 0.09 * sunk(x, z) : 0) - this.eye) * Math.min(1, dt * 14); if (st.ground) this.strode += v * dt; const f = 0.1 + Math.min(0.12, v * 0.018), bob = prefs.shake && st.ground ? Math.min(0.03, v * 0.006) : 0, side = Math.cos(this.strode * 2.1) * bob * 0.7;

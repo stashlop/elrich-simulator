@@ -1,5 +1,5 @@
 import { FRIEND_ROLES, ROLES, type Level, type RoleId } from '../../../shared/constants';
-import type { MatchResult } from '../../../shared/types';
+import type { MatchResult, TimeOfDay } from '../../../shared/types';
 import { desktop, DOWNLOAD, installer, onWindows } from '../game/desktop';
 import { SUBJECTS, TASKS, count } from '../../../shared/photos';
 import { album, worth, type Photo } from '../game/photos';
@@ -8,10 +8,10 @@ import type { NetStatus } from '../multiplayer/Net';
 import { h, mmss } from './dom';
 import { MATE_COLOR, type MapView } from './MapView';
 
-/** Everything a player sees before and after a match: loading, menu, queue, the short wait and the result. */
-export interface MenuActions { play(): void; solo(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; specs(): void; book(): void; credits(): void; name(v: string): void }
+/** Everything a player sees before and after a match: loading, menu, the short wait and the result. */
+export interface MenuActions { solo(): void; create(): void; explore(): void; join(code: string): Promise<string | null>; how(): void; settings(): void; specs(): void; book(): void; credits(): void; name(v: string): void }
 
-const TIPS = ['Dad’s location is always old. Ask where Elrich could have walked since then.', 'Hold your torch on it. Light slows it down, and enough light burns it away.', 'The camera flash stops it for a moment. Then it needs 40 seconds to charge.', 'Every photo of something that should not be there scores points. Closer is better, if you dare.', 'Blood at the edges of what you see means it is close.', 'It gets stronger every few visits. Later on it makes your torch flicker, too.', 'If the crickets go quiet, turn around.', 'It can look like Elrich. The real one never asks you to come closer.', 'Shine a torch at him before you take his hand.', 'A friend on the ground has a minute. The second time it is less.', 'Nobody can help themselves up. Do not walk alone.', 'Somebody should hold a light while somebody else helps a friend up.', 'It cannot see you inside a hiding place unless it watched you go in.', 'You cannot stay hidden for longer than 20 seconds.', 'Elrich follows whoever took his hand. Leave him alone and he runs.', 'A CCTV camera tells you when he last walked past it.', 'The Search Expert checks a hiding place more than twice as fast.', 'The Medic gets people up twice as fast.', 'If somebody is crying, switch your torch off and walk past.', 'Do not turn your back on the plaster figure.', 'Two motorbikes stand beside the bus stand. Whatever is out there can hear them.', 'A bike is quick, but Elrich has to be walked home.'];
+const TIPS = ['Dad’s location is always old. Ask where Elrich could have walked since then.', 'Hold your torch on it. Light slows it down, and enough light burns it away.', 'The camera flash stops it for a moment. Then it needs 40 seconds to charge.', 'Every photo of something that should not be there scores points. Closer is better, if you dare.', 'Blood at the edges of what you see means it is close.', 'It gets stronger every few visits. Later on it makes your torch flicker, too.', 'If the crickets go quiet, turn around.', 'It can look like Elrich. The real one never asks you to come closer.', 'Shine a torch at him before you take his hand.', 'A friend on the ground has a minute. The second time it is less.', 'Nobody can help themselves up. Do not walk alone.', 'Somebody should hold a light while somebody else helps a friend up.', 'It cannot see you inside a hiding place unless it watched you go in.', 'You cannot stay hidden for longer than 20 seconds.', 'Elrich follows whoever took his hand. Leave him alone and he runs.', 'A CCTV camera tells you when he last walked past it.', 'The Search Expert checks a hiding place more than twice as fast.', 'The Medic gets people up twice as fast.', 'If somebody is crying, switch your torch off and walk past.', 'Do not turn your back on the plaster figure.', 'Two motorbikes stand beside the bus stand. Whatever is out there can hear them.', 'A bike is quick, but Elrich has to be walked home.', 'It listens. The louder you talk, the sooner it comes.', 'If a friend calls you, check the list at the top left. It shows who is really talking.', 'Call out near a hiding place. If he is in there, he knocks.', 'In the monsoon the rain covers your voice.', 'Go around deep water. It slows you down, but not what follows you.'];
 /** One tip at a time, changing by itself until the screen is gone. */
 function tips() { let i = Math.floor(Math.random() * TIPS.length); const p = h('p.tip', null, TIPS[i]), t = setInterval(() => { if (!p.isConnected) { clearInterval(t); return; } p.textContent = TIPS[i = (i + 1) % TIPS.length]; }, 6000); return p; }
 
@@ -38,7 +38,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
   const app = desktop && h('div.host', null, h('span', null, 'Game server'), h('div.seg', null, h('button', { 'aria-pressed': String(!desktop.lan), onclick: () => desktop!.lan && desktop!.host(false) }, 'Online'), h('button', { 'aria-pressed': String(!!desktop.lan), onclick: () => desktop!.lan || desktop!.host(true) }, 'This PC')), desktop.lan ? h('p', null, 'Friends on your Wi-Fi open ', h('b', null, desktop.lan), ' in Chrome or Edge.') : null);
   const inst = link('Install on this PC', () => void installer.run()); installer.watch(() => { inst.hidden = !installer.ready; });
   const create = row('button.go.dep', 'Create room', 'Up to 3 friends join with your code', a.create), join = h('form.join', { onsubmit: go }, h('label', { for: 'code' }, 'Join room'), code, h('button', { type: 'submit' }, 'Join'));
-  const list = [create, join, row('button.dep', 'Play solo', 'You and 3 bots', a.solo), row('button.dep', 'Play online', 'With 3 strangers', a.play), row('button.dep', 'Explore Virar', 'Alone, no timer, nothing hunts you', a.explore)];
+  const list = [create, join, row('button.dep', 'Play solo', 'You and 3 bots', a.solo), row('button.dep', 'Explore Virar', 'Alone, no timer, nothing hunts you', a.explore)];
   /** The yellow plate sits on one choice at a time and follows the mouse, the keyboard and the arrow keys. */ const pick = (e: Element | null) => { if (e) for (const q of list) q.classList.toggle('on', q === e); }, own = (e: Event) => pick(list.find(q => q.contains(e.target as Node)) ?? null);
   const arrows = (e: KeyboardEvent) => { const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; e.preventDefault(); const q = list[(list.findIndex(x => x.classList.contains('on')) + d + list.length) % list.length]; pick(q); (q === join ? code : q).focus(); };
   const root = h('div.screen.side.menu', { onkeydown: arrows },
@@ -51,24 +51,18 @@ export function menuScreen(a: MenuActions, prefill = '') {
   return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };
 }
 
-export const LEVEL_TEXT: Record<Level, string> = { easy: 'It is slow, and gives up when you shine a light on it.', normal: 'It is as fast as you are, follows you quietly and copies Elrich.', hard: 'It is faster than you, hardly minds the light and comes back soon. Dad is slower too.' };
+export const LEVEL_TEXT: Record<Level, string> = { easy: 'It is slow, and gives up when you shine a light on it.', normal: 'It is as fast as you are, follows you quietly and copies Elrich.', hard: 'It is faster than you, hardly minds the light and comes back soon. Dad is slower too.', nightmare: 'It starts at level 2 and gains one with every visit. It hears you from far away, and no hiding place keeps you for long.' };
+export const WEATHER_TEXT: Record<TimeOfDay, string> = { night: 'Quiet streets. Voices carry far.', monsoon: 'Rain covers your voice, but you see less far. Low streets flood, and lightning shows what stands in them.' };
 /** A match for one person: bots are the rest of the search team. */
 export function soloScreen(start: (o: Solo) => void, back: () => void) {
   const o: Solo = { ...prefs.solo }, body = h('div.solo'), set = (p: Partial<Solo>) => { Object.assign(o, p); savePrefs({ solo: { ...o } }); draw(); };
   const seg = <K extends keyof Solo>(label: string, k: K, opts: [Solo[K], string][]) => h('fieldset', null, h('legend', null, label), h('div.seg.wide', null, opts.map(([v, t]) => h('button', { type: 'button', 'data-k': k + v, 'aria-pressed': o[k] === v ? 'true' : 'false', onclick: () => { set({ [k]: v } as Partial<Solo>); (body.querySelector(`[data-k="${k}${v}"]`) as HTMLElement | null)?.focus(); } }, t))));
   const draw = () => { body.replaceChildren(
     seg('You are', 'role', [['runner', 'Runner'], ['tracker', 'Tracker'], ['expert', 'Searcher'], ['medic', 'Medic']]), h('p', null, `${ROLES[o.role].ability} Three bots search with you, and get you up when you fall.`),
-    seg('The anomaly', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]), h('p', null, LEVEL_TEXT[o.level])); };
+    seg('The anomaly', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightmare', 'Nightmare']]), h('p', null, LEVEL_TEXT[o.level]),
+    seg('Weather', 'time', [['night', 'Dry'], ['monsoon', 'Monsoon']]), h('p', null, WEATHER_TEXT[o.time])); };
   draw(); return h('div.screen.side.setup', null, h('h2', null, 'Play solo'), body, h('div.acts', null, h('button.primary.big', { onclick: () => start({ ...o }) }, 'Start match'), h('button', { onclick: back }, 'Back to menu')));
 }
-
-export interface QueueState { waiting: number; elapsed: number; timedOut: boolean }
-export function queueScreen(cancel: () => void, room: () => void, explore: () => void) {
-  const seats = [0, 1, 2, 3].map(i => h('li', null, h('i', { 'aria-hidden': 'true' }), h('span', null, i ? 'Empty' : 'You'))), n = h('strong', null, '1 of 4 seats taken'), t = h('span', null, '0:00'), msg = h('p', null, 'The match starts by itself when all four seats are taken.'), alt = h('button.primary', { onclick: room }, 'Create a private room'); alt.hidden = true; const walk = h('button.primary', { onclick: explore }, 'Explore while you wait'), out = h('button', { onclick: cancel }, 'Stop searching');
-  return { root: h('div.screen.side.setup.queue', null, h('h2', null, 'Finding players'), h('ol.seats', null, seats), h('div.qline', null, n, t), msg, h('div.acts', null, alt, walk, out), tips()), set(s: QueueState) { const k = Math.min(4, s.waiting); seats.forEach((e, i) => { e.classList.toggle('on', i < k); e.lastChild!.textContent = !i ? 'You' : i < k ? 'Taken' : 'Empty'; }); n.textContent = `${k} of 4 seats taken`; t.textContent = mmss(s.elapsed); if (s.timedOut) { n.textContent = 'Search stopped'; msg.textContent = 'Nobody else is searching right now. Matches need four real players, so invite your friends with a room code instead.'; alt.hidden = false; walk.hidden = true; out.textContent = 'Back to menu'; } } };
-}
-/** The small reminder that a search is still running while the player walks around town. */
-export function queueBadge() { const b = h('b', null, '1 of 4'), t = h('span', null, 'Finding players'), root = h('div.qbadge', { role: 'status' }, b, t); return { root, set(s: QueueState) { b.textContent = s.timedOut ? 'No match' : `${Math.min(4, s.waiting)} of 4`; t.textContent = s.timedOut ? 'Nobody else is searching. Press P for the menu.' : 'Finding players, ' + mmss(s.elapsed); } }; }
 
 const SPEED = 24;
 /** Everybody's walk drawn on the map, revealed only once the match is over. */

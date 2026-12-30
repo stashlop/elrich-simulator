@@ -21,6 +21,7 @@ export class EventDirector {
       const m = this.m, f = this.one(); if (!f || m.haunt.here) return false; for (let i = 0; i < 14; i++) { const a = f.camYaw + (Math.random() - 0.5) * 1.1, r = 13 + Math.random() * 14, k = m.nav.idx(f.st.x + Math.sin(a) * r, f.st.z + Math.cos(a) * r); if (m.nav.blocked[k]) continue; const p = m.nav.pos(k); if (m.world.raycast(f.st.x, 1.6, f.st.z, p.x, 1.4, p.z) < 1) continue; m.ev(f, { k: 'glimpse', x: p.x, z: p.z, ms: 650 }); return true; } return false;
     },
     whisper: () => { if (this.m.haunt.phase < 2) return false; const m = this.m, q = this.behind(3); if (!q) return false; m.ev(q.f, { k: 'sfx', s: 'whisper', x: q.x, z: q.z }); m.ev(q.f, { k: 'whisper', text: pick([`${q.f.name}...`, 'Peeche dekho.', 'He is not lost. You are.', 'Why did you leave him at the station?', 'One of you is not a friend.']) }); return true; },
+    called: () => { const m = this.m; if (m.haunt.phase < 2 || m.haunt.here) return false; const q = this.behind(15); return !!q && m.haunt.parrot(q.f, q.x, q.z); },
     steps: () => { const q = this.behind(6); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'steps', x: q.x, z: q.z }); return true; },
     crying: () => { const q = this.behind(22); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'crying', x: q.x, z: q.z }); return true; },
     dogs: () => { const m = this.m; m.toFriends({ k: 'sfx', s: 'howl' }); m.toFriends({ k: 'toast', text: 'Every dog in the street starts howling. Then all of them stop.', tone: 'info' }); return true; },

@@ -21,6 +21,16 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.0
+
+- **Voice chat.** Hold `G` to talk to your friends. Close by you hear them where they stand, further away over the phone.
+- **It listens.** The anomaly hears you too: a whisper reaches 5 metres, a shout more than 30. From level 2 it calls you with a friend's own voice.
+- **Anomaly levels.** Its five levels now show under the clock, and it learns something new on each one.
+- **Nightmare.** A fourth difficulty, above Hard.
+- **Monsoon matches.** Rain covers your voice, low streets flood, the tar is slippery, and lightning shows what stands in the road.
+- **Very low graphics.** A new setting for graphics built into the processor. The game picks it by itself on such a PC.
+- **No more Play online.** The queue with strangers is gone. Play with friends by room code, or solo with bots.
+
 ## What's new in 1.9
 
 - **Photo mission.** The camera flash takes a real photo. The anomaly, the crying woman and the plaster figure all score points, and your team has six pictures to get in one night.
@@ -55,7 +65,7 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 1. **Find Elrich.** The yellow marker is where he *was*. He moves from one hiding place to the next, so search them (hold `E`), check the CCTV cameras and answer when his dad calls.
 2. **Survive the anomaly.** One touch knocks you down. Crawl and call for help: a friend has to hold `E` next to you within 60 seconds (45 the second time, then 30), or it takes you.
 3. **Fight it with light.** A torch held on it slows it down and in the end burns it away for a while. The camera flash (right mouse button) stops it at once and then needs 40 seconds. Or break its line of sight and hide (`H`).
-4. **Do not trust your eyes.** Sometimes it stands there looking exactly like Elrich. Two seconds of torchlight give it away.
+4. **Do not trust your eyes, or your ears.** Sometimes it stands there looking exactly like Elrich. Two seconds of torchlight give it away. It also calls you with the voice of a friend. The list at the top left shows who is really talking.
 5. **It is not alone.** A woman in white cries with her back to you: switch the torch off (left mouse button or `L`) and walk past, because light or company makes her run at you. A plaster figure only moves when nobody is looking at it. The camera flash drives both away.
 6. **Take a motorbike.** Six are parked along the way, two beside the bus stand. `E` gets on and off, `W` is the throttle, `S` the brake, `Shift` goes faster, and the mouse or `A` and `D` steer. The tank lasts a little over a minute, and everything can hear the engine. Two fit on a bike: press `E` next to a friend who has stopped to sit behind them and handle the torch and the flash. If you have Elrich by the hand, he climbs on behind you.
 7. **Bring him home, all of you.** Elrich follows whoever took his hand. If he is left alone he panics and runs. Ring the bell with him at the door and you win, but the door only opens once everybody is there and on their feet. Only friends who were taken or lost their connection are not waited for. Friends who were taken come back the first time somebody finds Elrich.
@@ -79,15 +89,38 @@ Your team also has six pictures to get in one night: the anomaly, the anomaly wi
 
 A photo reaches 30 metres, but the flash only stops things within 14. The mission and its points belong to the whole team. The pictures stay on the computer of whoever took them: they are never sent to the server or to other players, and clearing the browser's site data deletes them.
 
-The anomaly starts small and grows in five phases. Each adds one thing to the ones before, and the game tells you when a new one begins (every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard):
+### The anomaly's levels
 
-| Phase | What is new when it is near |
+The anomaly starts small and grows through five levels, shown under the clock. Each adds something to the ones before, and the game tells you when a new one begins (after every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard). On Nightmare it starts at level 2 and gains one with every visit.
+
+| Level | What is new when it is near |
 |---|---|
 | 1 | Blood at the edges of the picture |
-| 2 | The colours drain away, whispers, and it can look like Elrich |
+| 2 | The colours drain away, whispers, and it copies Elrich's face and your voices |
 | 3 | Street lights and torches fail |
-| 4 | The picture tears and shakes, and it goes from one of you straight to the next |
+| 4 | The picture tears and shakes, it goes from one of you straight to the next, and it waits outside hiding places and listens |
 | 5 | Every street light goes out, and all of the above at full strength |
+
+### Voice chat, and what listens
+
+Voice chat is off until you switch it on, in the lobby, in Settings or by pressing `G`. Choose **Hold G** or **Always on**. Your friends hear you from where you stand, or over the phone when you are further away. **Mute** silences one person, in the lobby and in the pause menu.
+
+- The anomaly hears you as well. The louder you are, the further it carries, and the bar **It hears you** shows how much gets through.
+- Talking brings it back sooner, and it goes for whoever is loudest. The quick chat counts too, and so does your microphone when you play solo.
+- Not a word while you hide.
+- Up to level 3, a shout from close by draws it off a friend.
+- Call out near a hiding place. If Elrich is inside, he knocks.
+
+The sound goes through the game server to the people in your room, and the server records nothing. Your friends' games remember a few seconds of you for the anomaly to repeat, and forget them when they leave the room. With bots only, just the loudness leaves your computer, never the sound. Voice chat needs Chrome, Edge or the Windows app. Friends who join over the home network with **This PC** cannot use it, because browsers allow a microphone only on secure addresses. Play **Online** to talk.
+
+### Monsoon
+
+Choose **Monsoon** under Weather in the match settings or on the solo screen.
+
+- Rain drowns out voices, so the anomaly hears you only about half as far. Torches and eyes do not reach as far either.
+- Low streets fill with water that rises all night. Deep water slows you to half your speed and drags on a motorbike. It hardly slows the anomaly. The map shows where it stands.
+- Wet tar is slippery: brake early on a motorbike.
+- Lightning shows the whole street for a moment. Look around.
 
 ## Start a match
 
@@ -95,13 +128,11 @@ The anomaly starts small and grows in five phases. Each adds one thing to the on
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
-**Play online** puts you in a queue with strangers. It needs four real people and tells you when nobody else is waiting. It never fills seats with bots.
-
-**Play solo** is a match for one person. Pick a role and how strong the anomaly is, and three bots make up the rest of the team.
+**Play solo** is a match for one person. Pick a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
 
 **Practice bots** is a host option that fills the empty seats of a private room. Bots are always named `[BOT]`.
 
-The host chooses how old the locations are (30, 90 or 180 seconds), how strong the anomaly is (Easy, Normal or Hard), the time limit (10, 15 or 20 minutes) and which friend's house is the goal (A, B or C). The anomaly gets worse as the night goes on.
+The host chooses how old the locations are (30, 90 or 180 seconds), how strong the anomaly is (Easy, Normal, Hard or Nightmare), the weather, the time limit (10, 15 or 20 minutes) and which friend's house is the goal (A, B or C). The anomaly gets worse as the night goes on.
 
 ## Roles
 
@@ -128,6 +159,7 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 | Right mouse button | Camera flash, which also takes a photo |
 | `F` | Answer dad. Camera flash when nobody is calling |
 | `L` | Torch on or off, same as the left mouse button |
+| `G` | Hold to talk |
 | `H` | Hide in the nearest hiding place |
 | `V` or middle mouse button | Mark what you are looking at |
 | `M` | Map. Scroll to zoom, drag to move |
@@ -170,13 +202,13 @@ The walk follows the real road out of Virar West: Agashi Road from the station, 
 
 **Explore Virar** on the main menu lets you walk the whole map alone, with no match or timer. Press `M` and click the map to jump somewhere, `N` to switch between midnight and a monsoon night, and `F` to fly: `Space` goes up, `Q` down, `Shift` faster.
 
-Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. The roads have potholes that jolt the view and the traffic but slow nobody down, and in dry weather the air is dusty. Look out for the one rider in a pink half helmet, black mask and cream kurta: he goes up and down the main road all night and stops for nobody. Clouds are left out on Low, and motion blur (High and Ultra) can be switched off in Settings.
+Beyond the town there are eroded hills in the east and the Arabian Sea in the west, under a sky worked out from real light scattering, with clouds you can fly through. The hills and the shore are invented, not surveyed. The roads have potholes that jolt the view and the traffic but slow nobody down, and in dry weather the air is dusty. Look out for the one rider in a pink half helmet, black mask and cream kurta: he goes up and down the main road all night and stops for nobody. Clouds are left out on Low and Very low, and motion blur (High and Ultra) can be switched off in Settings.
 
 ## PC requirements
 
 | | Minimum | Recommended | Ultra |
 |---|---|---|---|
-| Runs at | Low, 720p, about 30 fps | High, 1080p, about 60 fps | Ultra, 1440p, about 60 fps |
+| Runs at | Very low, 720p, about 30 fps | High, 1080p, about 60 fps | Ultra, 1440p, about 60 fps |
 | System | Windows 10 or 11, 64-bit | Windows 10 or 11, 64-bit | Windows 10 or 11, 64-bit |
 | Processor | Intel Core i3-8100 or AMD Ryzen 3 2200G | Intel Core i5-10400 or AMD Ryzen 5 3600 | Intel Core i5-12400 or AMD Ryzen 5 5600 |
 | Memory | 8 GB | 8 GB | 16 GB |
@@ -187,7 +219,7 @@ Beyond the town there are eroded hills in the east and the Arabian Sea in the we
 - **Internet:** The browser version always needs it, solo too, and downloads about 27 MB on the first visit. The Windows app plays without it when Game server is set to This PC.
 - **Controls:** A keyboard and a mouse. Phones and tablets are not supported.
 
-The frame rates are estimates: the game has not been timed on these cards yet. **Lower quality automatically when slow** in Settings adjusts the picture to your PC.
+The frame rates are estimates: the game has not been timed on these cards yet. On built-in graphics the picture starts on **Very low**, which leaves out relief, torch shadows and distant detail. **Lower quality automatically when slow** in Settings adjusts the picture to your PC.
 
 ## Install it on a PC
 
@@ -226,10 +258,11 @@ npm run test:e2e -- home
 npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/photos.ts
+npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match.
 
 ## Put it online
 
@@ -307,7 +340,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - The server runs the whole simulation 30 times a second. Clients send key presses, never positions, so teleporting and speed hacks do not work.
 - `server/src/location/LocationTracker.ts` keeps Elrich's history. Friends get an entry only once it is at least as old as the chosen delay.
 - `Match.snapshotFor()` builds a separate message for each player. Elrich and the anomaly are included only while the server's own line-of-sight test says that player can see them. When the anomaly looks like Elrich, both carry the same fields, and their ids are swapped at random.
-- It is always midnight in a match. Everyone carries a torch, toggled with the left mouse button or `L`. Without it, Elrich is only sent to players within 26 m.
+- It is always midnight in a match, dry or raining. Everyone carries a torch, toggled with the left mouse button or `L`. Without it, Elrich is only sent to players within 26 m.
 - `tests/e2e/four-browsers.ts` records every WebSocket frame the players receive and checks all of this.
 
 ### Where things are
@@ -315,6 +348,9 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
 - **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
+- **Voice chat.** `client/src/audio/Voice.ts` records, sends and plays; `Room.voice()` passes each piece on without looking inside. How far a voice carries is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what the anomaly and Elrich make of it.
+- **Monsoon.** The numbers are `RAIN` in `shared/constants.ts`. `shared/flood.ts` says how deep the water is anywhere at any time, the same on both sides.
+- **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
 - **Drawing.** The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
@@ -327,7 +363,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 | `client/src/game` | App flow, match session, input, engine, stage |
 | `client/src/world`, `characters`, `animations`, `audio`, `ui` | Rendering, people, sound and interface |
 | `client/src/multiplayer` | Socket client |
-| `server/src` | Gateway, rooms, matchmaking, match rules, location delay, events, bots |
+| `server/src` | Gateway, rooms, match rules, location delay, events, bots |
 | `shared` | World layout, physics and rules used by both sides |
 | `desktop` | The Windows app |
 | `scripts` | Asset download, processing and credits, and the Blender step for characters |

@@ -25,7 +25,7 @@ export class Dust {
       fragmentShader: `varying vec2 vU,vI;varying float vY;varying vec3 vC;${AIR}void main(){float d=length(vU),n=vnoise(vec3(vU*2.2,vI.y+uTime*.12))*.65+vnoise(vec3(vU*5.,vI.y*3.-uTime*.1))*.35,a=smoothstep(1.,.15,d+(n-.5)*.7)*smoothstep(0.,.5,vY)*vI.x*(.4+n);if(a<.004)discard;gl_FragColor=vec4(vC*(.8+.4*n),min(a,.8));}` }));
     for (const m of [this.specks, this.quads]) { m.frustumCulled = false; m.renderOrder = 5; this.root.add(m); } this.root.userData.own = true;
   }
-  detail(low: boolean) { this.specks.geometry.setDrawRange(0, low ? 500 : 1500); }
+  detail(n: number) { this.specks.geometry.setDrawRange(0, n); }
   private puff(p: Omit<Puff, 'age' | 'seed'>) { if (this.puffs.length < MAX) this.puffs.push({ ...p, age: 0, seed: Math.random() * 50 }); }
   update(dt: number, cam: THREE.PerspectiveCamera, list: Vehicle[], t: TimeOfDay, hand: THREE.SpotLight, px: number) {
     const dry = t !== 'monsoon', c = cam.position; this.root.visible = dry && c.y < 60; if (!this.root.visible) { this.puffs.length = 0; return; } dt = Math.min(dt, 0.1);

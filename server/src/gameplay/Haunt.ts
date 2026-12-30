@@ -1,27 +1,28 @@
-import { PHASE, ANIM, DT, FLASH, HEAD_START, LIGHT } from '../../../shared/constants';
+import { PHASE, ANIM, DT, FLASH, HEAD_START, HEAR, LIGHT, RAIN } from '../../../shared/constants';
 import { PHOTO, type Shot } from '../../../shared/photos';
 import { angDiff, clamp } from '../../../shared/rng';
 import { Body } from './Body';
 import { pick, type Match, type MPlayer } from './Match';
 
 export type HauntMode = 'gone' | 'stalk' | 'mimic' | 'hunt';
-const LEVEL = { easy: 0, normal: 0.17, hard: 0.42 } as const;
+const LEVEL = { easy: 0, normal: 0.17, hard: 0.42, nightmare: 0.56 } as const;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /**
  * The anomaly. It is not in the world all the time: it appears somewhere out of sight, creeps up on whoever is most alone, or waits
  * looking exactly like Elrich, and then it hunts. Torches held on it slow it and burn it away; a camera flash stops it for a moment.
+ * It hears people talk: that brings it back sooner, draws it to whoever is loudest, and gives hiding places away.
  */
 export class Haunt {
-  readonly body: Body; mode: HauntMode = 'gone'; target: MPlayer | null = null; next = HEAD_START + 20 + Math.random() * 14; burn = 0; stunned = 0; lit = 0; /** Shown as Elrich: how far somebody is with believing it. */ alert = 0; believed = -99; /** What it says while it looks like Elrich. The real one never calls anybody over. */ bubble: { text: string; until: number } | null = null; private born = 0; private stared = 0; private lost = 0; private wait = 0; private last: HauntMode = 'gone'; private choked = false; private seen = new Map<string, number>();
-  constructor(private m: Match) { this.body = new Body(m, 0, 0); }
+  readonly body: Body; mode: HauntMode = 'gone'; target: MPlayer | null = null; next = HEAD_START + 20 + Math.random() * 14; burn = 0; stunned = 0; lit = 0; /** Shown as Elrich: how far somebody is with believing it. */ alert = 0; believed = -99; /** What it says while it looks like Elrich. The real one never calls anybody over. */ bubble: { text: string; until: number } | null = null; private born = 0; private stared = 0; private lost = 0; private wait = 0; private last: HauntMode = 'gone'; private choked = false; /** Seconds of talking it has listened to on this visit. */ private heat = 0; /** Since when it has been standing outside a hiding place. */ private stood = 0; private called = false; private baited = 0; private seen = new Map<string, number>();
+  constructor(private m: Match) { this.body = new Body(m, 0, 0); this.body.firm = RAIN.haunt / RAIN.wade; if (m.settings.level === 'nightmare') this.next = HEAD_START + 12 + Math.random() * 8; }
   get st() { return this.body.st; }
   get here() { return this.mode !== 'gone'; }
   /** 0 at the start of an easy night, 1 at its worst. */
   get anger() { const m = this.m; return clamp((m.t - HEAD_START) / (m.settings.minutes * 60) * 0.85 + LEVEL[m.settings.level ?? 'normal'] + (m.lost.found ? 0.22 : 0), 0, 1); }
-  private visits = 0;
-  /** Which of the five phases it is in. It starts small on every level and gets there by coming back. */
-  get phase() { return Math.min(PHASE.last, 1 + Math.floor(this.visits / PHASE.visits[this.m.settings.level ?? 'normal'])); }
+  /** How often it has come and gone. */ visits = 0;
+  /** Which of its five levels it has reached. It gets there by coming back. */
+  get phase() { const l = this.m.settings.level ?? 'normal'; return Math.min(PHASE.last, PHASE.first[l] + Math.floor(this.visits / PHASE.visits[l])); }
   /** How much light it takes to burn it away, in torch seconds. */
   get tough() { return 2.4 + 3.6 * this.anger + 0.7 * this.m.up.length; }
   get anim() { const v = Math.hypot(this.st.vx, this.st.vz); return this.mode === 'mimic' ? ANIM.idle : this.stunned > this.m.t ? ANIM.tired : v < 0.3 ? ANIM.idle : v < 4.4 ? ANIM.creep : ANIM.sprint; }
@@ -49,11 +50,29 @@ export class Haunt {
     }
     if (!at) return false; body.place(at.x, at.z); return true;
   }
-  /** It prefers people who are on their own, and an engine can be heard from far away. */
-  choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + (f.st.bike >= 0 ? 25 : 0) + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
+  /** It prefers people who are on their own or who have talked a lot, and an engine can be heard from far away. */
+  choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + (f.st.bike >= 0 ? 25 : 0) + f.noise * 11 + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
   appear(as?: 'stalk' | 'mimic', at?: MPlayer) {
     const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? (this.phase > 1 && !m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 ? 'mimic' : 'stalk');
-    if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = false; this.bubble = null; if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
+    if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = this.called = false; this.heat = this.stood = 0; this.bubble = null; if (mode !== 'mimic' && f.noise > 2) this.tell(f); if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
+  }
+  private told = new Map<string, number>();
+  /** Lets somebody know that their own voice gave them away. */
+  private tell(f: MPlayer) { if ((this.told.get(f.id) ?? -99) + 8 > this.m.t) return; this.told.set(f.id, this.m.t); this.m.ev(f, { k: 'heard' }); }
+  /** Who it hears best right now, out of everybody it could go for. */
+  private heard(but?: MPlayer) { const { m, st: s } = this; return m.up.filter(q => q !== but && this.free(q) && m.ears.from(q, s.x, s.z)).sort((a, b) => m.ears.of(b) - m.ears.of(a) - (this.gap(b) - this.gap(a)) * 0.02)[0] as MPlayer | undefined; }
+  /** It calls somebody with a voice they know, from about where it stands. The one whose voice it is hears nothing. */
+  parrot(f: MPlayer, x = this.st.x, z = this.st.z) {
+    const m = this.m, c = m.friends.filter(q => q !== f); if (!c.length) return false; const of = c.sort((a, b) => b.noise - a.noise + (Math.random() - 0.5) * 3)[0], say = pick([0, 2, 3, 7]), e = { k: 'parrot' as const, of: of.id, x: Math.round(x + (Math.random() - 0.5) * 7), z: Math.round(z + (Math.random() - 0.5) * 7), say };
+    for (const q of m.friends) if (q !== of && Math.hypot(q.st.x - x, q.st.z - z) < 45) m.ev(q, e); return true;
+  }
+  /** Somebody hid right in front of it. It comes to the place, stands there and listens, and one word is enough. False when it has nothing more to do here. */
+  private outside(f: MPlayer): boolean {
+    const { m, body } = this; if (this.mode !== 'hunt' || !f.connected || f.st.down || f.st.hidden < 0 || this.phase < HEAR.listen[m.settings.level ?? 'normal']) return false;
+    if (!this.stood) { this.stood = m.t; m.ev(f, { k: 'toast', title: 'NOT A WORD', text: 'It is coming to where you hide, and it is listening.', tone: 'bad' }); }
+    const d = this.gap(f); if (m.ears.of(f) > 0 && d < HEAR.hide) { this.tell(f); m.knock(f); this.stood = 0; this.leave(0.75); return true; }
+    const other = m.up.filter(q => q !== f && this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (other && (this.gap(other) < 9 || this.lit)) { this.target = other; this.stood = this.lost = 0; return true; }
+    if (m.t - this.stood > HEAR.stand + (d > 5 ? 4 : 0) || (d > 3.6 && !body.go(f.hideExit.x, f.hideExit.z, 3.4, 60))) return false; if (d <= 3.6) body.look(f.st.x, f.st.z); return true;
   }
   /** From now on it runs. */
   rush(f: MPlayer, delay = 0.7) {
@@ -66,13 +85,17 @@ export class Haunt {
   flash(f: MPlayer): boolean { if (!this.here || Math.hypot(this.st.x - f.st.x, this.st.z - f.st.z) > FLASH.range || !this.facing(f, 0.75) || !this.sight(f)) return false; if (this.mode !== 'hunt') this.rush(f, 0); this.stunned = this.m.t + FLASH.stun; this.burn += 1.4; return true; }
 
   tick() {
-    const { m, body, st: s } = this; if (m.t < HEAD_START) return; if (!this.here) { if (m.t >= this.next) this.appear(); return; }
+    const { m, body, st: s } = this; if (m.t < HEAD_START) return; if (!this.here) { this.next -= DT * m.ears.pull; if (m.t >= this.next) this.appear(); return; }
     for (const f of m.friends) if (f.connected && f.st.down < 2 && Math.hypot(f.st.x - s.x, f.st.z - s.z) < 60 && (this.sight(f) || this.sight(f, 0.7))) this.seen.set(f.id, m.t + 0.35);
-    const lights = m.up.filter(f => f.st.hidden < 0 && m.shining(f) && Math.hypot(f.st.x - s.x, f.st.z - s.z) < LIGHT.range && this.facing(f, LIGHT.angle) && this.sight(f)); this.lit = lights.length; if (lights.length) { this.burn += DT * lights.length; for (const f of lights) f.burned += DT; } else this.burn = Math.max(0, this.burn - DT * 0.4);
-    let f = this.target!; if (!m.friends.includes(f) || (!this.free(f) && this.mode !== 'mimic')) { const q = this.mode === 'hunt' ? m.up.filter(o => this.free(o)).sort((a, b) => this.gap(a) - this.gap(b))[0] : null; if (q && this.gap(q) < 22) { this.target = f = q; this.lost = 0; } else return this.leave(); }
+    const lights = m.up.filter(f => f.st.hidden < 0 && m.shining(f) && Math.hypot(f.st.x - s.x, f.st.z - s.z) < LIGHT.range * (m.rain ? RAIN.light : 1) && this.facing(f, LIGHT.angle) && this.sight(f)); this.lit = lights.length; if (lights.length) { this.burn += DT * lights.length; for (const f of lights) f.burned += DT; } else this.burn = Math.max(0, this.burn - DT * 0.4);
+    let f = this.target!; if (this.burn < this.tough && this.stunned < m.t && this.outside(f)) return; if (this.stood && f.st.hidden >= 0) return this.leave(0.8); this.stood = 0; if (!m.friends.includes(f) || (!this.free(f) && this.mode !== 'mimic')) { const q = this.mode === 'hunt' ? m.up.filter(o => this.free(o)).sort((a, b) => this.gap(a) - this.gap(b))[0] : null; if (q && this.gap(q) < 22) { this.target = f = q; this.lost = 0; } else return this.leave(); }
     if (this.mode === 'mimic') {
       const n = m.up.sort((a, b) => this.gap(a) - this.gap(b))[0]; body.still(); const q = m.noticed(this.st); if (q.gain > 0) this.alert = Math.min(100, this.alert + q.gain * DT); else this.alert = Math.max(0, this.alert - 10 * DT); if (this.alert > 55 && (!this.bubble || this.bubble.until + 6 < m.t)) this.bubble = { text: pick(['I am here. Come closer.', 'You found me.', 'Over here. Hurry.', 'Give me your hand.']), until: m.t + 4 }; if (this.alert >= 100 && q.seer) { if (m.t > this.believed) m.sighting(q.seer); this.believed = m.t + 5; }
       if (n && (this.gap(n) < 4.6 || this.burn > 2.2)) this.rush(n, 0.9); else if (m.t - this.born > 45) this.leave(0.6); return;
+    }
+    if (this.mode === 'stalk') {
+      const h = this.heard(); if (h) { this.target = f = h; this.heat += DT * (0.5 + m.ears.of(h)); if (this.heat > HEAR.rush * mix(1.2, 0.6, this.anger)) { this.tell(h); return this.rush(h, 0.5); } }
+      if (!this.called && this.phase > 1 && !this.shows(f) && this.gap(f) < 32 && m.t - this.born > 1.5 && Math.random() < DT * 0.45) { this.called = true; this.parrot(f); }
     }
     const d = this.gap(f);
     if (this.mode === 'stalk') {
@@ -84,7 +107,9 @@ export class Haunt {
     if (!this.choked && this.lit && this.phase > 2 && this.burn > this.tough * 0.45) { this.choked = true; for (const q of lights) { q.torchDead = m.t + mix(1.6, 3, this.anger); m.ev(q, { k: 'sfx', s: 'choke' }); } }
     if (this.stunned > m.t || this.wait > m.t) return body.look(f.st.x, f.st.z);
     const other = m.up.filter(q => q !== f && this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (other && this.gap(other) < d - 5) { this.target = other; return; }
-    if (this.sight(f)) this.lost = 0; else if ((this.lost += DT) > 5.5) return this.leave(0.7); if (m.t - this.born > 24) return this.leave();
+    // a shout from close by draws it off whoever it is after, until it no longer lets go of anybody
+    if (this.phase <= HEAR.bait.last && m.t > this.baited) { const q = this.heard(f); if (q && m.ears.of(q) >= HEAR.bait.loud && this.gap(q) < HEAR.bait.near) { this.baited = m.t + HEAR.bait.pause; this.target = q; this.lost = 0; this.tell(q); return; } }
+    if (this.sight(f) || m.ears.from(f, s.x, s.z)) this.lost = 0; else if ((this.lost += DT) > 5.5) return this.leave(0.7); if (m.t - this.born > 24) return this.leave();
     if (!body.go(f.st.x, f.st.z, mix(6.4, 8, this.anger) * (this.lit ? LIGHT.slow : 1), 130)) return this.leave(0.5);
     if (d < 1.4 && Math.abs(f.st.y - s.y) < 1.5) { m.knock(f); const n = m.up.filter(q => this.free(q)).sort((a, b) => this.gap(a) - this.gap(b))[0]; if (n && this.gap(n) < 20 && this.phase > 3) { this.target = n; this.wait = m.t + mix(2.6, 1.4, this.anger); this.choked = false; this.born = m.t; this.burn = 0; } else this.leave(0.75); }
   }

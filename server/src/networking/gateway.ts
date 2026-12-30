@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { PROTOCOL } from '../../../shared/constants';
+import { SPEECH } from '../../../shared/speech';
 import type { ClientToServer, Look, ServerToClient } from '../../../shared/types';
 import { RoomManager } from '../rooms/RoomManager';
-import { Queue } from '../matchmaking/Queue';
 
 interface Session { id: string; token: string; name: string; look: Look; socket: Socket<ClientToServer, ServerToClient>; room: string | null }
 const cleanName = (n: unknown) => String(n ?? '').replace(/[\u0000-\u001f<>&"']/g, '').trim().slice(0, 16) || 'Player';
@@ -12,15 +12,15 @@ const cleanLook = (l: Partial<Look> = {}): Look => ({ skin: int(l.skin, 3), hair
 
 export function attachGateway(io: Server<ClientToServer, ServerToClient>) {
   const byId = new Map<string, Session>();
-  const emit = (id: string, ev: string, data: unknown) => { const s = byId.get(id); if (!s) return; if (ev === 'snap') s.socket.volatile.emit('snap', data as never); else (s.socket.emit as (e: string, d: unknown) => void)(ev, data); };
-  const rooms = new RoomManager(emit); const queue = new Queue(rooms, emit, (id, code) => { const s = byId.get(id); if (s) s.room = code; });
+  const emit = (id: string, ev: string, data: unknown) => { const s = byId.get(id); if (!s) return; if (ev === 'voice' && ((s.socket.conn as unknown as { writeBuffer?: unknown[] }).writeBuffer?.length ?? 0) > 24) return; /* their connection is stuck: old words must not pile up in front of everything else */ if (ev === 'snap') s.socket.volatile.emit('snap', data as never); else (s.socket.emit as (e: string, d: unknown) => void)(ev, data); };
+  const rooms = new RoomManager(emit);
 
   io.on('connection', socket => {
-    let me: Session | null = null; let budget = 120, last = Date.now();
+    let me: Session | null = null; let budget = 120, last = Date.now(), breath: number = SPEECH.burst, spoke = last;
     socket.use((_p, next) => { const now = Date.now(); budget = Math.min(160, budget + (now - last) * 0.08); last = now; if (budget < 1) return; budget--; next(); }); // simple flood guard
     const room = () => (me?.room ? rooms.rooms.get(me.room) ?? null : null);
     const fn = (f: unknown): f is (...a: unknown[]) => void => typeof f === 'function';
-    const leave = () => { if (!me) return; queue.remove(me.id); room()?.remove(me.id); me.room = null; socket.emit('lobby', null); };
+    const leave = () => { if (!me) return; room()?.remove(me.id); me.room = null; socket.emit('lobby', null); };
     const safe = <A extends unknown[]>(h: (...a: A) => void) => (...a: A) => { try { h(...a); } catch (e) { console.error('[gateway]', e); } };
 
     socket.on('hello', safe((d, cb) => {
@@ -39,12 +39,12 @@ export function attachGateway(io: Server<ClientToServer, ServerToClient>) {
     socket.on('kick', safe(id => { const r = room(); if (!me || !r || !r.members.find(m => m.id === me!.id)?.host || id === me.id || r.phase !== 'lobby') return; const s = byId.get(id); if (s?.room !== r.code) return; r.remove(id); s.room = null; s.socket.emit('lobby', null); s.socket.emit('kicked', 'The host removed you from the room.'); }));
     socket.on('start', safe(cb => { if (fn(cb)) cb(me ? room()?.start(me.id) ?? { ok: false, error: 'Room not found.' } : { ok: false, error: 'Not connected.' }); }));
     socket.on('backToLobby', safe(() => { if (me) room()?.backToLobby(me.id); }));
-    socket.on('queue', safe(on => { if (!me) return; if (on) { leave(); queue.add(me); } else { queue.remove(me.id); socket.emit('queue', null); } }));
     socket.on('input', safe(c => { if (me) room()?.match?.input(me.id, c); }));
     socket.on('action', safe(a => { if (me) room()?.match?.action(me.id, a); }));
     socket.on('chat', safe(i => { if (me) room()?.match?.chat(me.id, i); }));
+    socket.on('voice', safe(d => { const now = Date.now(); breath = Math.min(SPEECH.burst, breath + (now - spoke) * SPEECH.rate / 1000); spoke = now; if (!me || breath < 1 || !(d instanceof Uint8Array) || d.length < 3 || d.length > SPEECH.max) return; breath--; room()?.voice(me.id, d); }));
     socket.on('ping_', safe((t, cb) => { if (fn(cb)) cb(t); }));
-    socket.on('disconnect', () => { if (!me || byId.get(me.id) !== me) return; queue.remove(me.id); room()?.disconnect(me.id); byId.delete(me.id); });
+    socket.on('disconnect', () => { if (!me || byId.get(me.id) !== me) return; room()?.disconnect(me.id); byId.delete(me.id); });
   });
   return { rooms, players: byId };
 }

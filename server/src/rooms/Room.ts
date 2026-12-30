@@ -13,10 +13,10 @@ const publicPlayer = (m: Member) => ({ id: m.id, name: m.name, role: m.role, rea
 export class Room {
   members: Member[] = []; phase: LobbyState['phase'] = 'lobby'; match: Match | null = null; touched = Date.now(); rounds = 0; private endedAt = 0;
   settings: RoomSettings = { difficulty: 'normal', time: 'night', minutes: 15, destination: 0, bots: false };
-  constructor(readonly code: string, readonly isPublic: boolean, private emit: Emit) {}
+  constructor(readonly code: string, private emit: Emit) {}
 
   get humans() { return this.members.filter(m => !m.bot); }
-  state(): LobbyState { return { code: this.code, phase: this.phase, isPublic: this.isPublic, settings: this.settings, players: this.members.map(publicPlayer) }; }
+  state(): LobbyState { return { code: this.code, phase: this.phase, settings: this.settings, players: this.members.map(publicPlayer) }; }
   sync() { this.touched = Date.now(); const s = this.state(); for (const m of this.humans) if (m.connected) this.emit(m.id, 'lobby', s); }
 
   add(m: Pick<Member, 'id' | 'name' | 'look' | 'token'>): Ack {
@@ -39,14 +39,14 @@ export class Room {
   apply(id: string, s: Partial<RoomSettings>) {
     const m = this.members.find(p => p.id === id); if (!m?.host || this.phase !== 'lobby' || !s) return; const o = this.settings;
     if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty;
-    if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean' && !this.isPublic) o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; this.sync();
+    if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean') o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; if (s.time === 'night' || s.time === 'monsoon') o.time = s.time; this.sync();
   }
-  start(id: string | null): Ack {
-    const m = this.members.find(p => p.id === id); if (id !== null && !m?.host) return { ok: false, error: 'Only the host can start the game.' };
+  start(id: string): Ack {
+    const m = this.members.find(p => p.id === id); if (!m?.host) return { ok: false, error: 'Only the host can start the game.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'Already playing.' };
     const all = this.members.length; this.members = this.members.filter(p => p.bot || p.connected); if (this.members.length < all) this.sync(); const h = this.humans;
     if (h.length < 2 && !this.settings.bots) return { ok: false, error: 'Nobody could help you up if you fall. Invite a friend, or let bots fill the empty seats.' };
-    const waiting = h.filter(p => !p.ready && !p.host); if (id !== null && waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
+    const waiting = h.filter(p => !p.ready && !p.host); if (waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
     this.members = [...h]; while (this.settings.bots && this.members.length < 4) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK } }); }
     const free = ALL.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
     for (const p of this.members) if (!p.role) p.role = free.splice(Math.floor(Math.random() * free.length), 1)[0];
@@ -57,6 +57,11 @@ export class Room {
   backToLobby(id: string) {
     const m = this.members.find(p => p.id === id); if (this.phase !== 'results' || !m) return;
     if (Date.now() - this.endedAt < 1500) return; this.phase = 'lobby'; this.match = null; this.members = this.members.filter(p => !p.bot && p.connected); for (const p of this.members) { p.role = null; p.ready = false; } this.sync();
+  }
+  /** Somebody talks. In the lobby and after a match everybody hears them; in the middle of one, those who were taken are only heard by each other. The anomaly hears the others too. */
+  voice(id: string, d: Uint8Array) {
+    const m = this.members.find(p => p.id === id); if (!m?.connected) return; const g = this.phase === 'playing' ? this.match : null, p = g?.get(id), gone = p?.st.down === 2; if (g && p) g.ears.hear(p, d[2] / 255, 0.16);
+    if (d.length > 3) for (const q of this.humans) if (q !== m && q.connected && (!gone || g!.get(q.id)?.st.down === 2)) this.emit(q.id, 'voice', { id, d });
   }
   tick() { if (this.phase === 'playing') this.match?.tick(); }
   /** Frees the lobby seats of people who dropped out and did not come back, and tells the others. */

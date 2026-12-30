@@ -6,7 +6,7 @@ export interface Look { skin: number; hair: number; hairColor: string; top: numb
 export type TimeOfDay = 'night' | 'monsoon';
 export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level }
 export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look }
-export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'results'; players: LobbyPlayer[]; settings: RoomSettings; isPublic: boolean }
+export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'results'; players: LobbyPlayer[]; settings: RoomSettings }
 
 export interface InputCmd { seq: number; b: number; yaw: number }
 
@@ -16,7 +16,7 @@ export interface EntityState { id: string; x: number; y: number; z: number; yaw:
 export const TWIN = '~';
 export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; /** They sit behind the rider and do not steer. */ back: boolean; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
-export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
+export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** How much attention your voice has drawn, 0 to 1. */ noise: number; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
 export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film }
 export interface Film { got: number; pts: number }
 
@@ -52,7 +52,13 @@ export type GameEvent =
   | { k: 'blackout'; ms: number }
   /** A figure that is gone when you look again. Harmless, and only for you. */
   | { k: 'glimpse'; x: number; z: number; ms: number }
-  | { k: 'whisper'; text: string };
+  | { k: 'whisper'; text: string }
+  /** It has heard you. */
+  | { k: 'heard' }
+  /** It calls you with the voice of a friend, from where that friend is not. Whoever has no recording of them hears this line of the quick chat instead. */
+  | { k: 'parrot'; of: string; x: number; z: number; say: number }
+  /** Lightning: how close it struck, 0 to 1. */
+  | { k: 'bolt'; near: number };
 export interface ClientToServer {
   hello: (d: { v: number; token: string; name: string; look: Look }, cb: (r: { resumed: boolean; id: string }) => void) => void;
   createRoom: (cb: (r: Ack) => void) => void;
@@ -65,19 +71,20 @@ export interface ClientToServer {
   kick: (id: string) => void;
   start: (cb: (r: Ack) => void) => void;
   backToLobby: () => void;
-  queue: (on: boolean) => void;
   input: (cmds: InputCmd[]) => void;
   action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
+  /** One piece of speech, see shared/speech.ts. */
+  voice: (d: Uint8Array) => void;
   ping_: (t: number, cb: (t: number) => void) => void;
 }
 export type Ack = { ok: true; code: string } | { ok: false; error: string };
 export interface ServerToClient {
   lobby: (s: LobbyState | null) => void;
   kicked: (why: string) => void;
-  queue: (s: { waiting: number; elapsed: number; timedOut: boolean } | null) => void;
   start: (s: MatchStart) => void;
   snap: (s: Snapshot) => void;
   ev: (e: GameEvent) => void;
+  voice: (v: { id: string; d: ArrayBuffer }) => void;
   result: (r: MatchResult) => void;
 }

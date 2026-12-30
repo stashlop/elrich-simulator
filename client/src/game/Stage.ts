@@ -11,28 +11,37 @@ import { Crowd } from '../characters/Crowd';
 import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
 import { Dust } from '../world/dust';
+import { Flood } from '../world/Flood';
+import { wade } from '../../../shared/flood';
 import { makeMaterials } from '../world/materials';
 import { PropLibrary } from '../world/props';
 import { StandDogs } from '../world/StandDogs';
 import { Traffic } from '../world/Traffic';
 import { Engine } from './Engine';
-import { prefs } from './prefs';
+import { firstQuality, gpuOf, type Gpu } from './gpu';
+import { prefs, savePrefs } from './prefs';
 
 
 /** The one persistent 3D world. Menu, lobby and match are just different cameras and actors on it. */
 export class Stage {
-  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly amps: Ambience; private lamps; left = 1;
+  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly flood = new Flood(); readonly amps: Ambience; private lamps; left = 1;
+  readonly gpu: Gpu; /** A weak card the game has not met on this computer before. */ readonly newGpu: boolean;
   constructor(canvas: HTMLCanvasElement, readonly assets: Assets, readonly audio: AudioEngine) {
-    this.engine = new Engine(canvas, assets); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
-    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
+    this.engine = new Engine(canvas, assets); this.gpu = gpuOf(this.engine.renderer.getContext()); const first = firstQuality(this.gpu, prefs); if (first) savePrefs(first); this.newGpu = !!first?.gpuTold; if (prefs.quality === 'lowest') assets.anisotropy = Math.min(2, assets.anisotropy); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
+    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.flood.mesh, this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.amps = new Ambience(this); this.quality();
   }
   /** Looking down from the air, the whole town has to be there. */ high = false;
-  quality() { const q = this.engine.quality; this.dust.detail(q === 'low'); this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10 }[q]; }
-  setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = true; this.city.sight.keep = 0; this.quality(); return this.engine.setTime(t, this.mats); }
+  quality() { const q = this.engine.quality; this.dust.detail({ lowest: 180, low: 500, medium: 1500, high: 1500, ultra: 1500 }[q]); this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52, lowest: 38 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160, lowest: 130 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0, lowest: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450, lowest: 320 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10, lowest: 5 }[q]; }
+  setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = true; this.city.sight.keep = 0; this.flood.mesh.visible = t === 'monsoon'; this.quality(); return this.engine.setTime(t, this.mats); }
   /** Moves the ambient world to time t and keeps detail centred on (x, z). */
   update(t: number, dt: number, x: number, z: number, budget = 1) {
-    const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);
+    this.now = t; this.flood.update(t); const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'lowest' ? 85 : this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);
   }
+  /** Lightning, and the thunder as long after it as it is far away. */
+  bolt(near: number) { this.engine.bolt(near); const wait = (1 - near) * 3.4; if (near > 0.6) this.audio.play('crack', { gain: 0.25 + 0.5 * near, rate: 0.9 + Math.random() * 0.2, wait }); this.audio.play('thunder', { gain: 0.3 + 0.6 * near, rate: 0.75 + Math.random() * 0.4, wait: wait + 0.08 }); }
+  private now = 0;
+  /** How deep somebody stands in the water. */
+  wade(x: number, y: number, z: number) { return this.engine.time === 'monsoon' && y < 0.5 ? wade(x, z, this.now) : 0; }
   /** Out in the country, away from the tar: footsteps crunch there. */
   offRoad(x: number, z: number) { return x > RURAL_X && !this.world.roads.some(q => { const h = q.w / 2; return q.alongX ? x > q.x0 && x < q.x1 && Math.abs(z - q.z0) < h : z > q.z0 && z < q.z1 && Math.abs(x - q.x0) < h; }); }
   /** Streams everything around a point before revealing it. */

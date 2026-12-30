@@ -7,7 +7,7 @@ export const lp = (id: string, role: RoleId, bot = false): LobbyPlayer => ({ id,
 /** A match with four friends called A (runner), B (tracker), C (search expert) and D (medic). */
 export function make(o: Partial<RoomSettings> & { bots?: boolean; seats?: number; level?: Level } = {}) {
   const out: Sent[] = [], seats = [lp('A', 'runner', !!o.bots), lp('B', 'tracker', !!o.bots), lp('C', 'expert', !!o.bots), lp('D', 'medic', !!o.bots)].slice(0, o.seats ?? 4);
-  const m = new Match(seats, { difficulty: o.difficulty ?? 'normal', time: 'night', minutes: o.minutes ?? 15, destination: o.destination ?? 0, bots: !!o.bots, level: o.level ?? 'normal' }, (id, ev, d) => out.push({ id, ev, d: structuredClone(d) }), () => {}); return { m, out };
+  const m = new Match(seats, { difficulty: o.difficulty ?? 'normal', time: o.time ?? 'night', minutes: o.minutes ?? 15, destination: o.destination ?? 0, bots: !!o.bots, level: o.level ?? 'normal' }, (id, ev, d) => out.push({ id, ev, d: structuredClone(d) }), () => {}); return { m, out };
 }
 export const run = (m: Match, s: number) => { for (let i = 0; i < Math.round(s * 30) && !m.over; i++) m.tick(); };
 export const put = (m: Match, id: string, x: number, z: number, yaw = 0) => { const p = m.get(id)!, s = p.st; s.x = x; s.z = z; s.y = 0; s.vx = s.vz = 0; p.camYaw = s.yaw = yaw; };

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { gpuHelp, readGpu, type Power } from '../../client/src/game/gpu';
+import { firstQuality, gpuHelp, readGpu, type Power } from '../../client/src/game/gpu';
 
 test('graphics cards are read by name and strength from what browsers report', () => {
   const cases: [string, string | null, Power][] = [
@@ -21,4 +21,10 @@ test('graphics cards are read by name and strength from what browsers report', (
 test('only somebody on a slow card is told what to do, and only what fits their computer', () => {
   assert.deepEqual(gpuHelp('strong', false, true), []); assert.deepEqual(gpuHelp('unknown', false, true), []);
   assert.match(gpuHelp('light', false, true).join(' '), /your browser.*Windows app/); assert.doesNotMatch(gpuHelp('light', true, true).join(' '), /browser/); assert.doesNotMatch(gpuHelp('light', false, false).join(' '), /Windows/); assert.match(gpuHelp('none', false, true)[0], /acceleration/);
+});
+test('built-in graphics start on Very low, once, and a strong card leaves it again', () => {
+  const light = readGpu('ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)'), strong = readGpu('GeForce GTX 1650/PCIe/SSE2'), me = { quality: 'high', autoQuality: true, gpuTold: '' };
+  assert.deepEqual(firstQuality(light, me), { gpuTold: light.name, quality: 'lowest' }); assert.equal(firstQuality(light, { ...me, quality: 'low', gpuTold: light.name }), null, 'what the player chose afterwards stays');
+  assert.deepEqual(firstQuality(light, { ...me, autoQuality: false }), { gpuTold: light.name }, 'without the automatic choice nothing is changed'); assert.equal(firstQuality(strong, me), null); assert.equal(firstQuality(strong, { ...me, quality: 'lowest' }), null, 'Very low on a strong card is a choice, too');
+  assert.deepEqual(firstQuality(strong, { ...me, quality: 'lowest', gpuTold: light.name }), { gpuTold: '', quality: 'high' }); assert.equal(firstQuality(readGpu(''), me), null);
 });

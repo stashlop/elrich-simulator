@@ -33,7 +33,7 @@ export class Clouds {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uTex: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uMode: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `uniform float uMode;void main(){if(uMode<.5){gl_Position=vec4(position.xy,0.,1.);return;}vec4 p=projectionMatrix*viewMatrix*vec4(cameraPosition.x+position.x*9000.,uMode<1.5?${CLOUD0}.:${CLOUD1}.,cameraPosition.z+position.y*9000.,1.);p.z=min(p.z,p.w*.999999);gl_Position=p;}`, fragmentShader: 'uniform sampler2D uTex;uniform vec2 uRes;void main(){gl_FragColor=texture2D(uTex,gl_FragCoord.xy/uRes);}' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.userData.own = true; this.mesh.visible = false;
   }
-  detail(q: 'low' | 'medium' | 'high' | 'ultra') { this.size = { low: 0, medium: 0.22, high: 0.3, ultra: 0.5 }[q]; this.steps = { low: 0, medium: 18, high: 26, ultra: 40 }[q]; this.fresh = true; }
+  detail(q: 'lowest' | 'low' | 'medium' | 'high' | 'ultra') { this.size = { lowest: 0, low: 0, medium: 0.22, high: 0.3, ultra: 0.5 }[q]; this.steps = { lowest: 0, low: 0, medium: 18, high: 26, ultra: 40 }[q]; this.fresh = true; }
   setTime(t: TimeOfDay) { this.cover = COVER[t]; this.fresh = true; }
   render(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera) {
     if (!this.size) { this.mesh.visible = false; return; } const full = r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(32, Math.round(full.x * this.size)), h = Math.max(32, Math.round(full.y * this.size));

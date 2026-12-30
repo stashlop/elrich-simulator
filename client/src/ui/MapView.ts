@@ -1,4 +1,5 @@
 import { REPLAY_STEP, type MatchResult } from '../../../shared/types';
+import { POOLS } from '../../../shared/flood';
 import { bend, CROSS_W, RURAL_X, type World } from '../../../shared/world';
 
 export interface MapItem { x: number; z: number; kind: 'me' | 'mate' | 'last' | 'sus' | 'noise' | 'npc' | 'spotted' | 'home' | 'station' | 'trail' | 'elrich' | 'auto' | 'stall' | 'cctv' | 'down' | 'bike'; label?: string; yaw?: number; color?: string; r?: number }
@@ -16,8 +17,10 @@ const BOX = (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let x = 
 
 /** Draws the town once into a texture, then the rotating minimap and the full map from it. Friends' maps never contain Elrich's live position, because the client does not have it. */
 export class MapView {
+  /** In the monsoon the flooded streets are on the map. */ wet = false; private pools = new Path2D();
   private base = document.createElement('canvas');
   constructor(w: World) {
+    for (const p of POOLS) { for (let i = 0; i < 20; i++) { const [x, y] = warp(p.x + Math.cos(i / 10 * Math.PI) * p.a * 0.94, p.z + Math.sin(i / 10 * Math.PI) * p.b * 0.94); if (i) this.pools.lineTo(x, y); else this.pools.moveTo(x, y); } this.pools.closePath(); }
     const c = this.base; c.width = Math.ceil(BOX.w * S); c.height = Math.ceil(BOX.h * S); const g = c.getContext('2d')!; g.scale(S, S); g.translate(-BOX.x0, -BOX.y0);
     const rect = (col: string, x0: number, z0: number, x1: number, z1: number) => { x0 = Math.max(XA, x0); x1 = Math.min(XB, x1); z0 = Math.max(-ZE, z0); z1 = Math.min(ZE, z1); if (x1 <= x0 || z1 <= z0) return; g.fillStyle = col; g.beginPath(); const n = Math.max(1, Math.ceil((x1 - x0) / 8)); for (let i = 0; i <= n; i++) g.lineTo(...warp(x0 + (x1 - x0) * i / n, z0)); for (let i = n; i >= 0; i--) g.lineTo(...warp(x0 + (x1 - x0) * i / n, z1)); g.fill(); };
     rect('#d9ceb4', XA, -ZE, XB, ZE); rect('#c6b892', XA, -ZE, 2, ZE); rect('#bcc593', RURAL_X, -ZE, XB, ZE);
@@ -40,7 +43,7 @@ export class MapView {
     if (i.label) { g.font = '700 12px Khand'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#f7f1e1'; g.strokeText(i.label, 0, -14); g.fillStyle = '#14110c'; g.fillText(i.label, 0, -14); } g.restore();
   }
   private zones(g: CanvasRenderingContext2D, items: MapItem[]) { for (const i of items) if (i.r) { const [x, y] = warp(i.x, i.z); g.beginPath(); g.arc(x, y, i.r, 0, 7); g.fillStyle = 'rgba(214,58,38,.13)'; g.fill(); g.lineWidth = 1.4; g.setLineDash([5, 4]); g.strokeStyle = 'rgba(190,40,20,.85)'; g.stroke(); g.setLineDash([]); if (i.yaw !== undefined && i.kind === 'last') { const a = heading(i.x, i.yaw); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); g.lineWidth = 3; g.strokeStyle = '#b3260f'; g.stroke(); } } }
-  private town(g: CanvasRenderingContext2D) { g.drawImage(this.base, BOX.x0, BOX.y0, this.base.width / S, this.base.height / S); }
+  private town(g: CanvasRenderingContext2D) { g.drawImage(this.base, BOX.x0, BOX.y0, this.base.width / S, this.base.height / S); if (this.wet) { g.fillStyle = 'rgba(74,126,160,.62)'; g.fill(this.pools); } }
   /** Round, heading-up. Important markers outside the disc stick to its edge. */
   mini(cv: HTMLCanvasElement, x: number, z: number, yaw: number, items: MapItem[], m = 1.5) {
     const g = cv.getContext('2d')!, n = cv.width, R = n / 2, d = n / 210, [px, py] = warp(x, z), a = heading(x, yaw), rot = -Math.PI / 2 - a, s = m * d; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.save(); g.beginPath(); g.arc(R, R, R - 2, 0, 7); g.clip(); g.fillStyle = '#cbbd98'; g.fillRect(0, 0, n, n); g.translate(R, R * 1.12); g.rotate(rot); g.scale(s, s); g.translate(-px, -py); this.town(g); this.zones(g, items);
@@ -67,6 +70,7 @@ export class MapView {
   full(cv: HTMLCanvasElement, items: MapItem[]) {
     const g = cv.getContext('2d')!, f = this.fit(cv), d = cv.width / cv.clientWidth; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(f.s, 0, 0, f.s, f.ox, f.oy); this.town(g); this.zones(g, items); for (const i of items) this.icon(g, i, d / f.s * 1.05, 0);
     const kinds = [...new Set(items.map(i => i.kind))].filter(q => NAMES[q]), W = cv.clientWidth, H = cv.clientHeight, at = (x: number, y: number) => { g.setTransform(d, 0, 0, d, x * d, y * d); }; at(0, 0); g.fillStyle = 'rgba(20,17,12,.86)'; g.fillRect(0, H - 30, W, 30); let x = 16; for (const q of kinds) { at(x, H - 15); this.icon(g, { x: 0, z: 0, kind: q }, 0.8, 0, [0, 0]); g.font = '500 14px Mukta,sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f3ebd8'; g.fillText(NAMES[q]!, 13, 5); x += 34 + g.measureText(NAMES[q]!).width; }
+    if (this.wet) { at(x, H - 15); g.fillStyle = '#7ba3b8'; g.beginPath(); g.ellipse(2, 0, 9, 5, 0, 0, 7); g.fill(); g.font = '500 14px Mukta,sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f3ebd8'; g.fillText('Flooded', 17, 5); }
     at(0, 0); g.font = '500 13px Mukta,sans-serif'; g.textAlign = 'right'; g.fillStyle = '#d8cdb5'; g.fillText('Scroll to zoom, drag to move. © OpenStreetMap contributors', W - 10, H - 10);
   }
   /** The world position under the mouse. */

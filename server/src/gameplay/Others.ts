@@ -1,4 +1,4 @@
-import { ANIM, DT, FLASH, HEAD_START, LADY_RULE, LIGHT, STILL_RULE } from '../../../shared/constants';
+import { ANIM, DT, FLASH, HEAD_START, LADY_RULE, LIGHT, RAIN, STILL_RULE } from '../../../shared/constants';
 import { LADY, STILL } from '../../../shared/types';
 import { PHOTO, type Shot } from '../../../shared/photos';
 import { angDiff, clamp } from '../../../shared/rng';
@@ -10,7 +10,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Something else that walks at night. What it wants differs, but nobody is ever told where it is unless the server knows they can see it. */
 abstract class Prowler {
   abstract readonly id: string; readonly body: Body; here = false; target: MPlayer | null = null; next: number; stunned = 0; protected born = 0; private seen = new Map<string, number>(); private told = new Set<string>();
-  constructor(protected m: Match, first: number) { this.body = new Body(m, 0, 0); this.next = HEAD_START + first * (m.settings.level === 'easy' ? 1.5 : m.settings.level === 'hard' ? 0.65 : 1) * (0.85 + Math.random() * 0.4); }
+  constructor(protected m: Match, first: number) { this.body = new Body(m, 0, 0); this.body.firm = RAIN.haunt / RAIN.wade; this.next = HEAD_START + first * { easy: 1.5, normal: 1, hard: 0.65, nightmare: 0.45 }[m.settings.level ?? 'normal'] * (0.85 + Math.random() * 0.4); }
   get st() { return this.body.st; }
   abstract get anim(): number; abstract get angry(): boolean; protected abstract readonly hint: [string, string]; protected abstract readonly open: boolean;
   shows(f: MPlayer) { return this.here && (this.seen.get(f.id) ?? -1) > this.m.t; }
@@ -38,9 +38,9 @@ abstract class Prowler {
   }
 }
 
-/** The woman who cries on the road with her back to you. Leave her in the dark and walk past. Light on her, or somebody too close, and she turns round. */
+/** The woman who cries on the road with her back to you. Leave her in the dark and walk past. Light on her, somebody too close, or voices right next to her, and she turns round. */
 export class Lady extends Prowler {
-  readonly id = LADY; protected readonly hint: [string, string] = ['SOMEBODY IS CRYING', 'Keep your light off her, and keep your distance.']; protected readonly open = true; bother = 0; private rage = 0; private sob = 0;
+  readonly id = LADY; protected readonly hint: [string, string] = ['SOMEBODY IS CRYING', 'Keep your light off her, keep your distance, and keep quiet.']; protected readonly open = true; bother = 0; private rage = 0; private sob = 0;
   constructor(m: Match) { super(m, 65); }
   get angry() { return this.rage > 0; }
   get anim() { return this.rage && this.m.t > this.rage + LADY_RULE.turn ? ANIM.sprint : ANIM.idle; }
@@ -51,7 +51,7 @@ export class Lady extends Prowler {
     const { m, body, st: s } = this;
     if (!this.rage) {
       body.still(s.yaw); if (m.t > this.sob) { this.sob = m.t + 4.6; for (const q of m.friends) if (this.gap(q) < 60) m.ev(q, { k: 'sfx', s: 'crying', x: s.x, z: s.z }); }
-      let by: MPlayer | null = null; for (const f of m.up) { if (!m.haunt.free(f)) continue; const d = this.gap(f), lit = d < LADY_RULE.range && m.shining(f) && this.facing(f, LIGHT.angle) && this.sight(f), near = d < (f.st.bike >= 0 && Math.hypot(f.st.vx, f.st.vz) > 2 ? LADY_RULE.engine : LADY_RULE.near); if (lit || near) { by = f; this.bother += DT * (near ? 2 : 1); } }
+      let by: MPlayer | null = null; for (const f of m.up) { if (!m.haunt.free(f)) continue; const d = this.gap(f), lit = d < LADY_RULE.range && m.shining(f) && this.facing(f, LIGHT.angle) && this.sight(f), near = d < (f.st.bike >= 0 && Math.hypot(f.st.vx, f.st.vz) > 2 ? LADY_RULE.engine : LADY_RULE.near), loud = d < LADY_RULE.voice && m.ears.of(f) > 0.25; if (lit || near || loud) { by = f; this.bother += DT * (near ? 2 : 1); } }
       if (!by) this.bother = Math.max(0, this.bother - DT * 0.5); else if (this.bother > mix(2.2, 1.2, m.haunt.anger)) this.provoke(by); if (m.t - this.born > 40 || !m.up.some(f => this.gap(f) < 65)) this.leave(0.6); return;
     }
     let f = this.target!; if (!m.haunt.free(f)) { const q = this.closest(); if (!q || this.gap(q) > 14) return this.leave(); f = this.target = q; }

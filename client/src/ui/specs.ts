@@ -2,7 +2,7 @@
  *  Download and disk sizes are measured. Which processor, memory and card reach a frame rate is estimated, because no real card has been timed yet. */
 export const TIERS = ['Minimum', 'Recommended', 'Ultra'] as const;
 export const SPECS: [string, string, string, string][] = [
-  ['Runs at', 'Low, 720p, about 30 fps', 'High, 1080p, about 60 fps', 'Ultra, 1440p, about 60 fps'],
+  ['Runs at', 'Very low, 720p, about 30 fps', 'High, 1080p, about 60 fps', 'Ultra, 1440p, about 60 fps'],
   ['System', 'Windows 10 or 11, 64-bit', 'Windows 10 or 11, 64-bit', 'Windows 10 or 11, 64-bit'],
   ['Processor', 'Intel Core i3-8100 or AMD Ryzen 3 2200G', 'Intel Core i5-10400 or AMD Ryzen 5 3600', 'Intel Core i5-12400 or AMD Ryzen 5 5600'],
   ['Memory', '8 GB', '8 GB', '16 GB'],

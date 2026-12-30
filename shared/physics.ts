@@ -1,20 +1,21 @@
 // One movement step, shared verbatim by the server (authority) and the client (prediction).
-import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, PLAYER_HEIGHT, PLAYER_RADIUS, SPEED, STAMINA, STEP_HEIGHT, type RoleId } from './constants';
+import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, PLAYER_HEIGHT, PLAYER_RADIUS, RAIN, SPEED, STAMINA, STEP_HEIGHT, type RoleId } from './constants';
 import type { SelfState } from './types';
 import { BOUNDS, type Box, type World } from './world';
 
 export type MoveState = Pick<SelfState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'yaw' | 'ground' | 'stamina' | 'tired' | 'speedMul' | 'frozen' | 'hidden' | 'ride'> & { down?: number; bike?: number; back?: boolean; fuel?: number };
 
-export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, world: World, role: RoleId): void {
+/** `wade` is how deep the water is here, 0 to 1. `wet` tar is slippery under a motorbike. */
+export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, world: World, role: RoleId, wade = 0, wet = false): void {
   if (s.down) b &= ~(BTN.sprint | BTN.jump | BTN.crouch);
   if (s.frozen || s.hidden >= 0 || s.down === 2) { s.vx = s.vz = 0; s.vy = 0; s.stamina = Math.min(STAMINA.max, s.stamina + STAMINA.regenStill * dt); if (s.stamina > 25) s.tired = false; return; }
   if (s.back) { s.stamina = Math.min(STAMINA.max, s.stamina + STAMINA.regen * dt); if (s.stamina > 25) s.tired = false; return; } // goes where the rider goes
-  if ((s.bike ?? -1) >= 0) return drive(s, b, yaw, dt, world);
+  if ((s.bike ?? -1) >= 0) return drive(s, b, yaw, dt, world, wade, wet);
   const fx = (b & BTN.right ? 1 : 0) - (b & BTN.left ? 1 : 0), fz = (b & BTN.fwd ? 1 : 0) - (b & BTN.back ? 1 : 0);
   const moving = fx !== 0 || fz !== 0, crouch = (b & BTN.crouch) !== 0 && s.ground;
   const sprint = moving && !crouch && (b & BTN.sprint) !== 0 && !s.tired && s.stamina > 0 && s.ride <= 0;
   let sp = s.ride > 0 ? SPEED.ride : crouch ? SPEED.crouch : s.tired ? SPEED.tired : sprint ? (role === 'elrich' ? SPEED.sprint : SPEED.friendSprint * (role === 'runner' ? 1.14 : 1)) : b & BTN.stroll ? SPEED.stroll : role === 'elrich' ? SPEED.jog : SPEED.friendJog; // Elrich already had a long day
-  sp *= s.speedMul; if (s.down) sp = SPEED.crawl;
+  sp *= s.speedMul * (1 - RAIN.wade * wade); if (s.down) sp = SPEED.crawl;
   let tx = 0, tz = 0;
   if (moving) { const l = Math.hypot(fx, fz), sn = Math.sin(yaw), cs = Math.cos(yaw); /* yaw 0 looks down +z */ tx = (sn * fz - cs * fx) / l * sp; tz = (cs * fz + sn * fx) / l * sp; s.yaw = Math.atan2(tx, tz); }
   const k = 1 - Math.exp(-(s.ground ? 13 : 3.5) * dt); s.vx += (tx - s.vx) * k; s.vz += (tz - s.vz) * k;
@@ -27,10 +28,10 @@ export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, wor
 }
 
 /** On a motorbike: W and S are throttle and brake, and it turns towards where the rider looks, only as fast as a bike can. */
-function drive(s: MoveState, b: number, yaw: number, dt: number, world: World) {
-  let sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), v = s.vx * sn + s.vz * cs; const gas = (b & BTN.fwd) !== 0 && s.fuel! > 0, brake = (b & BTN.back) !== 0, top = b & BTN.sprint ? BIKE.fast : BIKE.top;
-  if (brake) v = v > 0 ? Math.max(0, v - 15 * dt) : Math.max(-2, v - 4 * dt); else if (gas) { v = v < top ? Math.min(top, v + BIKE.pull * dt) : Math.max(top, v - 4 * dt); s.fuel = Math.max(0, s.fuel! - dt); } else v = v > 0 ? Math.max(0, v - 3.2 * dt) : Math.min(0, v + 8 * dt);
-  const d = Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)), most = BIKE.turn * (gas || brake || Math.abs(v) > 0.3 ? Math.max(0.35, Math.min(1, Math.abs(v) / 3)) : 0) * (1 - 0.3 * Math.min(1, Math.abs(v) / BIKE.fast)) * dt; s.yaw += Math.max(-most, Math.min(most, d));
+function drive(s: MoveState, b: number, yaw: number, dt: number, world: World, wade: number, wet: boolean) {
+  let sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), v = s.vx * sn + s.vz * cs; const gas = (b & BTN.fwd) !== 0 && s.fuel! > 0, brake = (b & BTN.back) !== 0, top = (b & BTN.sprint ? BIKE.fast : BIKE.top) * (1 - RAIN.ride * wade), slow = wet ? RAIN.brake : 1;
+  if (brake) v = v > 0 ? Math.max(0, v - 15 * slow * dt) : Math.max(-2, v - 4 * dt); else if (gas) { v = v < top ? Math.min(top, v + BIKE.pull * dt) : Math.max(top, v - (4 + 14 * wade) * dt); s.fuel = Math.max(0, s.fuel! - dt); } else v = v > 0 ? Math.max(0, v - (3.2 + 9 * wade) * dt) : Math.min(0, v + 8 * dt);
+  const d = Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)), most = BIKE.turn * (wet ? RAIN.turn : 1) * (gas || brake || Math.abs(v) > 0.3 ? Math.max(0.35, Math.min(1, Math.abs(v) / 3)) : 0) * (1 - 0.3 * Math.min(1, Math.abs(v) / BIKE.fast)) * dt; s.yaw += Math.max(-most, Math.min(most, d));
   sn = Math.sin(s.yaw); cs = Math.cos(s.yaw); s.vx = sn * v; s.vz = cs * v; s.stamina = Math.min(STAMINA.max, s.stamina + STAMINA.regen * dt); if (s.stamina > 25) s.tired = false;
   s.vy -= GRAVITY * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; collide(s, world, PLAYER_HEIGHT, 0.45);
 }
