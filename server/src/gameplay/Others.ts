@@ -10,7 +10,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Something else that walks at night. What it wants differs, but nobody is ever told where it is unless the server knows they can see it. */
 abstract class Prowler {
   abstract readonly id: string; readonly body: Body; here = false; target: MPlayer | null = null; next: number; stunned = 0; protected born = 0; private seen = new Map<string, number>(); private told = new Set<string>();
-  constructor(protected m: Match, first: number) { this.body = new Body(m, 0, 0); this.body.firm = RAIN.haunt / RAIN.wade; this.next = HEAD_START + first * { easy: 1.5, normal: 1, hard: 0.65, nightmare: 0.45 }[m.settings.level ?? 'normal'] * (0.85 + Math.random() * 0.4); }
+  constructor(protected m: Match, first: number) { this.body = new Body(m, 0, 0); this.body.firm = RAIN.haunt / RAIN.wade; this.next = HEAD_START + first * { easy: 1.1, normal: 1, hard: 0.65, nightmare: 0.45 }[m.settings.level ?? 'normal'] * (0.85 + Math.random() * 0.4); }
   get st() { return this.body.st; }
   abstract get anim(): number; abstract get angry(): boolean; protected abstract readonly hint: [string, string]; protected abstract readonly open: boolean;
   shows(f: MPlayer) { return this.here && (this.seen.get(f.id) ?? -1) > this.m.t; }
@@ -22,7 +22,7 @@ abstract class Prowler {
   protected closest() { return this.m.up.filter(f => this.m.haunt.free(f)).sort((a, b) => this.gap(a) - this.gap(b))[0] as MPlayer | undefined; }
   leave(pause = 1) {
     if (!this.here) return; const { m, st: s } = this; for (const f of m.friends) if (this.shows(f) || this.gap(f) < 20) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned: false });
-    this.here = false; this.target = null; this.stunned = 0; this.seen.clear(); this.next = m.t + mix(80, 38, m.haunt.anger) * pause * (0.8 + Math.random() * 0.4);
+    this.here = false; this.target = null; this.stunned = 0; this.seen.clear(); this.next = m.t + mix(66, 36, m.haunt.anger) * pause * (0.8 + Math.random() * 0.4) * (m.wanted(this.id as 'lady' | 'still') ? 0.75 : 1);
   }
   /** One at a time, and not while the anomaly is already after somebody. On a bad night they no longer wait for each other. */
   private busy() { const m = this.m; return m.haunt.anger < 0.7 && (m.haunt.mode === 'hunt' || m.others.some(o => o.id !== this.id && o.here)); }

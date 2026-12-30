@@ -23,7 +23,7 @@ export interface Film { got: number; pts: number }
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
 export interface LocationSnapshot { n: number; x: number; z: number; at: number; area: string; heading?: number; trail?: { x: number; z: number; at: number }[] }
 
-export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number }
+export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number; clues: number; bells: number }
 export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[]; /** The photo mission, and who took how many pictures. */ film?: Film & { by: { id: string; name: string; n: number; pts: number }[] } }
 export const REPLAY_STEP = 2;
 export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number }
@@ -32,7 +32,7 @@ export type GameEvent =
   | { k: 'toast'; title?: string; text: string; tone?: 'info' | 'good' | 'bad' | 'dad' | 'funny' }
   | { k: 'call'; ms: number } | { k: 'callEnd' }
   | { k: 'location'; loc: LocationSnapshot }
-  | { k: 'mark'; id: string; by: string; x: number; z: number; kind: 'sus' | 'npc' | 'cam'; ttl: number }
+  | { k: 'mark'; id: string; by: string; x: number; z: number; kind: 'sus' | 'npc' | 'cam' | 'clue'; ttl: number }
   | { k: 'chat'; id: string; from: string; text: string }
   | { k: 'announce'; text: string }
   | { k: 'sfx'; s: string; x?: number; z?: number }
@@ -50,6 +50,10 @@ export type GameEvent =
   | { k: 'poof'; x: number; y: number; z: number; burned: boolean }
   /** Every street light goes out. */
   | { k: 'blackout'; ms: number }
+  /** Something Elrich lost lies here, near this player. `kind` is -1 once somebody has picked it up. */
+  | { k: 'clue'; i: number; kind: number; x: number; z: number }
+  /** How many of the people want to skip the opening. */
+  | { k: 'skip'; n: number; of: number }
   /** A figure that is gone when you look again. Harmless, and only for you. */
   | { k: 'glimpse'; x: number; z: number; ms: number }
   | { k: 'whisper'; text: string }
@@ -72,7 +76,7 @@ export interface ClientToServer {
   start: (cb: (r: Ack) => void) => void;
   backToLobby: () => void;
   input: (cmds: InputCmd[]) => void;
-  action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide'; x?: number; z?: number; yaw?: number }) => void;
+  action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide' | 'skip'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
   /** One piece of speech, see shared/speech.ts. */
   voice: (d: Uint8Array) => void;

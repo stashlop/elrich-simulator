@@ -53,8 +53,13 @@ export class Haunt {
   /** It prefers people who are on their own or who have talked a lot, and an engine can be heard from far away. */
   choose(): MPlayer | null { const m = this.m, c = m.friends.filter(f => this.free(f)); let best = -1, to: MPlayer | null = null; for (const f of c) { const mate = Math.min(60, ...m.friends.filter(q => q !== f && !q.st.down).map(q => Math.hypot(q.st.x - f.st.x, q.st.z - f.st.z))), q = 12 + mate + (f.st.bike >= 0 ? 25 : 0) + f.noise * 11 + Math.random() * 45; if (q > best) { best = q; to = f; } } return to; }
   appear(as?: 'stalk' | 'mimic', at?: MPlayer) {
-    const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? (this.phase > 1 && !m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 ? 'mimic' : 'stalk');
-    if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = this.called = false; this.heat = this.stood = 0; this.bubble = null; if (mode !== 'mimic' && f.noise > 2) this.tell(f); if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
+    const { m } = this, f = at ?? this.choose(); if (!f) { this.next = m.t + 3; return; } const mode = as ?? ((this.phase > 1 || this.visits > 1) && !m.lost.found && this.last !== 'mimic' && Math.random() < 0.3 + (m.wanted('mimic') ? 0.3 * clamp((m.t - HEAD_START) / 360, 0, 1) : 0) ? 'mimic' : 'stalk');
+    if (!this.arrive(f, mode === 'mimic')) { this.next = m.t + 2.5; return; } this.mode = mode; this.target = f; this.born = m.t; this.burn = this.stared = this.lost = this.lit = this.alert = 0; this.stunned = 0; this.choked = this.called = false; this.heat = this.stood = 0; this.bubble = null; if (mode !== 'mimic') { this.barked(); if (f.noise > 2) this.tell(f); } if (mode === 'mimic') { m.shuffle(); this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z) + (Math.random() - 0.5); }
+  }
+  private warned = new Set<string>();
+  /** Street dogs notice it first. Where they bark from is about where it comes from. */
+  private barked() {
+    const { m, st: s } = this; if (Math.random() > 0.7) return; for (const f of m.friends) { const x = s.x - f.st.x, z = s.z - f.st.z, d = Math.hypot(x, z); if (f.bot || !f.connected || f.st.down === 2 || d > 60) continue; const k = 0.55 + Math.random() * 0.2, j = () => (Math.random() - 0.5) * 8; m.ev(f, { k: 'sfx', s: 'bark', x: Math.round(f.st.x + x * k + j()), z: Math.round(f.st.z + z * k + j()) }); if (!this.warned.has(f.id)) { this.warned.add(f.id); m.ev(f, { k: 'toast', title: 'A DOG IS BARKING', text: 'They notice it before you do. It comes from about there.', tone: 'info' }); } }
   }
   private told = new Map<string, number>();
   /** Lets somebody know that their own voice gave them away. */

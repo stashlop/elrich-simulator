@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -15,6 +15,8 @@ export const GRAVITY = 20;
 export const JUMP_SPEED = 7.0; // clears low walls, bonnets and dividers
 
 export const SPEED = { stroll: 1.7, jog: 3.6, sprint: 7, friendJog: 4.75, friendSprint: 7.3, crouch: 2.2, tired: 2.8, ride: 12, crawl: 0.85 };
+/** How a body gets moving: the most speed gained, lost and changed in the air, in metres per second each second, and how much slower people walk backwards. Nobody sprints backwards. */
+export const MOVE = { gain: 27, stop: 34, air: 14, back: 0.8 };
 /** Motorbikes: top speed, top speed with Shift, metres per second gained each second, how fast they turn, and seconds of throttle in a full tank. */
 export const BIKE = { top: 10, fast: 13.5, pull: 6, turn: 2.5, tank: 75, reach: 2.3 };
 export const STAMINA = { max: 100, drain: 11.5, regen: 4.2, regenStill: 17, jump: 6 };
@@ -46,6 +48,13 @@ export const RAIN = { light: 0.75, sight: 0.72, turn: 0.8, brake: 0.6, wade: 0.5
 export const LADY_RULE = { range: 15, near: 4, engine: 11, voice: 9, turn: 0.8, rush: 6 };
 /** The plaster figure: half the angle a player sees, a moment of mercy after looking away, and how long it stays. */
 export const STILL_RULE = { view: 0.95, pause: 0.35, stay: 55 };
+/** Roadside temples: metres within which the bell drives everything off, seconds until it can be rung again, and how much attention it draws. */
+export const BELL = { reach: 2.4, range: 45, pause: 100, loud: 2.6 };
+/** What Elrich loses on his way. Nobody finds a thing before it is as old as dad's locations. `see`: metres from which it catches the eye, and for the tracker. */
+export const CLUE = { reach: 1.9, see: 34, tracker: 60, ttl: 80 };
+export const CLUES = [['his notebook', 'Physics, half the pages torn out.'], ['his water bottle', 'Nearly full.'], ['his cap', 'Still damp.'], ['his college ID card', 'The photo is scratched out.'], ['his tiffin box', 'He never ate.'], ['one of his shoes', 'He did not stop for it.'], ['his earphones', 'Something whispers in them.']] as const;
+/** His dad keeps calling him as well: metres the ringtone carries, on a dry night and in the rain, and seconds between two calls. */
+export const RINGS = { range: 46, rain: 30, pause: [45, 80] } as const;
 export const SEARCH_TIME = 3.0;
 export const SEARCH_TIME_EXPERT = 1.2;
 export const RECONNECT_GRACE = 60;

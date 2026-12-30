@@ -1,5 +1,5 @@
 // One movement step, shared verbatim by the server (authority) and the client (prediction).
-import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, PLAYER_HEIGHT, PLAYER_RADIUS, RAIN, SPEED, STAMINA, STEP_HEIGHT, type RoleId } from './constants';
+import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, MOVE, PLAYER_HEIGHT, PLAYER_RADIUS, RAIN, SPEED, STAMINA, STEP_HEIGHT, type RoleId } from './constants';
 import type { SelfState } from './types';
 import { BOUNDS, type Box, type World } from './world';
 
@@ -13,12 +13,13 @@ export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, wor
   if ((s.bike ?? -1) >= 0) return drive(s, b, yaw, dt, world, wade, wet);
   const fx = (b & BTN.right ? 1 : 0) - (b & BTN.left ? 1 : 0), fz = (b & BTN.fwd ? 1 : 0) - (b & BTN.back ? 1 : 0);
   const moving = fx !== 0 || fz !== 0, crouch = (b & BTN.crouch) !== 0 && s.ground;
-  const sprint = moving && !crouch && (b & BTN.sprint) !== 0 && !s.tired && s.stamina > 0 && s.ride <= 0;
+  const sprint = fz > 0 && !crouch && (b & BTN.sprint) !== 0 && !s.tired && s.stamina > 0 && s.ride <= 0;
   let sp = s.ride > 0 ? SPEED.ride : crouch ? SPEED.crouch : s.tired ? SPEED.tired : sprint ? (role === 'elrich' ? SPEED.sprint : SPEED.friendSprint * (role === 'runner' ? 1.14 : 1)) : b & BTN.stroll ? SPEED.stroll : role === 'elrich' ? SPEED.jog : SPEED.friendJog; // Elrich already had a long day
-  sp *= s.speedMul * (1 - RAIN.wade * wade); if (s.down) sp = SPEED.crawl;
+  sp *= s.speedMul * (1 - RAIN.wade * wade) * (fz < 0 && s.ride <= 0 ? MOVE.back : 1); if (s.down) sp = SPEED.crawl;
   let tx = 0, tz = 0;
   if (moving) { const l = Math.hypot(fx, fz), sn = Math.sin(yaw), cs = Math.cos(yaw); /* yaw 0 looks down +z */ tx = (sn * fz - cs * fx) / l * sp; tz = (cs * fz + sn * fx) / l * sp; s.yaw = Math.atan2(tx, tz); }
-  const k = 1 - Math.exp(-(s.ground ? 13 : 3.5) * dt); s.vx += (tx - s.vx) * k; s.vz += (tz - s.vz) * k;
+  // the first step comes at once, and a body still takes a moment to reach a sprint, to turn round in one, and to stop
+  const ex = tx - s.vx, ez = tz - s.vz, e = Math.sqrt(ex * ex + ez * ez), k = 1 - Math.exp(-(s.ground ? 13 : 3.5) * dt), most = (s.ground ? (moving ? MOVE.gain : MOVE.stop) : MOVE.air) * dt, g = e * k > most ? most / e : k; s.vx += ex * g; s.vz += ez * g;
   if (s.ride > 0) s.ride = Math.max(0, s.ride - dt);
   if (sprint) { s.stamina -= STAMINA.drain * dt; if (s.stamina <= 0) { s.stamina = 0; s.tired = true; } } else { s.stamina = Math.min(STAMINA.max, s.stamina + (moving ? STAMINA.regen : STAMINA.regenStill) * dt); if (s.stamina > 25) s.tired = false; }
   if (b & BTN.jump && s.ground && !crouch && s.ride <= 0 && s.stamina > STAMINA.jump) { s.vy = JUMP_SPEED; s.ground = false; s.stamina -= STAMINA.jump; }

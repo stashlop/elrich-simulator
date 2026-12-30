@@ -23,6 +23,8 @@ export class EventDirector {
     whisper: () => { if (this.m.haunt.phase < 2) return false; const m = this.m, q = this.behind(3); if (!q) return false; m.ev(q.f, { k: 'sfx', s: 'whisper', x: q.x, z: q.z }); m.ev(q.f, { k: 'whisper', text: pick([`${q.f.name}...`, 'Peeche dekho.', 'He is not lost. You are.', 'Why did you leave him at the station?', 'One of you is not a friend.']) }); return true; },
     called: () => { const m = this.m; if (m.haunt.phase < 2 || m.haunt.here) return false; const q = this.behind(15); return !!q && m.haunt.parrot(q.f, q.x, q.z); },
     steps: () => { const q = this.behind(6); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'steps', x: q.x, z: q.z }); return true; },
+    shutter: () => { const q = this.behind(11); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'shutter', x: q.x, z: q.z }); return true; },
+    pebble: () => { const q = this.behind(5); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'stone', x: q.x, z: q.z }); return true; },
     crying: () => { const q = this.behind(22); if (!q) return false; this.m.ev(q.f, { k: 'sfx', s: 'crying', x: q.x, z: q.z }); return true; },
     dogs: () => { const m = this.m; m.toFriends({ k: 'sfx', s: 'howl' }); m.toFriends({ k: 'toast', text: 'Every dog in the street starts howling. Then all of them stop.', tone: 'info' }); return true; },
     train: () => { this.m.toFriends({ k: 'announce', text: pick(['Attention please. The train on platform number two does not stop here any more.', 'Passengers are requested not to answer when somebody calls their name.', 'One passenger is waiting on platform number three. There is no platform number three.']) }); return true; },

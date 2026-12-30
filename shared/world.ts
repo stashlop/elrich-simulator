@@ -75,7 +75,7 @@ export const PROP_BOX: Record<string, [number, number, number]> = { // length(x 
   car_hatch: [4.0, 1.8, 1.45], car_sedan: [4.4, 1.8, 1.4], car_suv: [4.5, 1.9, 1.75], car_taxi: [4.4, 1.8, 1.5], covered_car: [4.4, 1.85, 1.4], truck: [6.4, 2.3, 2.7], bus: [9.5, 2.5, 3.0],
   auto: [2.7, 1.35, 1.72], scooter: [1.8, 0.65, 1.05], scooter_b: [1.8, 0.65, 1.05], motorcycle: [2.0, 0.7, 1.05],
   crates: [1.6, 1.1, 1.05], drum: [1.3, 1.3, 1.5], bin: [1.9, 0.75, 1.0], lamp: [0.24, 0.24, 6], pole: [0.34, 0.34, 8], tree: [0.6, 0.6, 5], palm: [0.44, 0.44, 7], barrier: [1.5, 0.6, 0.85],
-  bench: [1.3, 0.55, 0.48], utility: [0.9, 0.55, 1.4], bricks: [1.8, 1.0, 0.95], pipe: [2.6, 1.3, 1.25], handcart: [2.2, 1.2, 0.95], signal: [0.26, 0.26, 4.5], bushes: [2.4, 1.3, 1.1], chairs: [0.6, 0.6, 0.8], signboard: [2.4, 0.2, 3], swings: [3.4, 1.6, 2.3], slide: [3.6, 0.9, 1.9], pot: [0.4, 0.4, 0.5],
+  bench: [1.3, 0.55, 0.48], utility: [0.9, 0.55, 1.4], bricks: [1.8, 1.0, 0.95], pipe: [2.6, 1.3, 1.25], handcart: [2.2, 1.2, 0.95], signal: [0.26, 0.26, 4.5], bushes: [2.4, 1.3, 1.1], chairs: [0.6, 0.6, 0.8], signboard: [2.4, 0.2, 3], shrine: [1.8, 1.8, 2.6], swings: [3.4, 1.6, 2.3], slide: [3.6, 0.9, 1.9], pot: [0.4, 0.4, 0.5],
 };
 const SEE_THROUGH = new Set(['lamp', 'pole', 'tree', 'palm', 'bench', 'scooter', 'scooter_b', 'motorcycle', 'signal', 'chairs', 'signboard', 'pot', 'handcart', 'swings', 'slide']);
 const NO_COLLIDE = new Set(['chairs', 'pot', 'trash', 'boxes', 'bushes_deco', 'gas', 'planter']);
@@ -88,42 +88,43 @@ export class World {
   spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }, { x: 54, z: -28.6, yaw: -0.4 }] };
   /** Traffic police cameras on the signal posts of the main road. */
   readonly cctv = SIGNALS.map((x, id) => ({ id, x: x - 5.4, z: -9.2 }));
+  /** Small temples by the road, each with a bell. */
+  shrines: { id: number; x: number; z: number; r: number }[] = [];
   private cells = new Map<number, number[]>();
   private rng: Rng;
 
   constructor(seed = WORLD_SEED) {
     this.rng = new Rng(seed);
-    this.makeRoads(); this.makeStation(); this.makeBlocks(); this.makeStreetFurniture();
-    this.boxes.forEach((b, i) => this.index(b, i));
+    this.makeRoads(); this.makeStation(); this.makeBlocks(); this.makeStreetFurniture(); this.makeShrines();
+    this.boxes.forEach((b, i) => this.index(b, i)); this.seen = new Uint32Array(this.boxes.length); this.shot = new Uint32Array(this.boxes.length);
   }
 
   // ---------- spatial queries ----------
   private key(cx: number, cz: number) { return (cx + 64) * 4096 + (cz + 512); }
   private index(b: Box, i: number) { for (let cx = Math.floor(b.x0 / 12); cx <= Math.floor(b.x1 / 12); cx++) for (let cz = Math.floor(b.z0 / 12); cz <= Math.floor(b.z1 / 12); cz++) { const k = this.key(cx, cz); const c = this.cells.get(k); if (c) c.push(i); else this.cells.set(k, [i]); } }
-  private seen = new Set<number>();
+  /** The last question each box was looked at for, so that none is looked at twice. */
+  private seen = new Uint32Array(0); private shot = new Uint32Array(0); private asked = 0;
   near(x: number, z: number, r: number, fn: (b: Box) => void) {
-    this.seen.clear();
+    const S = this.seen, q = ++this.asked;
     for (let cx = Math.floor((x - r) / 12); cx <= Math.floor((x + r) / 12); cx++) for (let cz = Math.floor((z - r) / 12); cz <= Math.floor((z + r) / 12); cz++) {
       const c = this.cells.get(this.key(cx, cz)); if (!c) continue;
-      for (const i of c) if (!this.seen.has(i)) { this.seen.add(i); const b = this.boxes[i]; if (b.x1 > x - r && b.x0 < x + r && b.z1 > z - r && b.z0 < z + r) fn(b); }
+      for (const i of c) if (S[i] !== q) { S[i] = q; const b = this.boxes[i]; if (b.x1 > x - r && b.x0 < x + r && b.z1 > z - r && b.z0 < z + r) fn(b); }
     }
   }
   /** Fraction (0..1) along the segment where it first meets a box, or 1 when clear. */
   raycast(ax: number, ay: number, az: number, bx: number, by: number, bz: number, sight = true): number {
-    const dx = bx - ax, dy = by - ay, dz = bz - az; let best = 1; const done = new Set<number>();
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 6));
-    for (let s = 0; s <= steps; s++) {
-      const px = ax + dx * s / steps, pz = az + dz * s / steps;
-      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-        const c = this.cells.get(this.key(Math.floor(px / 12) + ox, Math.floor(pz / 12) + oz)); if (!c) continue;
-        for (const i of c) {
-          if (done.has(i)) continue; done.add(i); const b = this.boxes[i]; if (sight && b.see) continue;
-          let t0 = 0, t1 = best;
-          const ax_ = (o: number, d: number, lo: number, hi: number) => { if (Math.abs(d) < 1e-9) return o > lo && o < hi; let a = (lo - o) / d, c2 = (hi - o) / d; if (a > c2) [a, c2] = [c2, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c2); return t0 <= t1; };
-          if (ax_(ax, dx, b.x0, b.x1) && ax_(ay, dy, b.y0, b.y1) && ax_(az, dz, b.z0, b.z1) && t0 < best) best = t0;
-        }
+    const dx = bx - ax, dy = by - ay, dz = bz - az, S = this.shot, q = ++this.asked, C = 12; let best = 1;
+    // from one 12 m square of the town to the next, along the line
+    let cx = Math.floor(ax / C), cz = Math.floor(az / C); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, wx = dx ? C / Math.abs(dx) : Infinity, wz = dz ? C / Math.abs(dz) : Infinity; let nx = dx ? ((dx > 0 ? (cx + 1) * C - ax : ax - cx * C) / Math.abs(dx)) : Infinity, nz = dz ? ((dz > 0 ? (cz + 1) * C - az : az - cz * C) / Math.abs(dz)) : Infinity, at = 0;
+    while (at <= best) {
+      const c = this.cells.get(this.key(cx, cz)); if (c) for (const i of c) {
+        if (S[i] === q) continue; S[i] = q; const b = this.boxes[i]; if (sight && b.see) continue; let t0 = 0, t1 = best, u: number, v: number;
+        if (Math.abs(dx) < 1e-9) { if (ax <= b.x0 || ax >= b.x1) continue; } else { u = (b.x0 - ax) / dx; v = (b.x1 - ax) / dx; if (u > v) { t0 = Math.max(t0, v); t1 = Math.min(t1, u); } else { t0 = Math.max(t0, u); t1 = Math.min(t1, v); } if (t0 > t1) continue; }
+        if (Math.abs(dy) < 1e-9) { if (ay <= b.y0 || ay >= b.y1) continue; } else { u = (b.y0 - ay) / dy; v = (b.y1 - ay) / dy; if (u > v) { t0 = Math.max(t0, v); t1 = Math.min(t1, u); } else { t0 = Math.max(t0, u); t1 = Math.min(t1, v); } if (t0 > t1) continue; }
+        if (Math.abs(dz) < 1e-9) { if (az <= b.z0 || az >= b.z1) continue; } else { u = (b.z0 - az) / dz; v = (b.z1 - az) / dz; if (u > v) { t0 = Math.max(t0, v); t1 = Math.min(t1, u); } else { t0 = Math.max(t0, u); t1 = Math.min(t1, v); } if (t0 > t1) continue; }
+        if (t0 < best) best = t0;
       }
-      if (best < 1 && best < (s - 2) / steps) break;
+      if (nx < nz) { at = nx; nx += wx; cx += sx; } else { at = nz; nz += wz; cz += sz; } if (at > 1) break;
     }
     return best;
   }
@@ -337,6 +338,17 @@ export class World {
     for (let k = 0, t = 0; k < n && t < 60; t++) { const kind = r.pick(kinds), x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 1.5, z1 - 1.5), d = PROP_BOX[kind]; const ox = x, oz = z + d[1] / 2 + 0.75; if (!this.free(ox, oz, 0.45, 0.4)) continue; if (this.prop(kind, x, z, 0)) { this.hide(kind, L[kind], x, z, ox, oz); k++; } }
   }
 
+  /** Placed last, wherever there is room next to a road, so that nothing else in the town moves. They face the road, or away from it where a wall stands in between. */
+  private makeShrines() {
+    for (const [x, z] of [[134, 143], [300, -85], [400, -14], [470, 85], [612, 13], [700, -84], [812, 12], [908, -12], [1012, -82], [1096, 12], [1168, -84], [1196, 66]]) {
+      const road = LONG.reduce((p, q, i) => (Math.abs(q - z) < Math.abs(LONG[p] - z) ? i : p), 0), to = Math.sign(LONG[road] - z); let best: [number, number, number] | null = null, m = 26;
+      for (const s of [to, -to]) for (let a = -26; a <= 26; a += 0.5) for (let b = -4; b <= 4; b += 0.5) {
+        const X = x + a, Z = z + b, d = Math.hypot(a, b * 2) + (s === to ? 0 : 6), off = Math.abs(Z - LONG[road]) - LONG_W[road] / 2; if (d >= m || off < 1.7 || CROSS.some(c => Math.abs(c - X) < CROSS_W / 2 + 2.2) || !this.free(X, Z, 1, 1, 0.75) || !this.free(X, Z + s * 2.3, 0.9, 1, 0.2)) continue;
+        const by = (l: { x: number; z: number }[], r: number) => l.some(h => Math.hypot(h.x - X, h.z - Z) < r); if (by(this.hides.map(h => ({ x: h.ox, z: h.oz })), 3.4) || by(this.autos, 5) || by(this.stalls, 3.2) || by(this.cctv, 5)) continue; m = d; best = [X, Z, s];
+      }
+      if (!best) continue; const [X, Z, s] = best, r = s > 0 ? -Math.PI / 2 : Math.PI / 2; this.prop('shrine', X, Z, r, true); this.shrines.push({ id: this.shrines.length, x: X, z: Z, r });
+    }
+  }
   private makeStreetFurniture() {
     const r = this.rng;
     // main-road divider with gaps at every junction

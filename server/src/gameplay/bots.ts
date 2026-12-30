@@ -7,13 +7,14 @@ import { LADY, STILL } from '../../../shared/types';
 import type { Match, MPlayer } from './Match';
 
 type Plan = Generator<Float32Array, Float32Array>;
-export interface BotBrain { field: Float32Array | null; plan: Plan | null; extra: number; until: number; stuck: number; lx: number; lz: number; side: number; tx: number; tz: number; spot: number; spotUntil: number; done: number[]; react: number }
-export const newBrain = (): BotBrain => ({ field: null, plan: null, extra: 0, until: 0, stuck: 0, lx: 0, lz: 0, side: 1, tx: 1e9, tz: 1e9, spot: -1, spotUntil: 0, done: [], react: 0 });
+export interface BotBrain { field: Float32Array | null; plan: Plan | null; extra: number; until: number; stuck: number; lx: number; lz: number; side: number; tx: number; tz: number; spot: number; spotUntil: number; done: number[]; react: number; /** When they may call out again, and how long the leader has been waiting. */ said: number; waited: number }
+export const newBrain = (): BotBrain => ({ field: null, plan: null, extra: 0, until: 0, stuck: 0, lx: 0, lz: 0, side: 1, tx: 1e9, tz: 1e9, spot: -1, spotUntil: 0, done: [], react: 0, said: 0, waited: 0 });
 /** Route planning is spread over ticks: one long calculation would make the whole server miss a beat. */
 const RINGS = 40;
 
 export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: number } {
-  const s = p.st; let btn = 0, yaw = p.camYaw; if (s.frozen || s.down) return { b: 0, yaw };
+  const s = p.st; let btn = 0, yaw = p.camYaw; const call = (i: number, pause = 28) => { if (b.said > m.t || m.botSaid > m.t) return; b.said = m.t + pause * (0.8 + Math.random() * 0.5); m.botSaid = m.t + 7; m.chat(p.id, i); };
+  if (s.down === 1 && p.bleed < 57 && !p.help) call(2, 16); if (s.frozen || s.down) return { b: 0, yaw };
   const moved = Math.hypot(s.x - b.lx, s.z - b.lz), trying = (p.b & BTN.fwd) !== 0; b.stuck = moved < 0.03 && trying ? b.stuck + 1 : Math.max(0, b.stuck - 2); b.lx = s.x; b.lz = s.z;
   const gap = (q: { x: number; z: number }) => Math.hypot(q.x - s.x, q.z - s.z), tap = () => (p.b & BTN.interact ? 0 : BTN.interact);
   const go = (x: number, z: number) => { yaw = Math.atan2(x - s.x, z - s.z); btn |= BTN.fwd; if (b.stuck > 12) { yaw += b.side * 1.3; if (b.stuck % 24 === 13) btn |= BTN.jump; if (b.stuck > 50) { b.side *= -1; b.stuck = 0; } } };
@@ -29,7 +30,8 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
   // the anomaly in plain sight: light on it, a flash when it comes close, and away if that is not enough
   // They see what is in front of them, need a moment to understand it, and their hands shake.
   const H = m.haunt, at = Math.atan2(H.st.x - s.x, H.st.z - s.z), d = gap(H.st); if (H.mode !== 'mimic' && H.shows(p) && d < 17 && (b.react > 0 || d < 3.5 || Math.abs(angDiff(at, p.camYaw)) < 0.9)) {
-    b.react += 1 / 30; if (b.react < 1) return { b: p.b & BTN.fwd, yaw }; if (!p.torch) m.action(p.id, { a: 'torch' });
+    b.react += 1 / 30; if (b.react < 1) return { b: p.b & BTN.fwd, yaw }; if (b.react < 1.04) { const back = m.up.find(f => !f.bot && gap(f.st) < 26 && Math.abs(angDiff(Math.atan2(H.st.x - f.st.x, H.st.z - f.st.z), f.camYaw)) > 1.5 && Math.hypot(H.st.x - f.st.x, H.st.z - f.st.z) < 18); call(back ? 1 : H.mode === 'hunt' ? (H.target === p ? 6 : 4) : 7); }
+    if (H.mode === 'hunt' && H.target === p) { const T = m.world.shrines.find(q => gap(q) < 17 && (m.bells.get(q.id) ?? 0) <= m.t && Math.hypot(q.x - H.st.x, q.z - H.st.z) > 3); if (T) { if (m.nearShrine(p)) return { b: tap(), yaw: Math.atan2(T.x - s.x, T.z - s.z) }; walk(T.x + Math.cos(T.r) * 1.7, T.z - Math.sin(T.r) * 1.7, true); return { b: btn, yaw }; } } if (!p.torch) m.action(p.id, { a: 'torch' });
     if (d < 5 && H.mode === 'hunt' && Math.random() < 0.03 && p.flashCd < m.t && d < FLASH.range && Math.abs(angDiff(at, p.camYaw)) < 0.3) m.action(p.id, { a: 'flash' });
     if (d < 4 && H.stunned < m.t && H.target === p && H.anger > 0.35) { go(s.x + (s.x - H.st.x), s.z + (s.z - H.st.z)); return { b: btn | BTN.sprint, yaw }; } return { b: d < 9 ? BTN.back : 0, yaw: at + Math.sin(m.t * 2.3 + m.friends.indexOf(p) * 2) * 0.42 };
   } b.react = Math.max(0, b.react - 1 / 60);
@@ -47,12 +49,12 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
 
   const E = m.lost, people = m.up.filter(f => !f.bot);
   if (E.found) {
-    if (E.leader === p) { const far = people.filter(f => gap(f.st) > 25 && gap(f.st) < 160); if (far.length) return { b: 0, yaw: Math.atan2(far[0].st.x - s.x, far[0].st.z - s.z) }; if (m.atDoor(p)) return { b: m.waiting().length ? 0 : tap(), yaw }; const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
+    if (E.leader === p) { /* nobody is left behind, unless they do not come */ const far = m.friends.filter(f => f !== p && f.connected && f.st.down < 2 && gap(f.st) > 24 && gap(f.st) < 170); b.waited = far.length ? b.waited + 1 / 30 : Math.max(0, b.waited - 1 / 15); if (far.length && b.waited < 50) return { b: 0, yaw: Math.atan2(far[0].st.x - s.x, far[0].st.z - s.z) }; if (m.atDoor(p)) return { b: m.waiting().length ? 0 : tap(), yaw }; const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
     if (!E.leader) { if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }
     if (m.home(E.leader) && !m.home(p)) { const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
     const q = E.leader.st; if (gap(q) > 5 + m.friends.indexOf(p)) walk(q.x, q.z, gap(q) > 14); else yaw = q.yaw + Math.sin(m.t * 0.7 + p.id.length + m.friends.indexOf(p) * 2) * 1.6; return { b: btn, yaw };
   }
-  if (p.seesUntil > m.t && m.alert > 60) { if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }
+  if (p.seesUntil > m.t && m.alert > 60) { call(0, 40); if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }
   // one of them stays close to a person, so that nobody who plays alone is left lying there
   const bots = m.up.filter(f => f.bot), mate = people.sort((a, c) => gap(a.st) - gap(c.st))[0]; if (mate && bots[0] === p) { if (gap(mate.st) > 6) walk(mate.st.x, mate.st.z, gap(mate.st) > 14); else yaw = mate.camYaw + Math.PI + Math.sin(m.t * 0.6) * 1.4; return { b: btn, yaw }; }
   // look behind things around the last known place, wider and wider as that news gets older

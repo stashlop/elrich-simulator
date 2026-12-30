@@ -8,10 +8,10 @@ const NEVER = 95;
 
 /** Elrich, whom nobody plays. Lost and scared, he goes from one hiding place to the next until somebody takes his hand; from then on he follows. */
 export class Lost {
-  readonly body: Body; leader: MPlayer | null = null; /** The motorbike he sits on, behind whoever leads him, or -1. */ on = -1; found = false; bubble: { text: string; until: number } | null = null; private until: number; private spot = -1; private used: number[] = []; private alone = 0; private shy = 0; private near = 0;
+  readonly body: Body; leader: MPlayer | null = null; /** The motorbike he sits on, behind whoever leads him, or -1. */ on = -1; found = false; bubble: { text: string; until: number } | null = null; private until: number; private spot = -1; private used: number[] = []; private alone = 0; private shy = 0; private near = 0; /** Metres until something falls out of his bag. */ private loses = -1;
   constructor(private m: Match) {
     // well on his way already when the search begins, always in some hiding place
-    const D0 = m.D0, ok = m.world.hides.filter(h => { const d = m.nav.distAt(m.field, h.ox, h.oz); return d > D0 * 0.45 && d < D0 * 0.72; }), h = pick(ok.length ? ok : m.world.hides); this.body = new Body(m, h.ox, h.oz); this.enter(h.id); this.until = 18 + Math.random() * 14;
+    const D0 = m.D0, ok = m.world.hides.filter(h => { const d = m.nav.distAt(m.field, h.ox, h.oz); return d > D0 * 0.45 && d < D0 * 0.72; }), h = pick(ok.length ? ok : m.world.hides); this.body = new Body(m, h.ox, h.oz); this.enter(h.id); this.until = 18 + Math.random() * 14; m.clues.lay(h.id);
   }
   get st() { return this.body.st; }
   /** Where he is for the record: in front of the hiding place, not inside it. */
@@ -24,7 +24,7 @@ export class Lost {
   private choose(far = false) {
     const { m } = this, s = this.at, now = m.nav.distAt(m.field, s.x, s.z); let best = -1e9; this.spot = -1;
     for (const h of m.world.hides) { const d = Math.hypot(h.ox - s.x, h.oz - s.z); if (d < (far ? 70 : 40) || d > 150 || this.used.includes(h.id)) continue; const left = m.nav.distAt(m.field, h.ox, h.oz); if (left > 1e8 || left < NEVER) continue; const q = Math.random() * 70 - Math.abs(now - left - (now < NEVER + 90 ? -40 : 30)) + (far ? Math.min(60, ...m.up.map(f => Math.hypot(f.st.x - h.ox, f.st.z - h.oz))) * 2 : 0); if (q > best) { best = q; this.spot = h.id; } }
-    if (this.spot < 0) { this.used = []; this.until = m.t + 5; }
+    if (this.spot < 0) { this.used = []; this.until = m.t + 5; } else this.loses = 9 + Math.random() * 20;
   }
   /** Behind his leader on a motorbike, for as long as they ride it. */
   private riding(L: MPlayer | null): boolean {
@@ -48,7 +48,7 @@ export class Lost {
     const f = m.up.find(q => q.seesUntil > m.t && Math.hypot(q.st.x - s.x, q.st.z - s.z) < 9); if (f && this.shy < 6 && danger > 16) { this.shy += 1 / 30; body.look(f.st.x, f.st.z); this.say(pick(['Who is that?', 'Are you... real?', 'Say my name!'])); return; } if (!f) this.shy = Math.max(0, this.shy - 1 / 60);
     if (this.spot < 0) { this.choose(); if (this.spot < 0) return body.still(); }
     // close enough: some entrances are too narrow to stand right in front of
-    const h = m.world.hides[this.spot], d = Math.hypot(h.ox - s.x, h.oz - s.z); this.near = d < 4.5 ? this.near + 1 / 30 : 0; if (d < 1.3 || this.near > 4) return this.enter(this.spot); if (!body.go(h.ox, h.oz, danger < 30 ? 5 : 1.55, 260)) this.spot = -1;
+    const h = m.world.hides[this.spot], d = Math.hypot(h.ox - s.x, h.oz - s.z); this.near = d < 4.5 ? this.near + 1 / 30 : 0; if (d < 1.3 || this.near > 4) return this.enter(this.spot); const px = s.x, pz = s.z; if (!body.go(h.ox, h.oz, danger < 30 ? 5 : 1.55, 260)) this.spot = -1; else if (this.loses > 0 && (this.loses -= Math.hypot(s.x - px, s.z - pz)) <= 0) m.clues.drop(s.x, s.z, h.id);
   }
   reachable(p: MPlayer) { const s = this.st; return s.hidden < 0 && this.on < 0 && this.leader !== p && Math.hypot(s.x - p.st.x, s.z - p.st.z) < REACH && this.m.world.raycast(p.st.x, p.st.y + 1.2, p.st.z, s.x, s.y + 0.9, s.z) >= 1; }
 }

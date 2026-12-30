@@ -23,7 +23,7 @@ export class Room {
     if (this.phase !== 'lobby') return { ok: false, error: 'This match has already started.' };
     if (this.humans.length >= 4) return { ok: false, error: 'This room is full (4 of 4).' };
     this.members = this.members.filter(b => !b.bot);
-    this.members.push({ id: m.id, name: m.name, look: m.look, token: m.token, role: null, ready: false, host: this.members.length === 0, connected: true, bot: false, leftAt: 0 }); this.sync(); return { ok: true, code: this.code };
+    this.members.push({ id: m.id, name: m.name, look: m.look, token: m.token, role: null, ready: false, host: this.members.length === 0, connected: true, bot: false, leftAt: 0 }); this.seatHost(); /* the host may have dropped out a moment ago */ this.sync(); return { ok: true, code: this.code };
   }
   remove(id: string) {
     const m = this.members.find(p => p.id === id); if (!m) return; this.members = this.members.filter(p => p !== m); this.match?.setConnected(id, false);
