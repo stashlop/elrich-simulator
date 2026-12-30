@@ -32,6 +32,8 @@ const SKY: Record<TimeOfDay, { hdr: string; sun: string; si: number; env: number
   night: { hdr: 'qwantani_night_puresky', sun: '#8fa9e0', si: 0.2, env: 0.07, exp: 1.05, fog: '#0a0907', fogD: 0.0135, bg: 0.045, lit: 1.3, hemi: 0.08, elev: 0.9 },
   monsoon: { hdr: 'qwantani_night_puresky', sun: '#8fa9e0', si: 0.14, env: 0.08, exp: 1.08, fog: '#171914', fogD: 0.017, bg: 0.045, lit: 1.3, hemi: 0.13, elev: 0.9, back: '#1b1d19' },
 };
+/** The sky the game opens with. */
+export const NIGHT_SKY = SKY.night.hdr;
 /** Compass bearing of the sun: low over the rooftops to the walker's right, lighting the station front, never straight in the walker's eyes. */
 const SUN_AZ = 1.12;
 reachOnly();

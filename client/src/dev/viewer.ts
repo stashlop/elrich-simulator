@@ -5,7 +5,7 @@ import { World } from '../../../shared/world';
 import { ANIM } from '../../../shared/constants';
 import type { TimeOfDay } from '../../../shared/types';
 import { Assets } from '../assets/Assets';
-import { Engine } from '../game/Engine';
+import { NIGHT_SKY, Engine } from '../game/Engine';
 import { makeMaterials } from '../world/materials';
 import { PropLibrary } from '../world/props';
 import { CAR_COL, City } from '../world/City';
@@ -17,7 +17,7 @@ import { Ghost } from '../characters/Ghost';
 import { FACES, npcLook, PEOPLE } from '../characters/looks';
 
 export async function viewer(canvas: HTMLCanvasElement) {
-  const a = new Assets(); await a.loadAll();
+  const a = new Assets(); await a.loadAll(NIGHT_SKY);
   const e = new Engine(canvas, a), mats = makeMaterials(a), lib = new PropLibrary(a, mats), w = new World(), amb = new Ambient(w);
   const city = new City(w, mats, lib), tr = new Traffic(amb, lib, mats as unknown as Record<string, THREE.Material>, a), crowd = new Crowd(a, amb);
   e.scene.add(city.root, tr.root, crowd.root); tr.night = true; await e.setTime('night', mats);

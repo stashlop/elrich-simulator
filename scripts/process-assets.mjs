@@ -1,6 +1,6 @@
 // Converts the raw download cache into optimised, game-ready assets in public/assets.
 // usage: node scripts/process-assets.mjs [anims|props|pizza|textures|audio]
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, resample, weld, simplify, textureCompress, meshopt, join, flatten } from '@gltf-transform/functions';
@@ -68,7 +68,7 @@ async function audio() {
   for (const [s, n] of [['click_003', 'ui_click'], ['select_002', 'ui_hover'], ['confirmation_002', 'notify'], ['error_004', 'error'], ['question_003', 'mark'], ['maximize_006', 'spotted'], ['drop_002', 'stone'], ['open_002', 'open'], ['close_002', 'close'], ['bong_001', 'bong']]) cp('interface', new RegExp(s + '\\.ogg$'), n + '.ogg');
   cp('tension', /Tension\.mp3$/, 'music_chase.mp3'); cp('tabla', /\.mp3$/, 'music_menu.mp3'); cp('creeping', /\.mp3$/i, 'music_sneak.mp3'); for (const [a, b] of [['Horn', 'horn'], ['Engine_Loop', 'car'], ['Engine_Start_Up', 'start'], ['Door_Close', 'door']]) cp('carpack', new RegExp(`Car_${a}\\.ogg$`), b + '.ogg'); cp('heavy', /\.ogg$/, 'heavy.ogg'); cp('rain', /(^|[\\/])2\.ogg$/, 'rain.ogg'); cp('crickets', /\.mp3$/, 'crickets.mp3'); for (let i = 0; i < 6; i++) { cp('footsteps', new RegExp(`^footsteps.gravel.${i}\\.ogg$`), `grit${i}.ogg`); if (i < 5) cp('footsteps', new RegExp(`^footsteps.water.${i}\\.ogg$`), `wet${i}.ogg`); if (i < 3) cp('growl', new RegExp(`(^|[\\\\/])${i}\\.ogg$`), `growl${i}.ogg`); }
   shrinkWav(find('breath', /\.wav$/)[0], D + 'breath.wav', 4, 22050, 0.8); cp('doorbell', /\.ogg$/, 'doorbell.ogg'); cp('crowd', /\.ogg$/, 'crowd.ogg'); cp('traffic', /\.ogg$/, 'traffic.ogg'); cp('oldphone', /\.mp3$/, 'ring.mp3'); cp('putput', /\.mp3$/, 'auto.mp3');
-  shrinkWav(find('dogbark', /mono\.wav$/)[0], D + 'dog.wav', 3); shrinkWav(find('victory', /\.wav$/)[0], D + 'victory.wav', 9, 32000); shrinkWav(find('trainhorn', /\.wav$/)[0], D + 'trainhorn.wav', 4); shrinkWav(find('ring', /\.wav$/)[0], D + 'chirp.wav', 4); shrinkWav(find('engine0', /\.wav$/)[0], D + 'engine.wav', 5);
+  const ogg = n => { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${D}${n}.wav`, '-c:a', 'libvorbis', '-q:a', '5', `${D}${n}.ogg`]); fs.rmSync(`${D}${n}.wav`); }; shrinkWav(find('dogbark', /mono\.wav$/)[0], D + 'dog.wav', 3); shrinkWav(find('victory', /\.wav$/)[0], D + 'victory.wav', 9, 32000); shrinkWav(find('trainhorn', /\.wav$/)[0], D + 'trainhorn.wav', 4); shrinkWav(find('ring', /\.wav$/)[0], D + 'chirp.wav', 4); ['dog', 'victory', 'trainhorn', 'chirp'].forEach(ogg); shrinkWav(find('engine0', /\.wav$/)[0], D + 'engine.wav', 5);
   console.log(fs.readdirSync(D).map(f => f + ' ' + size(D + f)).join('  '));
 }
 const all = { anims, props, pizza, textures, audio }; const pick = process.argv.slice(2);

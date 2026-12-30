@@ -16,11 +16,15 @@ export class Assets {
   anisotropy = 8; failed: string[] = []; /** For phones: every picture at half its width and height, which takes a quarter of the memory. */ half = false;
   onProgress: (p: number, what: string) => void = () => {};
 
-  constructor() { let max = 0; this.manager.onProgress = (url, a, b) => { max = Math.max(max, a / Math.max(b, 50)); this.onProgress(max, url.split('/').pop()!); }; this.manager.onError = u => { this.failed.push(u); console.error('[assets] failed', u); }; }
+  private loading = false; private waiting: (() => void)[] = [];
+  /** Waits until everything asked for so far has come, but no longer than that. */
+  idle(ms: number) { return new Promise<void>(go => { if (!this.loading) return go(); this.waiting.push(go); setTimeout(go, ms); }); }
+  constructor() { let max = 0; this.manager.onStart = () => { this.loading = true; }; this.manager.onLoad = () => { this.loading = false; for (const f of this.waiting.splice(0)) f(); }; this.manager.onProgress = (url, a, b) => { max = Math.max(max, a / Math.max(b, 50)); this.onProgress(max, url.split('/').pop()!); }; this.manager.onError = u => { this.failed.push(u); console.error('[assets] failed', u); }; }
 
-  async loadAll() {
+  /** Everything the menu cannot do without, and that sky. */
+  async loadAll(sky: string) {
     const model = async (n: string) => { try { this.models.set(n, await this.gl.loadAsync(BASE + 'models/' + n + '.glb')); await this.small(this.models.get(n)!); } catch (e) { console.error('[assets] model', n, e); } };
-    await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; })]));
+    await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; }), this.hdri(sky).then(() => {})]));
     if (!['people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].every(n => this.models.has(n)) || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
     relaxStance(this.clips, this.models.get('people_m')!.scene);
   }

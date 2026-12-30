@@ -14,7 +14,7 @@ import * as S from '../ui/screens';
 import { Explore } from './Explore';
 import { GameSession } from './GameSession';
 import type { Gpu } from './gpu';
-import { QUALITY_NAME } from './Engine';
+import { NIGHT_SKY, QUALITY_NAME } from './Engine';
 import { Input } from './Input';
 import { prefs, savePrefs, type Solo } from './prefs';
 import { LobbyScene, MenuScene, Stage } from './Stage';
@@ -30,7 +30,7 @@ export class App {
   async run(canvas: HTMLCanvasElement) {
     this.ui.append(this.tips, h('div.turn', null, h('i', { 'aria-hidden': 'true' }), h('b', null, 'Turn your phone sideways'), h('span', null, 'The night goes on while you do.'))); if (!prefs.name) savePrefs({ name: 'Player' + (100 + Math.floor(Math.random() * 900)) }); const load = F.loadingScreen(); this.show(load.root); const assets = new Assets(); assets.half = handheld && !(prefs.gpuTold && (prefs.quality === 'high' || prefs.quality === 'ultra')); assets.onProgress = p => load.set(p * 0.8);
     try {
-      await assets.loadAll(); load.set(0.82, 'Building the town'); await new Promise(r => setTimeout(r, 30)); this.stage = new Stage(canvas, assets, this.audio); await this.stage.setTime('night'); load.set(0.9, 'Opening the shops'); await this.stage.settle(25, 0, p => load.set(0.9 + p * 0.06)); load.set(0.97, 'Switching on the lights'); this.menu = new MenuScene(this.stage); this.stage.crowd.rehearse(); await this.stage.engine.warm();
+      await assets.loadAll(NIGHT_SKY); load.set(0.82, 'Building the town'); await new Promise(r => setTimeout(r, 30)); this.stage = new Stage(canvas, assets, this.audio); await this.stage.setTime('night'); load.set(0.9, 'Opening the shops'); await this.stage.settle(25, 0, p => load.set(0.9 + p * 0.06)); load.set(0.97, 'Switching on the lights'); this.menu = new MenuScene(this.stage); this.stage.crowd.rehearse(); await Promise.all([this.stage.engine.warm(), assets.idle(5000)]); this.audio.load();
     } catch (e) { console.error(e); this.show(S.errorScreen('The game could not load', e instanceof Error ? e.message : 'Something went wrong while loading. WebGL 2 is required.', () => location.reload())); return; }
     this.map = new MapView(this.stage.world); this.input = new Input(canvas); this.input.onKey = c => this.key(c); this.input.onClick = b => { this.game?.click(b); this.tour?.click(b); }; this.input.onLock = l => { if (this.book) { this.wasLocked = l; return; } if (!l && this.tour && !this.tour.mapOpen && this.wasLocked) this.setPause(true); if (!l && this.game && !this.game.result && !this.game.hud.mapOpen && !this.game.cinematic && this.wasLocked) this.setPause(true); this.wasLocked = l; };
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.show(S.errorScreen('Graphics stopped', 'Your graphics driver reset. Reload to return, your seat is kept for a minute.', () => location.reload())); });

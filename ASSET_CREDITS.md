@@ -73,19 +73,19 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 
 | File | Original | Creator | Licence | Changes |
 |---|---|---|---|---|
-| `dog.wav` | [dog barking mono](https://opengameart.org/content/dog-barking-mono) | HaelDB | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `dog.ogg` | [dog barking mono](https://opengameart.org/content/dog-barking-mono) | HaelDB | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `engine.wav` | [racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops) | domasx2 / qubodup | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `bong.ogg` `close.ogg` `error.ogg` `mark.ogg` `notify.ogg` `open.ogg` `spotted.ogg` `stone.ogg` `ui_click.ogg` `ui_hover.ogg` | [interface sounds](https://opengameart.org/content/interface-sounds) | Kenney | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `doorbell.ogg` | [doorbell ring](https://opengameart.org/content/doorbell-ring) | Flixberry Entertainment | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `crowd.ogg` | [crowd shoutingspeaking ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas | CC0 1.0 | Trimmed, levelled or re-encoded |
-| `chirp.wav` | [modern ringtone chirptone](https://opengameart.org/content/modern-ringtone-chirptone) | Zane Little Music | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `chirp.ogg` | [modern ringtone chirptone](https://opengameart.org/content/modern-ringtone-chirptone) | Zane Little Music | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `music_menu.mp3` | [electronic indian tabla tune](https://opengameart.org/content/electronic-indian-tabla-tune) | GoatBoy | CC0 1.0 | Trimmed, levelled or re-encoded |
-| `victory.wav` | [level complete](https://opengameart.org/content/level-complete) | dgrannum22 | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `victory.ogg` | [level complete](https://opengameart.org/content/level-complete) | dgrannum22 | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `ring.mp3` | [crank movie telephone ringtone](https://opengameart.org/content/crank-movie-telephone-ringtone) | cyberdyne | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `step0.ogg` `step1.ogg` `step2.ogg` `step3.ogg` `step4.ogg` `step5.ogg` | [fantozzis footsteps grasssand stone](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi (submitted by qubodup) | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `auto.mp3` | [generator loop](https://opengameart.org/content/generator-loop) | YCbCr | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `traffic.ogg` | [high traffic road sounds](https://opengameart.org/content/high-traffic-road-sounds) | IgnasD | CC0 1.0 | Trimmed, levelled or re-encoded |
-| `trainhorn.wav` | [steam whistle](https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 | Trimmed, levelled or re-encoded |
+| `trainhorn.ogg` | [steam whistle](https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `horn.ogg` `car.ogg` `start.ogg` `door.ogg` | [car sound effects pack low quality](https://opengameart.org/content/car-sound-effects-pack-low-quality) | GGBotNet | CC0 1.0 | Trimmed, levelled or re-encoded |
 | `heavy.ogg` | [engine loop heavy vehicletank](https://opengameart.org/content/engine-loop-heavy-vehicletank) | Nayckron | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Trimmed, levelled or re-encoded |
 | `rain.ogg` | [rain loopable](https://opengameart.org/content/rain-loopable) | Ylmir | CC0 1.0 | Trimmed, levelled or re-encoded |
