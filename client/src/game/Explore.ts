@@ -8,6 +8,7 @@ import { h, text } from '../ui/dom';
 import type { MapItem, MapView } from '../ui/MapView';
 import { Pad } from '../ui/Pad';
 import { Actor } from './Actor';
+import { Leap } from './Leap';
 import type { Input } from './Input';
 import { prefs } from './prefs';
 import type { Stage } from './Stage';
@@ -43,10 +44,10 @@ export class Explore {
     x = Math.max(8, Math.min(BOUNDS.x1 - 2, x)); z = Math.max(BOUNDS.z0 + 2, Math.min(BOUNDS.z1 - 2, z)); const open = (a: number, b: number) => { let ok = a > 7 && a < BOUNDS.x1 - 1 && Math.abs(b) < BOUNDS.z1 - 1; this.s.world.near(a, b, 0.5, q => { if (q.y1 > 0.3) ok = false; }); return ok; };
     for (let r = 0; r < 60; r += 0.75) for (let i = 0, n = Math.max(1, Math.ceil(r * 5)); i < n; i++) { const a = x + Math.cos(i / n * 6.283) * r, b = z + Math.sin(i / n * 6.283) * r; if (!open(a, b)) continue; Object.assign(this.st, { x: a, y: 0, z: b, vx: 0, vy: 0, vz: 0, ground: true }); this.prev.set(a, 0, b); void this.s.settle(a, b); return; }
   }
-  private storm = 8; private leapt = 0;
+  private storm = 8; private early = new Leap();
   update(dt: number) {
     if (this.s.engine.time === 'monsoon' && this.now > this.storm) { this.s.bolt(Math.random()); this.storm = this.now + RAIN.bolt[0] + Math.random() * (RAIN.bolt[1] - RAIN.bolt[0]); }
-    if (this.flying) return this.soar(dt); const s = this.s, st = this.st; this.now += dt; this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.lastB = this.mapOpen ? 0 : this.input.sample(); if (this.lastB & BTN.jump) this.leapt = 5; else if (this.leapt > 0 && --this.leapt) this.lastB |= BTN.jump; this.prev.set(st.x, st.y, st.z); st.stamina = 100; st.tired = false; stepPlayer(st, this.lastB, this.input.yaw, DT, s.world, 'runner', s.wade(st.x, st.y, st.z)); if (!st.ground) this.leapt = 0; }
+    if (this.flying) return this.soar(dt); const s = this.s, st = this.st; this.now += dt; this.acc += Math.min(dt, 0.25); while (this.acc >= DT) { this.acc -= DT; this.lastB = this.early.add(this.mapOpen ? 0 : this.input.sample()); const up = !st.ground; this.prev.set(st.x, st.y, st.z); st.stamina = 100; st.tired = false; stepPlayer(st, this.lastB, this.input.yaw, DT, s.world, 'runner', s.wade(st.x, st.y, st.z)); this.early.done(up, !st.ground, this.lastB); }
     const k = this.acc / DT, x = this.prev.x + (st.x - this.prev.x) * k, y = this.prev.y + (st.y - this.prev.y) * k, z = this.prev.z + (st.z - this.prev.z) * k, v = Math.hypot(st.vx, st.vz), low = !!(this.lastB & BTN.crouch), { yaw, pitch: p } = this.input, sn = Math.sin(yaw), cs = Math.cos(yaw), c = s.engine.camera, av = this.me.av;
     av.first(true); this.me.torch = this.torch; this.me.aim = { yaw, pitch: p + 0.03 }; this.me.yaw = yaw; this.me.place(x, y, z, yaw, !st.ground ? ANIM.jump : low ? (v > 0.4 ? ANIM.crouchWalk : ANIM.crouchIdle) : v < 0.4 ? ANIM.idle : v < 2.3 ? ANIM.walk : v < 5.4 ? ANIM.jog : ANIM.sprint, v, dt);
     this.eye += ((low ? 1.02 : 1.64) - (prefs.shake && st.ground ? 0.09 * sunk(x, z) : 0) - this.eye) * Math.min(1, dt * 14); const f = 0.1 + Math.min(0.12, v * 0.018), bob = prefs.shake && st.ground ? Math.min(0.03, v * 0.006) : 0, ph = av.motion.phase, side = -Math.cos((ph - 0.3) * 6.283) * bob * 0.7;
