@@ -21,6 +21,10 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new
+
+- **Spectators.** Four friends play, and up to four more can come into the room and watch. They look over the shoulder of any player and can talk to everybody.
+
 ## What's new in 2.1
 
 - **Smoother.** Each picture takes about a third less work for the processor, and the game no longer uses more memory with every match. The menu opens sooner, much sooner on a slow line, and after an update players only fetch what has really changed.
@@ -138,11 +142,21 @@ Choose **Monsoon** under Weather in the match settings or on the solo screen.
 
 ## Start a match
 
-1. Press **Create room**, then **Copy invite link**, and send it to one, two or three friends.
+1. Press **Create room**, then **Copy invite link**, and send it to your friends. Four can play. Whoever comes after that can [watch](#more-than-four-friends).
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
 **Play solo** is a match for one person. Pick a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
+
+### More than four friends
+
+Whoever joins a full room, or a match that has already begun, becomes a spectator. There are four places.
+
+- Spectators look over the shoulder of a player. A click shows the next one, on a phone the button **Next player**.
+- They see only what that player sees, so they cannot give away where Elrich or the anomaly is.
+- They can talk to everybody and hear everybody, also those who were taken. The anomaly does not hear spectators.
+- In the lobby a player can press **Watch instead**, and a spectator **Take a seat** when one is free.
+- When the match ends, the players decide when everybody goes back to the lobby.
 
 **Practice bots** is a host option that fills the empty seats of a private room. Bots are always named `[BOT]`.
 
@@ -291,11 +305,12 @@ npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
+npx tsx tests/e2e/spectate.ts http://127.0.0.1:8787
 npx tsx tests/e2e/touch.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `spectate` fills all the seats and lets a computer and a phone watch.
 
 ## Put it online
 

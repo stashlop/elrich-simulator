@@ -31,7 +31,9 @@ export class Net {
   private ask(f: (cb: (r: Ack) => void) => void): Promise<Ack> { return new Promise(res => { if (this.status !== 'online') return res({ ok: false, error: 'Not connected to the game server yet. Try again in a moment.' }); const t = setTimeout(() => res({ ok: false, error: 'The server did not answer. Check your connection.' }), 8000); f(r => { clearTimeout(t); res(r); }); }); }
   retry() { this.s.connect(); }
   createRoom() { this.said.clear(); return this.ask(cb => this.s.emit('createRoom', cb)); }
-  joinRoom(code: string) { this.said.clear(); return this.ask(cb => this.s.emit('joinRoom', code, cb)); }
+  /** Takes a seat, or a spectator's place when no seat is free. */
+  async joinRoom(code: string) { this.said.clear(); const r = await this.ask(cb => this.s.emit('joinRoom', code, cb)); return !r.ok && r.watch ? this.ask(cb => this.s.emit('watchRoom', code, cb)) : r; }
+  seat(play: boolean) { this.say('seat', () => this.s.emit('seat', play)); }
   start() { return this.ask(cb => this.s.emit('start', cb)); }
   leave() { this.said.clear(); this.say('leave', () => this.s.emit('leaveRoom')); }
   ready(v: boolean) { this.say('ready', () => this.s.emit('ready', v)); }

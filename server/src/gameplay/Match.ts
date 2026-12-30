@@ -35,7 +35,7 @@ function parking(w: World, nav: NavGrid, D: Float32Array) {
 export interface MPlayer {
   id: string; name: string; role: RoleId; bot: boolean; connected: boolean; gone: number; st: SelfState; inputs: InputCmd[]; ack: number; credit: number; idle: number; b: number; camYaw: number;
   hold: { anim: number; until: number }; chaiCd: number; /** What E is being held for: a hiding place or a fallen friend. */ hold2: { spot: number; mate: string; p: number } | null; seesUntil: number; bubble: { text: string; until: number } | null; chatCd: number; careCd: number; markCd: number; brain?: BotBrain; gate: boolean; torch: boolean; torchDead: number; rideCd: number; camCd: number; flashCd: number;
-  /** Seconds left while down. */ bleed: number; downs: number; help: number; safeUntil: number; hideUntil: number; hideExit: { x: number; z: number }; far: number; searches: number; revives: number; burned: number; path: number[]; clues: number; /** Wants to skip the opening. */ skip: boolean; /** Photos that show something, and their points. */ photos: number; points: number; /** How loud they are right now, 0 to 1, until when, and how much attention all their talking has drawn. */ loud: number; loudUntil: number; noise: number;
+  /** Seconds left while down. */ bleed: number; downs: number; help: number; safeUntil: number; hideUntil: number; hideExit: { x: number; z: number }; far: number; searches: number; revives: number; burned: number; path: number[]; clues: number; /** Wants to skip the opening. */ skip: boolean; /** Whom they look at once they have been taken. */ of: string; /** Photos that show something, and their points. */ photos: number; points: number; /** How loud they are right now, 0 to 1, until when, and how much attention all their talking has drawn. */ loud: number; loudUntil: number; noise: number;
 }
 type Send = (id: string, ev: 'snap' | 'ev' | 'result' | 'start', data: unknown) => void;
 const ELRICH_LOOK = { who: 1, skin: 1, hair: 4, hairColor: '#14100e', top: 0, topColor: '#6fa6dc', topAccent: '#6fa6dc', pattern: 7, bottom: 0, bottomColor: '#1b1c20', shoeColor: '#3c4b5c', beard: 3, glasses: 0, bag: true, build: 0 } as Look;
@@ -48,17 +48,29 @@ export class Match {
   readonly tracker: LocationTracker; nextLoc = HEAD_START + 8; private call: { until: number; to: string } | null = null; locations: LocationSnapshot[] = [];
   /** How sure the one with the best view is that this is Elrich, 0 to 100. */ alert = 0; private lastSeen = -99; private spottedUntil = -99; private spotCd = new Map<number, number>(); /** Which of the two ids the real Elrich is using. */ private twin = false; private path: number[] = [];
   readonly stats: MatchStats = { time: 0, distanceKm: 0, locationUpdates: 0, searches: 0, knocks: 0, revives: 0, taken: 0, hunts: 0, burned: 0, flashes: 0, ran: 0, events: 0, clues: 0, bells: 0 }; private fixes: MatchResult['fixes'] = []; private falls: MatchResult['spots'] = [];
+  /** People who only watch, and whose shoulder each of them looks over. They get what that player gets, and nothing else. */ readonly watchers: { id: string; of: string }[] = [];
   private lobby: LobbyPlayer[]; /** The team's photo mission. */ readonly film: Film = { got: 0, pts: 0 };
 
   constructor(lobby: LobbyPlayer[], readonly settings: RoomSettings, private send: Send, private onEnd: (r: MatchResult) => void) {
     const s = settings.time === 'monsoon' ? floodedWorld() : sharedWorld(); this.world = s.world; this.nav = s.nav; this.ambient = s.ambient; this.dest = this.world.dests[clamp(settings.destination | 0, 0, this.world.dests.length - 1)]; this.field = s.fields.get(this.dest.id)!;
     const e = this.world.spawns.elrich; this.D0 = this.nav.distAt(this.field, e.x, e.z);
     this.friends = lobby.map((p, i) => { const sp = this.world.spawns.friends[i % this.world.spawns.friends.length];
-      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, careCd: 0, markCd: 0, gate: false, torch: true, torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], clues: 0, skip: false, photos: 0, points: 0, loud: 0, loudUntil: 0, noise: 0, brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
+      return { id: p.id, name: p.name, role: p.role!, bot: p.bot, connected: true, gone: 0, inputs: [], ack: 0, credit: 5, idle: 0, b: 0, camYaw: sp.yaw, hold: { anim: -1, until: 0 }, chaiCd: 0, hold2: null, seesUntil: -1, bubble: null, chatCd: 0, careCd: 0, markCd: 0, gate: false, torch: true, torchDead: 0, rideCd: 0, camCd: 0, flashCd: 0, bleed: 0, downs: 0, help: 0, safeUntil: 0, hideUntil: 0, hideExit: { x: 0, z: 0 }, far: 0, searches: 0, revives: 0, burned: 0, path: [], clues: 0, skip: false, of: '', photos: 0, points: 0, loud: 0, loudUntil: 0, noise: 0, brain: p.bot ? newBrain() : undefined, st: { ...standing(sp.x, sp.z, 0, sp.yaw), frozen: true } }; });
     this.tracker = new LocationTracker(DELAYS[settings.difficulty], (x, z) => this.world.areaName(x, z)); this.clues = new Clues(this); this.lost = new Lost(this); this.haunt = new Haunt(this); this.others = [new Lady(this), new Still(this)]; this.ears = new Ears(this); this.bikes = s.bikes.map(b => ({ ...b, by: '', back: '', fuel: BIKE.tank })); this.director = new EventDirector(this);
     this.lobby = [...lobby, { id: ELRICH, name: 'Elrich', role: 'elrich', ready: true, host: false, connected: true, bot: true, look: ELRICH_LOOK }]; for (const p of this.friends) this.sendStart(p.id);
   }
-  sendStart(id: string) { const p = this.get(id)!; const m: MatchStart = { seed: WORLD_SEED, dest: this.dest.id, settings: this.settings, players: this.lobby, you: id, role: p.role, delay: this.tracker.delay, elapsed: this.t }; this.send(id, 'start', m); for (const l of this.locations) this.ev(p, { k: 'location', loc: p.role === 'tracker' ? { ...l, ...this.tracker.clues(l) } : l }); if (this.lost.found) this.ev(p, { k: 'found', by: this.lost.leader?.name ?? '' }); this.bikes.forEach((_, i) => this.bikeNews(i, [p])); }
+  sendStart(id: string) { const p = this.get(id)!; this.brief(id, p.role, p.bot); }
+  /** Everything somebody has to know who comes in now. */
+  private brief(id: string, role: RoleId, bot: boolean, watch = false) {
+    const m: MatchStart = { seed: WORLD_SEED, dest: this.dest.id, settings: this.settings, players: this.lobby, you: id, role, delay: this.tracker.delay, elapsed: this.t, ...(watch ? { watch } : {}) }; this.send(id, 'start', m); if (bot) return; const say = (e: GameEvent) => this.send(id, 'ev', e);
+    for (const l of this.locations) say({ k: 'location', loc: role === 'tracker' && !watch ? { ...l, ...this.tracker.clues(l) } : l }); if (this.lost.found) say({ k: 'found', by: this.lost.leader?.name ?? '' }); this.bikes.forEach((_, i) => say(this.bikeAt(i)));
+  }
+  /** Somebody comes to watch, or comes back to it. */
+  admit(id: string) { let w = this.watchers.find(q => q.id === id); if (!w) this.watchers.push(w = { id, of: '' }); this.follow(w); this.brief(id, this.friends[0].role, false, true); this.clues.show(w); }
+  dismiss(id: string) { const i = this.watchers.findIndex(q => q.id === id); if (i >= 0) this.watchers.splice(i, 1); }
+  /** Whom somebody without a body looks at. Once that player has been taken or is gone, it is somebody else, people before bots. */
+  private follow(w: { of: string }): MPlayer { const f = this.get(w.of), ok = (q: MPlayer) => q.connected && q.st.down < 2; if (f && ok(f)) return f; const n = this.friends.find(q => ok(q) && !q.bot) ?? this.friends.find(ok) ?? f ?? this.friends[0]; w.of = n.id; return n; }
+  private turn(w: { of: string }, step: number) { const L = this.friends.filter(q => q.connected && q.st.down < 2); if (!L.length) return; const i = L.findIndex(q => q.id === w.of); w.of = L[i < 0 ? 0 : (i + step + L.length) % L.length].id; }
 
   get rain() { return this.settings.time === 'monsoon'; }
   /** How deep somebody stands in the water, 0 to 1. */
@@ -67,7 +79,8 @@ export class Match {
   /** Everybody still on their feet. */
   get up() { return this.friends.filter(f => f.connected && !f.st.down); }
   get(id: string) { return this.friends.find(p => p.id === id); }
-  ev(p: MPlayer, e: GameEvent) { if (!p.bot) this.send(p.id, 'ev', e); }
+  ev(p: MPlayer, e: GameEvent) { if (!p.bot) this.send(p.id, 'ev', e); for (const w of this.watchers) if (w.of === p.id) this.send(w.id, 'ev', e); }
+  /** To one computer only. */ tell(id: string, e: GameEvent) { this.send(id, 'ev', e); }
   toFriends(e: GameEvent) { for (const f of this.friends) this.ev(f, e); }
   shining(f: MPlayer) { return f.torch && f.torchDead < this.t; }
 
@@ -100,7 +113,8 @@ export class Match {
   private nearCam(p: MPlayer) { return this.world.cctv.find(c => Math.hypot(c.x - p.st.x, c.z - p.st.z) < 3); }
   /** A motorbike with a free seat, right in front of this player: nobody on it, or one rider who has stopped. Whoever leads Elrich needs both seats, and the one behind them is kept for him. */
   private nearBike(p: MPlayer) { if (p.st.ride > 0) return -1; const lead = this.lost.leader; let best = -1, d: number = BIKE.reach; this.bikes.forEach((k, i) => { const r = this.get(k.by), b = r?.st ?? k; if (k.back || (r && (lead === p || lead === r || Math.hypot(r.st.vx, r.st.vz) > 1.5))) return; const q = Math.hypot(b.x - p.st.x, b.z - p.st.z); if (q < d && (q < 0.5 || Math.abs(angDiff(Math.atan2(b.x - p.st.x, b.z - p.st.z), p.camYaw)) < 0.8)) { d = q; best = i; } }); return best; }
-  bikeNews(i: number, to = this.friends) { const b = this.bikes[i]; for (const f of to) this.ev(f, { k: 'bike', i, x: b.x, z: b.z, yaw: b.yaw, by: b.by, back: b.back }); }
+  private bikeAt(i: number): GameEvent { const b = this.bikes[i]; return { k: 'bike', i, x: b.x, z: b.z, yaw: b.yaw, by: b.by, back: b.back }; }
+  bikeNews(i: number) { this.toFriends(this.bikeAt(i)); }
   private getOn(p: MPlayer, i: number) { const b = this.bikes[i], s = p.st; if (b.by) { b.back = p.id; s.bike = i; s.back = true; this.carried(p); return this.bikeNews(i); } b.by = p.id; s.bike = i; s.fuel = b.fuel; s.x = b.x; s.z = b.z; s.yaw = b.yaw; s.vx = s.vz = 0; this.bikeNews(i); if (b.fuel < 1) this.ev(p, { k: 'toast', text: 'The tank is empty.', tone: 'bad' }); }
   /** Whoever sits behind goes exactly where the rider goes. */
   private carried(p: MPlayer) { const r = this.get(this.bikes[p.st.bike].by)!.st, s = p.st; s.x = r.x; s.y = r.y; s.z = r.z; s.vx = r.vx; s.vy = r.vy; s.vz = r.vz; s.yaw = r.yaw; s.ground = r.ground; s.fuel = r.fuel; }
@@ -176,7 +190,7 @@ export class Match {
   }
 
   action(id: string, a: { a: string; x?: number; z?: number }) {
-    const p = this.get(id); if (a?.a === 'skip' && p && !p.skip && this.t > 1) { p.skip = true; return this.skipping(); } if (!p || this.over || p.st.frozen || !a) return; if (a.a === 'answer' && this.call) return this.answerCall(p); if (p.st.down) return;
+    const p = this.get(id); if (a?.a === 'next') { const w = this.watchers.find(q => q.id === id), step = a.x === -1 ? -1 : 1; if (w) { this.turn(w, step); this.clues.show(w); } else if (p?.st.down === 2) this.turn(p, step); return; } if (a?.a === 'skip' && p && !p.skip && this.t > 1) { p.skip = true; return this.skipping(); } if (!p || this.over || p.st.frozen || !a) return; if (a.a === 'answer' && this.call) return this.answerCall(p); if (p.st.down) return;
     if (a.a === 'torch') { p.torch = !p.torch; return; } if (a.a === 'flash') return this.flash(p); if (a.a === 'hide') return this.hide(p);
     if (a.a === 'mark' && p.markCd < this.t) { p.markCd = this.t + 1.5; const x = Number.isFinite(a.x) ? clamp(a.x!, -50, 1260) : p.st.x, z = Number.isFinite(a.z) ? clamp(a.z!, -160, 160) : p.st.z; this.toFriends({ k: 'mark', id: 'sus-' + p.id, by: p.name, x, z, kind: 'sus', ttl: 45 }); }
   }
@@ -261,18 +275,23 @@ export class Match {
     if (p.st.frozen || p.st.down) return; if (p.st.hidden >= 0) return 'E  Come out'; if (p.st.bike >= 0) return Math.hypot(p.st.vx, p.st.vz) > 2 ? undefined : this.lost.leader === p && this.lost.on < 0 ? 'Wait. Elrich is getting on' : 'E  Get off the bike'; const m = this.fallen(p); if (m) return `HOLD E  Help ${m.name} up`; if (this.atDoor(p)) { const late = this.waiting(); return late.length ? `Wait here for ${names(late)}` : 'E  Ring the doorbell'; } if (this.lost.reachable(p)) return 'E  Take Elrich’s hand'; const c0 = this.lost.found ? -1 : this.clues.near(p); if (c0 >= 0) return `E  Pick up ${CLUES[this.clues.list[c0].kind][0]}`; if (this.nearShrine(p)) return 'E  Ring the temple bell'; const k = this.nearBike(p); if (k >= 0) return this.bikes[k].by ? `E  Sit behind ${this.get(this.bikes[k].by)!.name}` : this.lost.leader === p ? 'E  Ride the bike with Elrich' : 'E  Ride the bike';
     const h = this.nearHide(p); if (h >= 0) return this.lost.leader === p ? undefined : (this.lost.found ? '' : 'HOLD E  Search ' + this.world.hides[h].label + '  or  ') + 'H  Hide here'; const s = this.nearStall(p); if (s && p.chaiCd < this.t) return `E  ${SNACK[s.kind]}`; if (this.lost.found) return; if (this.nearAuto(p) && p.st.ride <= 0) return p.rideCd > this.t ? undefined : 'E  Take an auto'; if (this.nearCam(p) && p.camCd < this.t) return 'E  Check the CCTV camera'; return;
   }
+  private mate(q: MPlayer): EntityState { return { ...this.ent(q.id, q.st, this.animOf(q), q.bubble), ...(this.shining(q) ? { torch: true } : {}), ...(q.st.down ? { down: Math.ceil(q.bleed) } : {}), ...(q.st.back ? { on: this.bikes[q.st.bike].by } : {}) }; }
   /** Per-recipient snapshot: filtering happens here, on the server, before anything is serialised. */
   snapshotFor(p: MPlayer): Snapshot {
-    const ents: EntityState[] = []; for (const q of this.friends) if (q !== p && q.st.down < 2) ents.push({ ...this.ent(q.id, q.st, this.animOf(q), q.bubble), ...(this.shining(q) ? { torch: true } : {}), ...(q.st.down ? { down: Math.ceil(q.bleed) } : {}), ...(q.st.back ? { on: this.bikes[q.st.bike].by } : {}) }); ents.push(...this.unknown(p));
-    const s = p.st, H = this.haunt, e = this.lost.at, r = (v: number) => Math.round(v * 100) / 100; /* fifteen of these go out every second: no digits that nobody can see */ return { t: r4(this.t), ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), fuel: r4(s.fuel), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: r(Math.max(0, HEAD_START - this.t)), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p), film: this.film,
+    const gone = p.st.down === 2 ? this.follow(p) : null, ents: EntityState[] = []; for (const q of this.friends) if (q !== p && q.st.down < 2) ents.push(this.mate(q)); ents.push(...this.unknown(gone ?? p));
+    const s = p.st, H = this.haunt, e = this.lost.at, r = (v: number) => Math.round(v * 100) / 100; /* fifteen of these go out every second: no digits that nobody can see */ return { t: r4(this.t), ack: p.ack, self: { ...s, x: r4(s.x), y: r4(s.y), z: r4(s.z), vx: r4(s.vx), vy: r4(s.vy), vz: r4(s.vz), yaw: r4(s.yaw), stamina: r4(s.stamina), ride: r4(s.ride), fuel: r4(s.fuel), anim: this.animOf(p) }, ents, clock: Math.max(0, Math.round(this.clock)), head: r(Math.max(0, HEAD_START - this.t)), escort: this.lost.found, prompt: this.prompt(p), torch: this.shining(p), film: this.film, ...(gone ? { eye: gone.id } : {}),
       friend: { hold: p.hold2 ? r(clamp(p.hold2.p, 0, 1)) : 0, ...(p.hold2 ? { what: p.hold2.mate ? 'revive' as const : 'search' as const } : {}), flashCd: r(Math.max(0, p.flashCd - this.t)), gateBlocked: p.gate, gateOpen: this.gateOpen, hideLeft: s.hidden >= 0 ? r(Math.max(0, p.hideUntil - this.t)) : 0, left: s.down === 1 ? r(Math.max(0, p.bleed)) : 0, help: r(p.help), fear: r(Math.max(H.fear(p), ...this.others.map(o => o.fear(p)))), phase: H.phase, hunted: (H.mode === 'hunt' && H.target === p) || this.others.some(o => o.hunting(p)), noise: Math.round(clamp(p.noise / 5, 0, 1) * 50) / 50, lead: this.lost.leader === p, home: this.lost.found ? Math.round(this.nav.distAt(this.field, e.x, e.z)) : 0 } };
+  }
+  /** A spectator sees what the player they watch sees, and that player from outside. For themselves they are nobody: like somebody who was taken. */
+  snapshotOver(w: { of: string }): Snapshot {
+    const f = this.follow(w), s = this.snapshotFor(f), { x, y, z, yaw } = s.self; return { ...s, ack: 0, ents: f.st.down < 2 ? [this.mate(f), ...s.ents] : s.ents, prompt: undefined, torch: false, eye: f.id, self: { ...s.self, x, y, z, yaw, vx: 0, vy: 0, vz: 0, stamina: 100, tired: false, frozen: true, hidden: -1, ride: 0, bike: -1, back: false, fuel: 0, down: 2 }, friend: { ...s.friend, hold: 0, what: undefined, flashCd: 0, gateBlocked: false, hideLeft: 0, left: 0, help: 0, noise: 0 } };
   }
   /** Elrich, his double and the anomaly, each only while this player can see them. Ids and order say nothing about which Elrich is real. */
   private unknown(f: MPlayer): EntityState[] {
     if (f.st.frozen && f.st.down < 2) return []; const E = this.lost, H = this.haunt, out: EntityState[] = []; if (E.st.hidden < 0 && f.seesUntil > this.t) out.push({ ...this.ent(this.twin ? ELRICH + TWIN : ELRICH, E.st, E.anim, E.bubble), spotted: this.spottedUntil > this.t || E.found, ...(E.on >= 0 ? { on: this.bikes[E.on].by } : {}) });
     if (H.shows(f)) { if (H.mode === 'mimic') { if (Math.hypot(H.st.x - f.st.x, H.st.z - f.st.z) < VIEW_RANGE) out.push({ ...this.ent(this.twin ? ELRICH : ELRICH + TWIN, H.st, H.anim, H.bubble), spotted: H.believed > this.t }); } else out.push({ ...this.ent(ANOMALY, H.st, H.anim), ...(H.mode === 'hunt' ? { rage: true } : {}) }); } for (const o of this.others) if (o.shows(f)) out.push({ ...this.ent(o.id, o.st, o.anim), ...(o.angry ? { rage: true } : {}) }); return out.sort((a, b) => a.id.length - b.id.length);
   }
-  private broadcast() { for (const p of this.friends) if (!p.bot && p.connected) this.send(p.id, 'snap', this.snapshotFor(p)); }
+  private broadcast() { for (const p of this.friends) if (!p.bot && p.connected) this.send(p.id, 'snap', this.snapshotFor(p)); for (const w of this.watchers) this.send(w.id, 'snap', this.snapshotOver(w)); }
   /** The team still has to photograph this. */
   wanted(of: 'mimic' | 'lady' | 'still') { return !this.friends.every(f => f.bot) && !(this.film.got >> TASKS.findIndex(t => t.is({ of, d: 20, off: 0, hunt: false })) & 1); }
   /** A few titles from what each person really did. */
@@ -283,7 +302,7 @@ export class Match {
   finish(winner: MatchResult['winner'], reason: string) {
     if (this.over) return; this.log(); this.broadcast(); this.over = true; const s = this.stats, last = this.falls[this.falls.length - 1]; s.time = Math.round(this.t); s.distanceKm = Math.round(Math.max(...this.friends.map(f => f.far)) / this.D0 * DISPLAY_KM * 10) / 10;
     const r: MatchResult = this.result = { winner, reason, stats: s, alive: this.up.map(f => f.id), names: Object.fromEntries([['elrich', ROLES.elrich.name], ...this.friends.map(p => [p.role, p.name])]), at: winner === 'friends' || !last ? { x: this.lost.at.x, z: this.lost.at.z } : { x: last.x, z: last.z }, paths: Object.fromEntries([['elrich', this.path], ...this.friends.map(p => [p.role, p.path] as [string, number[]])]), fixes: this.fixes, spots: this.falls, awards: this.awards(), film: { ...this.film, by: this.friends.filter(p => p.photos).sort((a, b) => b.points - a.points).map(p => ({ id: p.id, name: p.name, n: p.photos, pts: p.points })) } };
-    for (const p of this.friends) if (!p.bot) this.send(p.id, 'result', r); this.onEnd(r);
+    for (const p of [...this.friends.filter(q => !q.bot), ...this.watchers]) this.send(p.id, 'result', r); this.onEnd(r);
   }
 }
 const names = (l: MPlayer[]) => l.map(f => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1');

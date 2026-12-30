@@ -26,6 +26,8 @@ export class Clues {
     const last = !this.list.some(q => q.at > c.at + 1 && m.t - q.at >= m.tracker.delay), x = last ? h.ox : (h.ox + c.x) / 2, z = last ? h.oz : (h.oz + c.z) / 2;
     m.toFriends({ k: 'toast', title: `${p.name.toUpperCase()} FOUND ${name.toUpperCase()}`, text: `${note} ${ago > 170 ? `${Math.round(ago / 60)} minutes old.` : `${ago} seconds old.`} The tracks lead ${last ? `to a place ${h.label}, ${place}.` : `towards ${place}.`}`, tone: 'good' }); m.toFriends({ k: 'mark', id: 'clue', by: 'His tracks', x: Math.round(x), z: Math.round(z), kind: 'clue', ttl: CLUE.ttl });
   }
+  /** What the player they now watch has found lying around. */
+  show(w: { id: string; of: string }) { this.list.forEach((c, i) => { if (!c.taken && c.told.has(w.of)) this.m.tell(w.id, { k: 'clue', i, kind: c.kind, x: c.x, z: c.z }); }); }
   /** After a reconnect everything in sight is told again. */
   forget(id: string) { for (const c of this.list) c.told.delete(id); }
   tick() {

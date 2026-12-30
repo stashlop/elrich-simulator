@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { PROTOCOL } from '../../../shared/constants';
 import { SPEECH } from '../../../shared/speech';
-import type { ClientToServer, Look, ServerToClient } from '../../../shared/types';
+import type { Ack, ClientToServer, Look, ServerToClient } from '../../../shared/types';
 import { RoomManager } from '../rooms/RoomManager';
 
 interface Session { id: string; token: string; name: string; look: Look; socket: Socket<ClientToServer, ServerToClient>; room: string | null }
@@ -29,9 +29,12 @@ export function attachGateway(io: Server<ClientToServer, ServerToClient>) {
       const stale = byId.get(id); if (stale && stale.socket !== socket) { stale.room = null; stale.socket.emit('kicked', 'You opened the game in another tab.'); byId.delete(id); stale.socket.disconnect(true); }
       me = { id, token, name: cleanName(d.name), look: cleanLook(d.look), socket, room: old?.room.code ?? null }; byId.set(id, me); cb({ resumed: !!old, id }); if (old) old.room.reconnect(old.member);
     }));
-    socket.on('profile', safe(d => { if (!me || !d) return; me.name = cleanName(d.name); me.look = cleanLook(d.look); const r = room(), m = r?.members.find(p => p.id === me!.id); if (r && m && r.phase === 'lobby') { m.name = me.name; m.look = me.look; r.sync(); } }));
+    socket.on('profile', safe(d => { if (!me || !d) return; me.name = cleanName(d.name); me.look = cleanLook(d.look); const r = room(), m = r?.everyone.find(p => p.id === me!.id); if (r && m && r.phase === 'lobby') { m.name = me.name; m.look = me.look; r.sync(); } }));
     socket.on('createRoom', safe(cb => { if (!me || !fn(cb)) return; leave(); try { const r = rooms.create(); const a = r.add(me); me.room = r.code; cb(a); } catch (e) { cb({ ok: false, error: (e as Error).message }); } }));
-    socket.on('joinRoom', safe((code, cb) => { if (!me || !fn(cb)) return; const r = rooms.get(code); if (!r) return cb({ ok: false, error: 'No room with that code. Check it with your friend.' }); if (me.room === r.code) return cb({ ok: true, code: r.code }); leave(); const a = r.add(me); if (a.ok) me.room = r.code; cb(a); }));
+    const enter = (how: 'add' | 'bench') => safe((code: string, cb: (r: Ack) => void) => { if (!me || !fn(cb)) return; const r = rooms.get(code); if (!r) return cb({ ok: false, error: 'No room with that code. Check it with your friend.' }); if (me.room === r.code) return cb({ ok: true, code: r.code }); leave(); const a = r[how](me); if (a.ok) me.room = r.code; cb(a); });
+    socket.on('joinRoom', enter('add'));
+    socket.on('watchRoom', enter('bench'));
+    socket.on('seat', safe(v => { if (me) room()?.seat(me.id, !!v); }));
     socket.on('leaveRoom', safe(leave));
     socket.on('ready', safe(v => { if (me) room()?.setReady(me.id, v); }));
     socket.on('pickRole', safe(v => { if (me) room()?.pickRole(me.id, v); }));

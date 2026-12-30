@@ -7,7 +7,7 @@ export class RoomManager {
   constructor(private emit: Emit) { setInterval(() => this.cleanup(), 10_000).unref(); }
   create(): Room { if (this.rooms.size > 400) throw new Error('Server is full, try again soon.'); let code: string; do code = Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (this.rooms.has(code)); const r = new Room(code, this.emit); this.rooms.set(code, r); return r; }
   get(code: string) { return this.rooms.get(String(code).trim().toUpperCase()); }
-  findByToken(token: string): { room: Room; member: Member } | null { for (const room of this.rooms.values()) { const member = room.members.find(m => !m.bot && m.token === token); if (member) return { room, member }; } return null; }
+  findByToken(token: string): { room: Room; member: Member } | null { for (const room of this.rooms.values()) { const member = room.everyone.find(m => m.token === token); if (member) return { room, member }; } return null; }
   tick() { for (const r of this.rooms.values()) { try { r.tick(); } catch (e) { console.error('[room %s] tick failed', r.code, e); r.phase = 'lobby'; r.match = null; r.sync(); } } }
-  cleanup() { for (const [c, r] of this.rooms) { r.sweep(); if (!r.dead) continue; this.rooms.delete(c); for (const m of r.humans) if (m.connected) this.emit(m.id, 'lobby', null); console.log('[rooms] removed', c); } }
+  cleanup() { for (const [c, r] of this.rooms) { r.sweep(); if (!r.dead) continue; this.rooms.delete(c); for (const m of r.everyone) if (m.connected) this.emit(m.id, 'lobby', null); console.log('[rooms] removed', c); } }
 }

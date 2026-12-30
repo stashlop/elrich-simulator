@@ -24,7 +24,7 @@ interface Peer { dec: AudioDecoder | null; mouth: Mouth; /** When the next piece
 export class Voice {
   state: MicState = 'idle'; /** What the microphone picks up, 0 to 1. */ level = 0; /** Being sent right now. */ talking = false; readonly muted = new Set<string>(); /** Sends one piece to the server. */ send: (d: Uint8Array) => void = () => {};
   private peers = new Map<string, Peer>(); private why = new Set<string>(); private watchers = new Set<() => void>(); private stream: MediaStream | null = null; private ctx: AudioContext | null = null; private enc: AudioEncoder | null = null; private run = 0; private held = false; private tail = 0; private n = 0; private ts = 0; private deaf = false;
-  /** False when everybody else is a bot: then only how loud somebody talks leaves this computer. */ company = false;
+  /** False when everybody else is a bot: then only how loud somebody talks leaves this computer. */ company = false; /** Only watching: nothing in the night hears this person. */ guest = false;
   constructor(private a: AudioEngine) {
     const typing = (e: Event) => (e.target as HTMLElement).closest?.('input,select,textarea'); addEventListener('keydown', e => { if (e.code === TALK_KEY && !typing(e)) this.held = true; }); addEventListener('keyup', e => { if (e.code === TALK_KEY) this.held = false; }); addEventListener('blur', () => { this.held = false; });
     let was = prefs.mic; onPrefs(() => { if (prefs.mic !== was) { was = prefs.mic; void this.check(true); } });
@@ -89,5 +89,5 @@ export class Voice {
   here() { for (const p of this.peers.values()) p.mouth.at(undefined, 0, false); }
   mute(id: string, on: boolean) { if (on) this.muted.add(id); else this.muted.delete(id); for (const f of this.watchers) f(); }
   /** In a room with these people, or in none. */
-  room(people: string[] | null) { this.company = !!people?.length; for (const [id, p] of this.peers) if (!people?.includes(id)) { try { p.dec?.close(); } catch { /* already closed */ } p.mouth.close(); this.peers.delete(id); } if (!people) this.muted.clear(); this.want('room', !!people); }
+  room(people: string[] | null, guest = false) { if (guest !== this.guest) { this.guest = guest; for (const f of this.watchers) f(); } this.company = !!people?.length; for (const [id, p] of this.peers) if (!people?.includes(id)) { try { p.dec?.close(); } catch { /* already closed */ } p.mouth.close(); this.peers.delete(id); } if (!people) this.muted.clear(); this.want('room', !!people); }
 }

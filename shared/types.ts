@@ -6,7 +6,9 @@ export interface Look { skin: number; hair: number; hairColor: string; top: numb
 export type TimeOfDay = 'night' | 'monsoon';
 export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level }
 export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look }
-export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'results'; players: LobbyPlayer[]; settings: RoomSettings }
+/** Somebody who only watches, and talks. */
+export interface Spectator { id: string; name: string; connected: boolean }
+export interface LobbyState { code: string; phase: 'lobby' | 'playing' | 'results'; players: LobbyPlayer[]; settings: RoomSettings; watchers?: Spectator[] }
 
 export interface InputCmd { seq: number; b: number; yaw: number }
 
@@ -17,7 +19,7 @@ export const TWIN = '~';
 export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; /** They sit behind the rider and do not steer. */ back: boolean; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
 export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** How much attention your voice has drawn, 0 to 1. */ noise: number; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
-export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film }
+export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film; /** Whose shoulder a spectator, or somebody who was taken, looks over. */ eye?: string }
 export interface Film { got: number; pts: number }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
@@ -26,7 +28,7 @@ export interface LocationSnapshot { n: number; x: number; z: number; at: number;
 export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number; clues: number; bells: number }
 export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[]; /** The photo mission, and who took how many pictures. */ film?: Film & { by: { id: string; name: string; n: number; pts: number }[] } }
 export const REPLAY_STEP = 2;
-export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number }
+export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number; /** For somebody who only watches: `you` is none of the players. */ watch?: boolean }
 
 export type GameEvent =
   | { k: 'toast'; title?: string; text: string; tone?: 'info' | 'good' | 'bad' | 'dad' | 'funny' }
@@ -67,6 +69,10 @@ export interface ClientToServer {
   hello: (d: { v: number; token: string; name: string; look: Look }, cb: (r: { resumed: boolean; id: string }) => void) => void;
   createRoom: (cb: (r: Ack) => void) => void;
   joinRoom: (code: string, cb: (r: Ack) => void) => void;
+  /** Come in as a spectator. */
+  watchRoom: (code: string, cb: (r: Ack) => void) => void;
+  /** In the lobby: take a free seat, or give yours up and watch. */
+  seat: (play: boolean) => void;
   leaveRoom: () => void;
   ready: (v: boolean) => void;
   pickRole: (role: RoleId | null) => void;
@@ -76,13 +82,13 @@ export interface ClientToServer {
   start: (cb: (r: Ack) => void) => void;
   backToLobby: () => void;
   input: (cmds: InputCmd[]) => void;
-  action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide' | 'skip'; x?: number; z?: number; yaw?: number }) => void;
+  action: (a: { a: 'answer' | 'mark' | 'torch' | 'flash' | 'hide' | 'skip' | /** Watch somebody else: `x` is 1 for the next one or -1 for the one before. */ 'next'; x?: number; z?: number; yaw?: number }) => void;
   chat: (i: number) => void;
   /** One piece of speech, see shared/speech.ts. */
   voice: (d: Uint8Array) => void;
   ping_: (t: number, cb: (t: number) => void) => void;
 }
-export type Ack = { ok: true; code: string } | { ok: false; error: string };
+export type Ack = { ok: true; code: string } | { ok: false; error: string; /** No seat is free, but there is a place to watch from. */ watch?: true };
 export interface ServerToClient {
   lobby: (s: LobbyState | null) => void;
   kicked: (why: string) => void;
