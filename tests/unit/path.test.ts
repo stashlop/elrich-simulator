@@ -3,7 +3,7 @@ import { ANIM } from '../../shared/constants'; import type { EntityState } from 
 
 /** Somebody else on the screen, without a screen. */
 function other() {
-  const av = { root: new THREE.Group(), motion: { arrive() {}, touch() {}, heading: 0, steps: 0 }, play() {}, update() {}, bones: new Map(), tip: new THREE.Vector3(), beam: new THREE.Vector3(), torch: null }, s = { engine: { scene: new THREE.Scene(), time: 'night' }, audio: { play() {} }, offRoad: () => false, wade: () => 0 };
+  const av = { root: new THREE.Group(), motion: { arrive() {}, touch() {}, heading: 0, steps: 0 }, play() {}, update() {}, bones: new Map(), tip: new THREE.Vector3(), beam: new THREE.Vector3(), torch: null }, s = { engine: { scene: new THREE.Scene(), time: 'night' }, audio: { play() {} }, tread: () => ['step', 1, 1], wade: () => 0 };
   return new Actor(s as never, 'x', av as never);
 }
 const at = (t: number, f: (t: number) => [number, number]): EntityState => { const [x, z] = f(t), [u, w] = f(t - 0.05); return { id: 'x', x, y: 0, z, yaw: Math.atan2(x - u, z - w), anim: ANIM.jog } as EntityState; };

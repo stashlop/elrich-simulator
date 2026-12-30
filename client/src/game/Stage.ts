@@ -11,6 +11,7 @@ import { Crowd } from '../characters/Crowd';
 import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
 import { Dust } from '../world/dust';
+import { groundAt, roofed } from '../world/ground';
 import { Flood } from '../world/Flood';
 import { wade } from '../../../shared/flood';
 import { makeMaterials } from '../world/materials';
@@ -43,8 +44,8 @@ export class Stage {
   private now = 0;
   /** How deep somebody stands in the water. */
   wade(x: number, y: number, z: number) { return this.engine.time === 'monsoon' && y < 0.5 ? wade(x, z, this.now) : 0; }
-  /** Out in the country, away from the tar: footsteps crunch there. */
-  offRoad(x: number, z: number) { return x > RURAL_X && !this.world.roads.some(q => { const h = q.w / 2; return q.alongX ? x > q.x0 && x < q.x1 && Math.abs(z - q.z0) < h : z > q.z0 && z < q.z1 && Math.abs(x - q.x0) < h; }); }
+  /** How a foot sounds that comes down here: the recording, how fast it plays and how loud it is. */
+  tread(x: number, z: number): [name: string, rate: number, gain: number] { const k = groundAt(this.world, x, z, RURAL_X), wet = this.engine.time === 'monsoon' && !roofed(x, z); return wet ? ['wet', k === 'earth' ? 0.8 : 1, 1] : k === 'earth' ? ['grit', 0.9, 1] : k === 'tile' ? ['step', 1.14, 1.15] : ['step', 1, 1]; }
   /** Streams everything around a point before revealing it. */
   async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
   render(dt: number) { const e = this.engine; this.dust.update(dt, e.camera, this.traffic.list, e.time, e.hand, e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360))); e.render(dt); }
@@ -55,13 +56,19 @@ export class Stage {
 class Ambience {
   /** 0 to 1: everything alive goes quiet when it is near. */ hush = 0; private l: Record<string, Loop> = {}; private motors: { of: RegExp; loops: Loop[]; gain: number; rate: number; per: number; kinds: Map<string, boolean>; near: Vehicle[]; /** Which vehicle each recording belongs to. */ whose: number[] }[] = []; private nextBark = 6; private nextHorn = 4; private T = 0; private horned = false;
   constructor(private s: Stage) {
-    const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per, kinds: new Map(), near: [], whose: Array(n).fill(-1) }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false); this.l.crickets = a.loop('crickets', false);
+    const a = s.audio, set = (name: string, n: number, of: RegExp, gain: number, rate: number, per: number) => this.motors.push({ of, loops: Array.from({ length: n }, () => a.loop(name, true, 4)), gain, rate, per, kinds: new Map(), near: [], whose: Array(n).fill(-1) }); this.l.crowd = a.loop('crowd', true, 14); this.l.traffic = a.loop('traffic', true, 12); this.l.train = a.loop('engine', true, 16); this.l.rain = a.loop('rain', false, 6, true); this.l.patter = a.loop('patter', false); this.l.wind = a.loop('wind', false); a.behind = (x, y, z) => { const c = s.engine.camera.position; return Math.abs(x - c.x) + Math.abs(z - c.z) > 4 && s.world.raycast(c.x, c.y, c.z, x, Math.max(y, 1.5), z) < 0.97; }; this.l.crickets = a.loop('crickets', false);
     set('auto', 3, /^auto/, 0.42, 0.75, 0.05); set('car', 3, /^car/, 0.34, 0.8, 0.045); set('heavy', 2, /bus|truck/, 0.3, 0.7, 0.05); set('auto', 2, /scooter|motor/, 0.24, 1.25, 0.07);
+  }
+  /** Sitting in a vehicle, with its roof overhead. */ inside = false; private nextFrog = 5;
+  /** Rain, wind and how much the place echoes. Under a roof the rain turns dull and drums on the tin instead. */
+  private air(x: number, y: number, z: number) {
+    const a = this.s.audio, rain = this.s.engine.time === 'monsoon', cover = this.inside || roofed(x, z), out = Math.max(0, Math.min(1, (x - 420) / 260)), up = Math.max(0, Math.min(1, (y - 6) / 20)); this.l.rain.set(0, 0, 0, rain ? cover ? 0.24 : 0.42 : 0); this.l.rain.tone(cover ? 1100 : 18000); this.l.patter.set(0, 0, 0, rain && cover ? this.inside ? 0.3 : 0.22 : 0, this.inside ? 1.25 : 1); this.l.wind.set(0, 0, 0, 0.1 + 0.3 * Math.max(out, up) + (rain ? 0.1 : 0) + 0.12 * this.hush); a.space(prefs.quality === 'lowest' || this.inside ? 0 : cover ? x > -8 && x < 6 && Math.abs(z) < 8 ? 0.55 : 0.3 : up ? 0.05 : 0.2 - 0.16 * out);
+    if (rain && this.T > this.nextFrog && this.hush < 0.2) { this.nextFrog = this.T + 0.5 + Math.random() * (out > 0.5 ? 2.5 : 9); const q = Math.random() * 7, d = 9 + Math.random() * 20; a.play('frog' + (Math.random() * 2 | 0), { at: { x: x + Math.cos(q) * d, y: 0.1, z: z + Math.sin(q) * d }, ref: 5, gain: 0.16 + 0.14 * out, rate: 0.85 + Math.random() * 0.35 }); }
   }
   private D(v: Vehicle, c: THREE.Vector3) { return Math.sqrt((v.x - c.x) ** 2 + (v.z - c.z) ** 2); }
   update(t: number, dt: number) {
     this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic, late = tr.night;
-    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.l.rain.set(0, 0, 0, this.s.engine.time === 'monsoon' ? 0.42 : 0); this.l.crickets.set(0, 0, 0, (late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0) * Math.max(0, 1 - this.hush * 2.2));
+    this.l.crowd.set(c.x < 60 ? Math.min(c.x, 20) : 20, 2, Math.max(-60, Math.min(60, c.z)), late ? 0.07 : 0.5); this.l.traffic.set(Math.max(70, c.x), 1, 0, late ? 0.12 : 0.4); this.air(c.x, c.y, c.z); this.l.crickets.set(0, 0, 0, (late ? 0.4 + 0.7 * Math.max(0, Math.min(1, (c.x - 60) / 700)) : 0) * Math.max(0, 1 - this.hush * 2.2));
     const st = tr.trainState; this.l.train.set(-26, 1, st ? Math.max(st.z - 90, Math.min(st.z + 90, c.z)) : 0, st && st.moving > 0 && c.x < 160 ? 0.55 : 0, 0.55 + (st?.moving ?? 0) * 0.5); if (st && st.moving > 0.8 && !this.horned) { this.horned = true; if (c.x < 200) this.s.audio.play('trainhorn', { at: { x: -26, z: -60 }, ref: 22, gain: 0.6 }); } if (!st) this.horned = false;
     for (const m of this.motors) {
       // each recording stays with its vehicle for as long as that is among the nearest, so that nothing jumps from one side to the other
