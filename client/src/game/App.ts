@@ -61,7 +61,7 @@ export class App {
   private lateResult(r: MatchResult) { this.starting++; this.show(F.resultScreen(r, this.map, this.guest ? null : () => this.net.lobbyAgain(), () => { this.net.leave(); this.toMenu(); }, this.credits, false, [], this.openBook)); }
 
   // ---------- screens ----------
-  private show(el: HTMLElement | null) { this.screen?.remove(); this.screen = el; if (el) { el.classList.add('come'); this.ui.append(el); } }
+  private show(el: HTMLElement | null) { this.screen?.remove(); this.screen = el; /* messages keep to the free corner of each screen */ this.tips.dataset.at = ['menu', 'lobby'].find(k => el?.classList.contains(k)) ?? ''; if (el) { el.classList.add('come'); this.ui.append(el); } }
   /** A cut in the film: the new place comes out of the dark. */
   private cut() { const c = this.curtain; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
   tip(t: string, ms = 4500) { const el = h('div', null, words(t)); this.tips.append(el); setTimeout(() => el.remove(), ms); }
