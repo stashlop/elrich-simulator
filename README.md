@@ -27,7 +27,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 - **Lamps at the temples.** Every hour one burns somewhere else. Reach it and ring the bell: every torch is full again, and whoever was taken comes back.
 - **Light runs out.** In this mode a torch has a battery. Some food stalls have new ones.
 - **Your best night** is kept for every difficulty.
-- **The roadside temples are empty inside.** Only the bell, the light and the flowers are left.
+- **New roadside temples.** A carved tower, turned pillars, scalloped arches, stone lattice and marigolds. Inside they are empty.
 
 ## What's new in 2.2
 
@@ -434,7 +434,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 ### Where things are
 
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
-- **Survive till dawn.** The numbers and the clock are in `shared/dawn.ts`, for both sides. On the server `Match.ts` runs the hours, lamps, batteries and tracks. The lamps on the temple are `client/src/world/Lamp.ts`, and `twilight()` and `morning()` in `Engine.ts` bring the sun up.
+- **Survive till dawn.** The numbers and the clock are in `shared/dawn.ts`, for both sides. On the server `Match.ts` runs the hours, lamps, batteries and tracks. The temple itself is `client/src/world/temple.ts`, the oil lamps on it are `client/src/world/Lamp.ts`, and `twilight()` and `morning()` in `Engine.ts` bring the sun up.
 - **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
 - **Movement.** `MOVE` in `shared/constants.ts` says how fast people gain and lose speed, and `shared/physics.ts` applies it the same way on both sides. `client/src/animations/Motion.ts` blends standing, walking, jogging and sprinting so that feet keep pace with the ground, and footsteps and the camera follow the same feet. `Actor.path()` draws other players on a smooth curve through the places the server sent.

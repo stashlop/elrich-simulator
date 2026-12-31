@@ -6,6 +6,7 @@ import type { Mat } from './materials';
 import { DECAL, decalUV } from './decals';
 import { FOOT, isVehicle, vehicle } from './vehicles';
 import { weather } from './materials';
+import { temple } from './temple';
 import { bush, palm, tree } from './trees';
 
 const HP = Math.PI / 2;
@@ -47,7 +48,7 @@ export class PropLibrary {
       case 'tree0': case 'tree1': case 'tree2': case 'tree3': return tree(this.a, +k[4], light); case 'palm': return palm(this.a, light);
       case 'bushes': return bush(this.a, light); case 'planter': return this.glb('shrub_02', 1.6);
       case 'lamp': return this.lamp(); case 'bench': return this.glb('painted_wooden_bench', 1.3); case 'barrier': return this.glb('concrete_road_barrier', 1.5); case 'bin': return this.glb('metal_trash_can', 1.85); case 'ac': return this.kit(q => { q.box(0, 0.33, 0, 0.88, 0.6, 0.32, '#d9d7cf'); q.cyl(-0.12, 0.33, 0.163, 0.24, 0.24, 0.015, '#23272a', 'flat', [HP, 0, 0], 16); for (let i = 0; i < 3; i++) q.box(-0.12, 0.33, 0.175, 0.46, 0.05, 0.008, '#4a5054', 'flat', [0, 0, i * 1.047]); for (let i = 0; i < 4; i++) q.box(-0.12, 0.17 + i * 0.107, 0.185, 0.5, 0.012, 0.012, '#c9c7bf'); for (let i = 0; i < 5; i++) q.box(0.3, 0.2 + i * 0.06, 0.163, 0.17, 0.02, 0.01, '#a8a69e'); for (const x of [-0.32, 0.32]) q.box(x, 0.015, -0.03, 0.05, 0.05, 0.5, '#5b4a3c'); });
-      case 'shrine': return this.kit(shrine);
+      case 'shrine': return this.kit(temple);
       case 'lost0': return this.kit(q => { q.box(-0.1, 0.012, 0, 0.2, 0.018, 0.29, '#aaa593', 'flat', [0, 0, 0.09]); q.box(0.1, 0.012, 0, 0.2, 0.018, 0.29, '#b0ab9a', 'flat', [0, 0, -0.09]); q.box(0, 0.003, 0, 0.43, 0.006, 0.31, '#234b86', 'cloth'); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) q.box(s * 0.1, 0.0235 + 0.0085 * -0.1, -0.11 + i * 0.031, 0.15 - (i * 7 % 3) * 0.02, 0.002, 0.005, '#40506e'); q.box(0.31, 0.004, 0.16, 0.19, 0.003, 0.26, '#a6a08c', 'flat', [0, 0.7, 0]); });
       case 'lost1': return this.kit(q => { q.cyl(0, 0.045, 0, 0.045, 0.045, 0.24, '#2f79b8', 'gloss', [0, 0, HP], 16); q.cyl(-0.145, 0.045, 0, 0.045, 0.024, 0.05, '#2f79b8', 'gloss', [0, 0, HP], 16); q.cyl(-0.185, 0.045, 0, 0.024, 0.024, 0.035, '#b9b8b0', 'gloss', [0, 0, HP], 12); q.cyl(0.02, 0.045, 0, 0.0462, 0.0462, 0.09, '#aaa79c', 'flat', [0, 0, HP], 16, true); });
       case 'lost2': return this.kit(q => { q.add(new THREE.SphereGeometry(0.115, 16, 8, 0, Math.PI * 2, 0, HP).scale(1, 0.95, 1.1).translate(0, 0.004, 0), '#8f2f27', null, 'cloth'); q.ball(0, 0.114, 0, 0.011, '#6b221c', 'cloth', 7); q.add(new THREE.CylinderGeometry(0.105, 0.11, 0.008, 16, 1, false, -0.3, Math.PI + 0.6).scale(1.15, 1, 1).translate(0.075, 0.012, 0), '#6b221c', null, 'cloth'); q.box(0.108, 0.055, 0, 0.012, 0.035, 0.07, '#b5b1a5', 'cloth', [0, 0, 0.42]); });
@@ -121,19 +122,3 @@ const strip = (gs: THREE.BufferGeometry[], uv: boolean) => { const l = gs.map(g 
 const area = (g: THREE.BufferGeometry) => { const p = g.attributes.position, i = g.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let s = 0; const n = i ? i.count : p.count; for (let k = 0; k < n; k += 3) { const q = (o: number) => (i ? i.getX(k + o) : k + o); a.fromBufferAttribute(p, q(0)); b.fromBufferAttribute(p, q(1)); c.fromBufferAttribute(p, q(2)); s += b.sub(a).cross(c.sub(a)).length() / 2; } return s; };
 const merge = (parts: Part[], at: [number, number, number, number][]): Part[] => parts.map(p => ({ ...p, geometry: mergeGeometries(at.map(([x, y, z, r]) => p.geometry.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(r).setPosition(x, y, z))))! }));
 
-/** A temple by the road, as every lane here has one: a painted plinth, four pillars, a stepped tower with a pot on top, a flag and a brass bell. Inside it is empty. */
-function shrine(q: Kit) {
-  const lime = '#a79b84', saffron = '#a8521a', red = '#6b1f16', gold = '#b98a2e';
-  q.box(0, 0.09, 0, 1.76, 0.18, 1.76, '#8b8374', 'concrete'); q.box(0, 0.26, 0, 1.6, 0.18, 1.6, lime, 'concrete'); q.box(0, 0.3, 0, 1.615, 0.05, 1.615, red); q.box(0.93, 0.05, 0, 0.3, 0.1, 0.9, '#80786a', 'concrete');
-  for (const x of [-0.64, 0.64]) for (const z of [-0.64, 0.64]) { q.box(x, 0.4, z, 0.2, 0.1, 0.2, saffron, 'concrete'); q.cyl(x, 0.98, z, 0.066, 0.076, 1.1, lime, 'concrete', [0, 0, 0], 10); q.torus(x, 1.42, z, 0.075, 0.016, saffron, [HP, 0, 0]); q.box(x, 1.55, z, 0.2, 0.08, 0.2, saffron, 'concrete'); }
-  q.box(-0.6, 0.98, 0, 0.1, 1.2, 1.12, '#8f5a26', 'concrete'); for (const s of [-1, 1]) q.box(-0.22, 0.62, s * 0.62, 0.72, 0.5, 0.08, '#96774c', 'concrete');
-  q.box(0, 1.64, 0, 1.78, 0.1, 1.78, lime, 'concrete'); q.box(0, 1.7, 0, 1.68, 0.05, 1.68, red); for (const s of [-1, 1]) { q.box(s * 0.86, 1.58, 0, 0.03, 0.09, 1.7, saffron); q.box(0, 1.58, s * 0.86, 1.7, 0.09, 0.03, saffron); }
-  // the tower: every storey a little narrower, with a band of colour under each ledge
-  let w = 1.3, y = 1.72; for (let i = 0; i < 6; i++) { const h = 0.2 - i * 0.012, n = w * (0.84 - i * 0.014); q.box(0, y + h / 2, 0, w, h, w, i % 2 ? '#9a7f55' : lime, 'concrete'); q.box(0, y + h - 0.012, 0, w + 0.05, 0.026, w + 0.05, i % 2 ? saffron : red); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) q.box(a * (w / 2 + 0.012), y + h * 0.45, b * (w / 2 + 0.012), a ? 0.05 : w * 0.3, h * 0.7, a ? w * 0.3 : 0.05, '#a06a2e', 'concrete'); y += h; w = n; }
-  q.cyl(0, y + 0.03, 0, 0.2, 0.26, 0.07, saffron, 'concrete', [0, 0, 0], 14); q.ball(0, y + 0.14, 0, 0.1, gold, 'metal', 12, 0.8); q.cyl(0, y + 0.23, 0, 0.035, 0.05, 0.05, gold, 'metal', [0, 0, 0], 10); q.cyl(0, y + 0.31, 0, 0.004, 0.038, 0.13, gold, 'metal', [0, 0, 0], 10);
-  q.cyl(-0.42, 2.75, 0, 0.016, 0.02, 2.0, '#6d4b2c', 'wood', [0, 0, 0], 7); for (const s of [1, -1]) q.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(s > 0 ? [0, 0, 0, 0, 0.36, 0, 0.6, 0.1, 0.1] : [0, 0, 0, 0.6, 0.1, 0.1, 0, 0.36, 0], 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, s, 0, 0, s, 0, 0, s], 3)).translate(-0.42, 3.36, 0), '#e8641c', null, 'cloth');
-  // nothing stands inside, on purpose: only a tube light on the back wall. Marigolds hang under the ledge in front
-  q.box(-0.545, 1.33, 0, 0.02, 0.05, 0.5, '#ffdca0', 'lit'); for (let i = 0; i < 15; i++) q.ball(0.83, 1.5 - Math.sin(i / 14 * Math.PI * 3) ** 2 * 0.07, -0.66 + i * 0.0943, 0.027, i % 2 ? '#c47a10' : '#a84010', 'cloth', 6);
-  // the bell, at the height of a raised hand
-  q.cyl(0.7, 1.52, 0, 0.006, 0.006, 0.15, '#4b4640', 'metal', [0, 0, 0], 5); q.add(new THREE.LatheGeometry([[0.001, 0.13], [0.035, 0.128], [0.05, 0.11], [0.056, 0.06], [0.07, 0.02], [0.092, 0], [0.084, 0.0], [0.06, 0.03], [0.045, 0.1], [0.001, 0.115]].map(([a, b]) => new THREE.Vector2(a, b)), 18).translate(0.7, 1.33, 0), gold, null, 'metal'); q.cyl(0.7, 1.33, 0, 0.007, 0.007, 0.14, '#4b4640', 'metal', [0, 0, 0], 5); q.ball(0.7, 1.262, 0, 0.018, '#8a6a2c', 'metal', 7); q.cyl(0.7, 1.16, 0, 0.004, 0.004, 0.2, '#b3202a', 'cloth', [0, 0, 0], 5);
-}
