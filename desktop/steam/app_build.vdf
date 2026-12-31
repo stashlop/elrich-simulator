@@ -1,0 +1,24 @@
+// Upload script for SteamPipe. Replace YOUR_APP_ID and YOUR_DEPOT_ID with the numbers from your own Steamworks page, then:
+//   steamcmd +login <your account> +run_app_build <full path of this file> +quit
+"AppBuild"
+{
+	"AppID" "YOUR_APP_ID"
+	"Desc" "Elrich Simulator"
+	// Where the packaged game lies, seen from this file
+	"ContentRoot" "..\..\Steam_Release"
+	"BuildOutput" "..\..\release\steam-log"
+	"Depots"
+	{
+		"YOUR_DEPOT_ID"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "*"
+				"DepotPath" "."
+				"Recursive" "1"
+			}
+			// Only for developers, never for players
+			"FileExclusion" "steam_appid.txt"
+		}
+	}
+}

@@ -1,0 +1,16 @@
+// Steamworks > Community > Rich Presence Localization: upload this file. Without it Steam shows no text next to the players' names.
+"lang"
+{
+	"english"
+	{
+		"tokens"
+		{
+			"#Menu"		"In the menu"
+			"#Lobby"	"In the lobby"
+			"#Search"	"Looking for Elrich"
+			"#Dawn"		"Surviving till dawn"
+			"#Watching"	"Watching friends"
+			"#Exploring"	"Walking around Virar"
+		}
+	}
+}

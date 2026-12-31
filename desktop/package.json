@@ -1,6 +1,6 @@
 {
   "name": "elrich-simulator-desktop",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "license": "MIT",
   "description": "Elrich Simulator: Something Answered, for Windows",
@@ -8,11 +8,13 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist": "node build.mjs && electron-builder --win --publish never"
+    "dist": "node build.mjs && electron-builder --win --publish never",
+    "steam": "node steam-build.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "@electron/asar": "3.4.1"
   },
   "build": {
     "appId": "io.github.stashlop.elrichsimulator",
@@ -24,6 +26,10 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "args.cjs",
+      "log.cjs",
+      "steam.cjs",
+      "steam.json",
       "app/**/*"
     ],
     "asar": true,

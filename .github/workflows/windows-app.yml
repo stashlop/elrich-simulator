@@ -1,23 +1,78 @@
-# Builds the Windows installer and publishes it as a release, which the website's download button points to.
-# Starts from a pushed tag such as app-v1.2.0, or from "Run workflow" on the Actions page, which makes the tag from the version in desktop/package.json.
+# Builds the Windows installer and the Steam folder, runs both on a real Windows machine, and publishes the installer as a release, which the website's download button points to.
+# "Run workflow" on the Actions page: on the main branch it builds, tests and publishes (with a tag made from the version in desktop/package.json). On any other branch it only builds and tests: the finished files are attached to the run, and nothing is published.
+# A pushed tag such as app-v1.2.0 publishes, too.
 name: Windows app
 on:
   push:
     tags: ['app-v*']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Choose the version
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - name: Installer
+        run: npm run dist
+        working-directory: desktop
+      - name: Steam folder
+        run: npm run steam
+        working-directory: desktop
+      - name: Play the game from the Steam folder
+        run: npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" test-results/steam
+      - name: Install it like a player, then play
+        shell: pwsh
+        run: |
+          Start-Process -Wait release/Elrich-Simulator-Setup.exe -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Elrich Simulator.exe' | Select-Object -First 1 -ExpandProperty FullName
+          Write-Output "installed to $exe"
+          npx tsx tests/e2e/packaged.ts "$exe" test-results/installed second
+          if ($LASTEXITCODE) { exit 1 }
+          $un = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1 -ExpandProperty FullName
+          Start-Process -Wait $un -ArgumentList '/S'; Start-Sleep 5
+          if (Test-Path $exe) { Write-Output '::error::The uninstaller left the game behind.'; exit 1 }
+          Write-Output 'uninstalled'
+      - name: Pictures and log of the test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test
+          path: test-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elrich-Simulator-Setup
+          path: release/Elrich-Simulator-Setup.exe
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Steam_Release
+          path: Steam_Release
+  publish:
+    needs: build
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elrich-Simulator-Setup
+          path: release
+      - name: Publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -26,21 +81,8 @@ jobs:
           $known = gh release list --limit 100 --json tagName --jq '.[].tagName'
           if ($LASTEXITCODE) { exit 1 }
           if ($known -contains $tag) { Write-Output "::error::$tag is already released. Raise the version in desktop/package.json first."; exit 1 }
-          "TAG=$tag" >> $env:GITHUB_ENV
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npm ci
-        working-directory: desktop
-      - run: npm run dist
-        working-directory: desktop
-      - name: Publish
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
           $f = 'release/Elrich-Simulator-Setup.exe'
           $sum = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
           $notes = "Elrich Simulator for Windows 10 and 11, 64-bit.`n`nMinimum: Intel Core i3-8100 or AMD Ryzen 3 2200G, 8 GB of memory, Intel UHD 620 or AMD Vega 8 graphics, 1 GB of free disk space. All requirements: https://github.com/stashlop/elrich-simulator#pc-requirements`n`nThe installer is not signed with a paid certificate, so Windows SmartScreen warns about it: More info > Run anyway. PCs with Smart App Control switched on refuse to run it; play in the browser there.`n`nSHA-256: $sum"
-          gh release create $env:TAG $f --target $env:GITHUB_SHA --latest --title "Elrich Simulator for Windows $($env:TAG -replace '^app-v')" --notes $notes
+          gh release create $tag $f --target $env:GITHUB_SHA --latest --title "Elrich Simulator for Windows $($tag -replace '^app-v')" --notes $notes
           if ($LASTEXITCODE) { exit 1 }
