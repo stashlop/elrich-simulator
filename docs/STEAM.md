@@ -59,7 +59,7 @@ The names of the files next to the program are fixed by Electron. Do not rename 
 | `DAWN_HARD` | Eyes open | Survive till dawn on Hard or Nightmare. |
 | `LAMPS` | Five lamps | Reach every temple lamp in one night. |
 | `MONSOON` | Wet shoes | Win a match in the monsoon. |
-| `FULL_HOUSE` | Five torches | Win a match with five friends. |
+| `FULL_HOUSE` | Five torches | Win a match as a team of five people. |
 | `PICTURE` | Proof | Take one of the six mission photos. |
 | `PICTURES` | Case file | Own all six mission photos. |
 

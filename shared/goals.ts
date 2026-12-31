@@ -13,7 +13,7 @@ export const GOALS: Goal[] = [
   { id: 'DAWN_HARD', name: 'Eyes open', hint: 'Survive till dawn on Hard or Nightmare.', is: n => dawn(n) && hard(n) },
   { id: 'LAMPS', name: 'Five lamps', hint: 'Reach every temple lamp in one night.', is: n => !!n.r.dawn && n.r.dawn.of > 0 && n.r.stats.lamps >= n.r.dawn.of },
   { id: 'MONSOON', name: 'Wet shoes', hint: 'Win a match in the monsoon.', is: n => n.r.winner === 'friends' && n.s.time === 'monsoon' },
-  { id: 'FULL_HOUSE', name: 'Five torches', hint: 'Win a match with five friends.', is: n => n.r.winner === 'friends' && n.people >= SEATS },
+  { id: 'FULL_HOUSE', name: 'Five torches', hint: 'Win a match as a team of five people.', is: n => n.r.winner === 'friends' && n.people >= SEATS },
   { id: 'PICTURE', name: 'Proof', hint: 'Take one of the six mission photos.', is: n => n.pics !== 0 },
   { id: 'PICTURES', name: 'Case file', hint: 'Own all six mission photos.', is: n => n.pics === (1 << TASKS.length) - 1 },
 ];

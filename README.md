@@ -354,6 +354,7 @@ npm run test:e2e -- home
 npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/lobby.ts http://127.0.0.1:8787
+npx tsx tests/e2e/screens.ts http://127.0.0.1:8787
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
 npx tsx tests/e2e/voice-crew.ts http://127.0.0.1:8787
@@ -363,7 +364,7 @@ npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 npx tsx tests/e2e/dawn.ts http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `screens` walks every page with the keyboard alone and looks for buttons that cannot be pressed, at twelve screen sizes. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
 
 ## Put it online
 
