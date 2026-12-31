@@ -1,4 +1,4 @@
-/** The landing page at /welcome. It loads nothing of the game itself: pictures, two fonts and the few lines below. */
+/** The landing page, the front page of the website. The game is at /play. It loads nothing of the game itself: pictures, two fonts and the few lines below. */
 import '@fontsource/khand/500.css'; import '@fontsource/khand/600.css'; import '@fontsource/khand/700.css';
 import '@fontsource/mukta/400.css';
 import './welcome.css';

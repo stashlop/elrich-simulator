@@ -8,18 +8,23 @@
 <meta name="theme-color" content="#14110c" />
 <link rel="icon" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/icon-192.png" />
-<link rel="canonical" href="https://elrich-simulator.onrender.com/welcome" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="canonical" href="https://elrich-simulator.onrender.com/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Elrich Simulator" />
 <meta property="og:title" content="Elrich Simulator: Something Answered" />
 <meta property="og:description" content="Elrich never got home. You are going out to find him. Something is already out there." />
-<meta property="og:url" content="https://elrich-simulator.onrender.com/welcome" />
+<meta property="og:url" content="https://elrich-simulator.onrender.com/" />
 <meta property="og:image" content="https://elrich-simulator.onrender.com/share.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Elrich walks down a dark road in Virar. Somebody is standing further along it." />
 <meta name="twitter:card" content="summary_large_image" />
-<script>document.documentElement.classList.add('js')</script>
+<script>
+document.documentElement.classList.add('js');
+// a phone that installed the game when it was still at this address goes straight to it
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen) and (pointer: coarse)').matches) location.replace('/play');
+</script>
 <script type="module" src="/src/welcome/welcome.ts"></script>
 </head>
 <body>
@@ -33,7 +38,7 @@
     <a href="#town">The town</a>
     <a href="#before">Before you play</a>
   </nav>
-  <a class="go" href="/">Play</a>
+  <a class="go" href="/play">Play</a>
 </header>
 
 <main id="main">
@@ -47,7 +52,7 @@
   <div class="pitch">
     <p>Elrich never got home. You are going out to find him. Something is already out there.</p>
     <div class="ways">
-      <a class="btn" href="/">Play in the browser</a>
+      <a class="btn" href="/play">Play in the browser</a>
       <a class="btn quiet" data-get href="https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe">Download for Windows</a>
     </div>
     <p class="fine">A free co-op horror game for one to five players.</p>
@@ -157,7 +162,7 @@
     <div><dt>On Windows</dt><dd>The installer is 137 MB, for Windows 10 or 11. It has no paid certificate, so Windows warns you: choose More info, then Run anyway. Solo also works without the internet.</dd></div>
   </dl>
   <div class="ways">
-    <a class="btn" href="/">Play in the browser</a>
+    <a class="btn" href="/play">Play in the browser</a>
     <a class="btn quiet" data-get href="https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe">Download for Windows</a>
   </div>
 </section>

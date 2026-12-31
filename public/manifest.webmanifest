@@ -1,9 +1,9 @@
 {
-  "name": "Elrich Simulator: The 7 KM Escape",
+  "name": "Elrich Simulator: Something Answered",
   "short_name": "Elrich Simulator",
-  "description": "3 friends. 1 lost guy. 7 kilometres. 0% battery.",
+  "description": "Elrich never got home. Something else is out there. A co-op horror game for one to five players.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/play",
   "scope": "/",
   "display": "standalone",
   "display_override": [

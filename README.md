@@ -4,7 +4,7 @@
 
 A co-op horror game for the browser, phones and Windows, for two to five players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
 
-### [Play in the browser](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
+### [Play in the browser](https://elrich-simulator.onrender.com/play) · [Website](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
 
 Between 2 am and 10 am India time the free server may be asleep, and the first load can take a minute.
 
@@ -360,6 +360,7 @@ npx tsx tests/e2e/reconnect.ts
 npx tsx tests/e2e/early.ts http://127.0.0.1:8787
 npx tsx tests/e2e/lobby.ts http://127.0.0.1:8787
 npx tsx tests/e2e/welcome.ts
+npx tsx tests/e2e/invite.ts http://127.0.0.1:8787
 npx tsx tests/e2e/screens.ts http://127.0.0.1:8787
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
@@ -490,7 +491,7 @@ This makes `Steam_Release/`: the program, everything it needs, `README.txt` and 
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
-- **The landing page.** `client/welcome.html` with `client/src/welcome/`, served at `/welcome`. It introduces the game and loads none of it. Its pictures are frames of the real game without the display, lit for the camera, and are not packed into the Windows app.
+- **The landing page.** `client/welcome.html` with `client/src/welcome/`, is the front page of the website; the game is at `/play`. Invite links (`/?room=CODE`) and test addresses (`/?debug`) open the game directly, which `server/src/static.ts` decides. The page introduces the game and loads none of it. In development it is at http://localhost:5173/welcome.html, and `/` is the game. Its pictures are frames of the real game without the display, lit for the camera, and are not packed into the Windows app.
 - **Achievements.** `shared/goals.ts` says what counts, `App.earn()` looks at every finished match, and `desktop/steam.cjs` passes them on to Steam.
 - **The Windows app.** `desktop/main.cjs` is the program: window, own game server, save file, crash recovery. `args.cjs` reads the launch options, `log.cjs` writes the log, `steam.cjs` is everything that talks to Steam, and `preload.cjs` is all the page may ask the program for.
 - **Drawing.** The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
