@@ -8,7 +8,7 @@ Tested on 31 December 2026. Every line below was run. Anything that was not is l
 
 | | | What was done | With |
 |---|---|---|---|
-| 1 | Fresh launch | The Windows program with an empty profile: the menu is there and connected, on the whole screen | `packaged.ts` on Windows |
+| 1 | Fresh launch | The Windows program with an empty profile: the menu is there and connected, on the whole screen. Clicks before the connection is up wait for it | `packaged.ts` on Windows, `early.ts` |
 | 2 | Main menu | Every page opens and closes with the mouse and with the keyboard alone. Escape goes back to where you were | `screens.ts`, `ui.ts`, `packaged.ts` |
 | 3 | Creating a lobby | The code, five seats, roles, outfit, match settings that everybody sees change, removing somebody, handing over the host | `lobby.ts`, `screens.ts` |
 | 4 | Joining a lobby | By code, in small letters too, by invite link, by starting the program with `--join`, and from a browser into a room hosted by the desktop app | `lobby.ts`, `four-browsers.ts`, `packaged.ts`, `desktop.ts` |
@@ -25,10 +25,13 @@ Tested on 31 December 2026. Every line below was run. Anything that was not is l
 | 15 | Screen sizes | Every screen at twelve sizes from 960×540 to 3840×2160, wide ones too: nothing off the screen, no button under another. Phones at 740×360 and 844×390 | `screens.ts`, `touch.ts` |
 | 16 | Speed with several players | See [Performance](#performance) | a measuring script, and 50 connections at once |
 
-All sixteen passed. What went wrong on the way is in the next list. Two things to know about when they ran:
+All sixteen passed on the same game code, commit `4721b11`: 225 unit tests and the finished program in [this Windows run](https://github.com/stashlop/elrich-simulator/actions/runs/52978623487), and every browser test on Linux.
 
-- **Windows (1, 13 and 14).** The last complete pass was on commit `c83aedc`. After it came one small change to the display during a match, a hint text and new pictures. Two runs since then stopped in the test of the Steam folder, both on a slower test machine without a graphics card, which drew less than one picture per second. The same steps with the code before and after that change run equally fast on the Linux computer. A complete pass on the newest code is still missing.
-- **In the browser.** `screens`, `ui`, `touch`, `lobby`, `spectate`, `voice`, `reconnect`, `desktop` and `dawn` ran on the newest code, the others on the code just before that change.
+Three browser tests failed the first time in that last round, each because of the test and not the game. They were corrected and passed when run again:
+
+- `screens.ts` counted a phone call sliding in as a button beside the screen, and its button behind an open page as covered.
+- `four-browsers.ts home` ran at a quality too high for four games on one processor. With one picture per second the player was slower than Elrich, who walks on until somebody takes his hand.
+- `explore.ts` measured how dark the monsoon is at the very moment of a lightning bolt.
 
 ## What the audit found
 
@@ -39,9 +42,11 @@ Sorted by how much it hurt a match.
 | Critical | A friend who lost the connection in the lobby blocked the start for a minute, and the host could not remove them | The host can remove them at once, and the lobby says who the start is waiting for |
 | Critical | Windows app: when the graphics process crashed, the window stayed white | It opens again by itself, up to twice, and writes down why |
 | Critical | Windows app: when port 8787 was taken, all settings were gone, because the browser part keeps them per address | Settings, best nights and achievements are kept in a file of their own |
+| Critical | On a PC without a working graphics card the game could take the whole processor and freeze, most often when the pause menu opened. The same drawing code is in version 2.3 | One picture at a time, with a short rest after each, and fewer dots when even the simplest picture is too slow |
 | Major | A group of five had one person who could only watch | Five seats, and a role for the fifth |
 | Major | The lobby did not show who left, who lost the connection, who is host now, or how many seats are free | All of it is on the screen, with a line for every change |
 | Major | Windows app: no error log, no launch options, no full screen setting | All three are there |
+| Major | Whoever clicked **Create room** or started a solo match before the connection was up, or while it was coming back, got an error message and had to click again | The game says that it is connecting, and goes on by itself |
 | Major | On phones the pause menu was cut off at the top with four or more friends, and **Continue** could not be reached | Two columns. Everything fits |
 | Major | On phones the round buttons lay on top of the list of friends | The list is shorter when you are five |
 | Major | Windows app: on a busy PC the game gave up when its own server took long to start | It waits longer, and tries a second time |
@@ -66,6 +71,13 @@ What one frame costs the processor in a match (game logic plus preparing the pic
 A picture at 60 frames per second leaves 16.7 ms. The numbers are the middle value of about 170 frames and vary by up to a fifth from run to run. The time of the graphics card is not in them, because this computer has none.
 
 - **What helped.** Part of the redesign had made the small map in the corner twice as slow: some style rules watched the whole page, so the browser had to check it again in every frame. They are plain class names now, on phones too.
+- **PCs without a graphics card.** The same steps on six of GitHub's Windows machines, both versions in turns on the same machine. The freeze is rare enough that six machines alone do not prove it is gone. In all runs before the fix it struck 5 out of 23 times, after the fix never in 8.
+
+  | Until | Before the fix | After it |
+  |---|---|---|
+  | five friends are in the lobby | 38 to 102 s | 18 to 29 s |
+  | the pause menu has opened and the match is left | 1 to 4 s, and once never | 0 to 1 s |
+
 - **Memory.** Nine matches in a row at High quality: 33.7 MB of script memory after the first, 34.5 MB after the ninth. The number of models (446), textures (252) and listeners (97) stays the same. Nothing is left behind.
 - **Network.** Each player downloads 11.8 kB per second in a match of five, and uploads 1.5 kB. With two players it is 8.4 kB. Voice chat goes straight from friend to friend and is not in these numbers.
 - **Server.** Ten full rooms, 50 players in all, took 7.5 % of one processor core. A step of the server took 1.5 ms of the 33 ms it has, and none came late.
@@ -84,5 +96,6 @@ A picture at 60 frames per second leaves 16.7 ms. The numbers are the middle val
 - The free server sleeps at night (India time) and needs about a minute to wake up.
 - The installer is not signed, so Windows warns about it, and Smart App Control refuses it. A certificate costs money every year. Steam does not need one.
 - Version 2.4 and older versions cannot play together. The game says so and asks to update.
+- With fewer than four pictures per second a player walks more slowly than the others. Four copies of the game on one PC without a graphics card can get there; one copy at the lowest quality drew about 30 on the Linux computer.
 - Photos stay on the PC they were taken on.
 - One of the tools that build the installer has a known hole of medium severity (`minimatch`, only a slow-down). It is not part of the game that players get.
