@@ -49,9 +49,6 @@ jobs:
           Start-Process -Wait $un -ArgumentList '/S'; Start-Sleep 5
           if (Test-Path $exe) { Write-Output '::error::The uninstaller left the game behind.'; exit 1 }
           Write-Output 'uninstalled'
-      - name: The Steam library loads in the finished program
-        if: ${{ !cancelled() }}
-        run: node tests/e2e/steam-library.mjs "Steam_Release/Elrich Simulator.exe"
       - name: Pictures and log of the test
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,6 +64,12 @@ jobs:
         with:
           name: Steam_Release
           path: Steam_Release
+      # after the uploads: this one is only for looking at. 480 is Valve's own number for tests
+      - name: A build with the Steam library, on a PC without Steam
+        run: |
+          Push-Location desktop; npm run steam -- --app-id=480 --dev; if ($LASTEXITCODE) { exit 1 }; Pop-Location
+          node tests/e2e/steam-library.mjs "Steam_Release/Elrich Simulator.exe"
+        shell: pwsh
   publish:
     needs: build
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
