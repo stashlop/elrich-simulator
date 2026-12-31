@@ -407,7 +407,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.2.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.3.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
