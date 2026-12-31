@@ -24,11 +24,14 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 ## What's new in 2.4
 
 - **A fifth player.** One more seat, and a role for it: the Lightkeeper, whose torch burns the anomaly away twice as fast.
-- **A new lobby.** You all stand at the bus stop while the room fills. It shows who is ready, who is talking, who left or lost the connection, how many seats are free and what the start is waiting for.
+- **A new lobby.** You all stand in front of the station while the room fills. It shows who is ready, who is talking, who left or lost the connection, how many seats are free and what the start is waiting for.
 - **Achievements.** Eleven of them, with their own page on the menu.
 - **Settings in four sections,** with full screen, a reset for each section and a line that says what every quality does.
+- **Small windows, big screens, keyboard only.** Every screen was checked from 960×540 to 4K, and the whole menu works without a mouse.
 - **A better Windows app.** It starts on the whole screen, remembers its window, opens again by itself after a graphics crash, writes an error log, takes [launch options](#launch-options) and keeps your settings safe.
 - **Ready for Steam.** One command makes the folder to upload. What is still missing is in [docs/STEAM.md](docs/STEAM.md).
+
+What was tested, what was found and what nobody has tried yet: [docs/QA_REPORT.md](docs/QA_REPORT.md).
 
 ## What's new in 2.3
 

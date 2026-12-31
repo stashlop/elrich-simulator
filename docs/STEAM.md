@@ -6,7 +6,7 @@
 |---|---|
 | `Steam_Release/` runs on its own, without Steam and without being installed | Built and played on Windows by GitHub's test machine |
 | No App ID: the Steam part stays off and says why in `game.log` | Tested |
-| Built for Steam, but Steam is not running: the game starts all the same | Tested with the real Steamworks library, on Linux |
+| Built with the Steamworks library, but Steam is not running: the game says so in `game.log` and starts all the same | Tested on Windows, with the real library and Valve's number for tests (480) |
 | The rules for achievements, Rich Presence and starting through Steam | Tested with a stand-in for the Steam library |
 | Achievements, Rich Presence and the overlay in the real Steam client | **Not tested.** Needs an App ID and an account that owns the game |
 | Joining a friend from the Steam friends list | **Not tested**, for the same reason |
