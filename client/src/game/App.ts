@@ -1,4 +1,5 @@
 import type { LobbyState, Look, MatchResult, MatchStart, Spectator } from '../../../shared/types';
+import { better } from '../../../shared/dawn';
 import { Assets } from '../assets/Assets';
 import { AudioEngine } from '../audio/AudioEngine';
 import { TALK_KEY, TROUBLE, Voice } from '../audio/Voice';
@@ -75,14 +76,14 @@ export class App {
   private how = () => this.openOver(S.howScreen(this.closeOver)); private settings = () => this.openOver(S.settingsScreen(this.closeOver, this.applyPrefs, this.gpu, this.voice)); private specs = () => this.openOver(S.specsScreen(this.closeOver, this.gpu)); private credits = () => { this.openOver(S.creditsScreen(this.closeOver)); this.audio.music('song'); };
 
   private toMenu(code = '', err = '') {
-    this.starting++; this.solo = null; this.endGame(); this.voice.room(null); this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (this.stage.engine.time !== 'night') void this.stage.setTime('night'); this.audio.music('song');
+    this.starting++; this.solo = null; this.endGame(); this.voice.room(null); this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.mode = 'menu'; this.menu ??= new MenuScene(this.stage); if (!this.stage.engine.is('night')) void this.stage.setTime('night'); this.audio.music('song');
     const u = this.menuUi = F.menuScreen({ solo: () => this.show(F.soloScreen(o => void this.playSolo(o), () => this.toMenu())), explore: () => this.explore(), create: async () => { const r = await this.net.createRoom(); if (!r.ok) u.error(r.error); }, join: async c => { const r = await this.net.joinRoom(c); return r.ok ? null : r.error; }, how: this.how, settings: this.settings, specs: this.specs, book: this.openBook, credits: this.credits, name: v => { savePrefs({ name: v.trim() || 'Player' }); this.net.profile(); } }, code); u.net(this.net.status); if (err) u.error(err); this.show(u.root);
   }
   /** One person against bots: a private room is opened, set up and started without showing its lobby. */
   private async playSolo(o: Solo) {
-    if (this.net.status !== 'online') return this.toMenu('', 'Not connected to the game server yet. Try again in a moment.'); void wide(); this.endGame(); this.solo = o; this.mode = 'solo'; const n = ++this.starting; this.show(F.waitScreen(o.role));
+    if (this.net.status !== 'online') return this.toMenu('', 'Not connected to the game server yet. Try again in a moment.'); void wide(); this.endGame(); this.solo = o; this.mode = 'solo'; const n = ++this.starting; this.show(F.waitScreen(o.role, false, o.mode));
     const made = await this.net.createRoom(); if (this.solo !== o) return; if (!made.ok) return this.toMenu('', made.error);
-    this.net.settings({ bots: true, level: o.level, difficulty: o.level === 'hard' || o.level === 'nightmare' ? 'normal' : 'easy', time: o.time, minutes: 15, destination: Math.floor(Math.random() * 3) }); this.net.role(o.role);
+    this.net.settings({ mode: o.mode, bots: true, level: o.level, difficulty: o.level === 'hard' || o.level === 'nightmare' ? 'normal' : 'easy', time: o.time, minutes: 15, destination: Math.floor(Math.random() * 3) }); this.net.role(o.role);
     const r = await this.net.start(); if (!r.ok && this.solo === o && n === this.starting) { this.net.leave(); this.toMenu('', r.error); }
   }
   private onLobby(l: LobbyState | null) {
@@ -91,7 +92,7 @@ export class App {
     if (l.phase !== 'lobby' || this.solo) return; this.starting++; if (this.mode === 'game' || this.tour) this.endGame();
     if (this.mode !== 'lobby' || !this.lobbyUi) { this.mode = 'lobby'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene ??= new LobbyScene(this.stage); this.audio.music('song'); if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname);
       this.lobbyUi = S.lobbyScreen({ ready: v => { if (v) void wide(); this.net.ready(v); }, role: r => this.net.role(r), settings: s => this.net.settings(s), start: async () => { void wide(); const r = await this.net.start(); return r.ok ? null : r.error; }, leave: () => { this.net.leave(); this.toMenu(); }, kick: id => this.net.kick(id), seat: play => { if (play) void wide(); this.net.seat(play); }, look: (k: Look) => { savePrefs({ look: k }); this.net.profile(); }, toast: t => this.tip(t), voices: this.voices }, this.voice); this.show(this.lobbyUi.root); }
-    if (l.settings.time !== this.stage.engine.time) void this.stage.setTime(l.settings.time); const looks = l.players.map((p, i) => resolveLook(p.role, p.look, i)); this.lobbyScene!.set([0, 1, 2, 3].map(i => l.players[i] ?? null)); this.lobbyUi!.set(l, this.net.id, looks);
+    if (!this.stage.engine.is(l.settings.time)) void this.stage.setTime(l.settings.time); const looks = l.players.map((p, i) => resolveLook(p.role, p.look, i)); this.lobbyScene!.set([0, 1, 2, 3].map(i => l.players[i] ?? null)); this.lobbyUi!.set(l, this.net.id, looks);
   }
 
   /** Walking around alone. Nothing here talks to the server. */
@@ -100,8 +101,8 @@ export class App {
   // ---------- match ----------
   private async begin(m: MatchStart) {
     if (this.game && !this.game.result && this.game.resume(m)) return; // only the connection dropped: carry on, with every held key still held
-    const n = ++this.starting; this.endGame(); this.mode = 'game'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.closeOver(); this.early = []; this.audio.music('song', 0.55); this.show(F.waitScreen(m.role, m.watch));
-    if (this.stage.engine.time !== m.settings.time) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map, this.voice); g.crowd = this.crowd; g.folk = this.folk; this.map.wet = m.settings.time === 'monsoon'; g.onBook = on => { if (on) this.openBook(); else if (this.book) this.closeOver(); }; for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game !== g || !g.result) return; this.audio.music('song', 0.8); this.show(F.resultScreen(g.result, this.map, g.guest ? null : () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, this.credits, !!this.solo, album.list.filter(p => p.at >= g.since), this.openBook)); };
+    const n = ++this.starting; this.endGame(); this.mode = 'game'; this.menu?.dispose(); this.menu = null; this.menuUi = null; this.lobbyScene?.dispose(); this.lobbyScene = null; this.lobbyUi = null; this.closeOver(); this.early = []; this.audio.music('song', 0.55); this.show(F.waitScreen(m.role, m.watch, m.settings.mode));
+    if (!this.stage.engine.is(m.settings.time)) await this.stage.setTime(m.settings.time); if (n !== this.starting) return; const g = this.game = new GameSession(this.stage, this.net, this.input, m, this.ui, this.map, this.voice); g.crowd = this.crowd; g.folk = this.folk; this.map.wet = m.settings.time === 'monsoon'; g.onBook = on => { if (on) this.openBook(); else if (this.book) this.closeOver(); }; for (const e of this.early) g.onEvent(e); this.early = []; g.onFinale = () => { if (this.game !== g || !g.result) return; this.audio.music('song', 0.8); const d = g.result.dawn, last = d && prefs.best[d.level], now = d && { secs: d.secs, up: g.result.winner === 'friends' ? g.result.alive.length : 0 }, best = !!now && !g.guest && g.result.winner !== 'none' && now.secs > 0 && better(now, last); if (best) savePrefs({ best: { ...prefs.best, [d!.level]: now } }); this.show(F.resultScreen(g.result, this.map, g.guest ? null : () => { if (this.solo) void this.playSolo(this.solo); else this.net.lobbyAgain(); }, () => { this.net.leave(); this.toMenu(); }, this.credits, !!this.solo, album.list.filter(p => p.at >= g.since), this.openBook, best, last)); };
     this.show(null); this.input.enabled = true; this.input.lock(); void stayAwake(true); if (handheld && !document.fullscreenElement) this.ui.addEventListener('pointerup', () => void wide(), { once: true }); if (!prefs.debug && !touch.on) { const g = this.game, w = setInterval(() => { if (this.game !== g) clearInterval(w); else if (g && !g.cinematic) { clearInterval(w); if (!document.pointerLockElement && !touch.on) this.tip('Click the game to look around with the mouse.'); } }, 300); }
   }
   private finish(r: MatchResult) { this.setPause(false); this.game!.onResult(r); }

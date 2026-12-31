@@ -6,9 +6,10 @@ export const air = {
   uSun: { value: new THREE.Vector3(0.4, 0.2, 0.9) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.0006 }, uSky: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 }, uDustK: { value: 0 }, uDustC: { value: new THREE.Color() },
 };
 interface Day { elev?: number; sun: string; power: number; amb: string; haze: number; dust: number; gain: number; disc: number; flat?: [string, string] }
-const DAY: Record<TimeOfDay, Day> = {
+const DAY: Record<TimeOfDay | 'dawn', Day> = {
   night: { sun: '#8fa9e0', power: 0.1, amb: '#0a0e18', haze: 0.0011, dust: 1, gain: 0, disc: 0, flat: ['#05070c', '#020308'] },
   monsoon: { sun: '#8fa9e0', power: 0.06, amb: '#0f141b', haze: 0.0022, dust: 1, gain: 0, disc: 0, flat: ['#26241b', '#10120f'] },
+  /* the sun stands just above the roofs */ dawn: { elev: 0.075, sun: '#ffb27c', power: 1.5, amb: '#4a4a5c', haze: 0.0009, dust: 1.7, gain: 9, disc: 0.8 },
 };
 
 /** Looks up the sky in a direction. Rows are packed towards the horizon, where the colours change fastest. */
@@ -41,10 +42,10 @@ export class Air {
       fragmentShader: `${AIR}\nuniform float uDisc,uDustK;uniform vec3 uDustC;varying vec3 vD;void main(){vec3 d=normalize(vD),c=skyAt(d);float m=dot(d,uSun);if(uDisc>0.&&d.y>-.01)c+=uSunCol*uDisc*(smoothstep(.99985,.99994,m)*3.2+pow(max(m,0.),900.)*.22);c=mix(c,uDustC*(1.+.35*pow(max(m,0.),5.)),uDustK*exp(-max(d.y,0.)*5.5-max(cameraPosition.y-10.,0.)/70.));gl_FragColor=vec4(c,1.);}` })); this.dome.frustumCulled = false; this.dome.renderOrder = 4; this.dome.visible = false;
   }
   /** Works out the whole sky once for this time of day. Returns the average colour of the horizon away from the sun, for the street fog. */
-  set(r: THREE.WebGLRenderer, t: TimeOfDay, sun: THREE.Vector3): THREE.Color {
+  set(r: THREE.WebGLRenderer, t: TimeOfDay | 'dawn', sun: THREE.Vector3): THREE.Color {
     const k = DAY[t], u = this.quad.material.uniforms, s = air.uSun.value.copy(sun); if (k.elev !== undefined) { const h = Math.hypot(s.x, s.z), c = Math.cos(k.elev); s.set(s.x / h * c, Math.sin(k.elev), s.z / h * c); }
     u.uS.value.copy(s); u.uDust.value = k.dust; u.uGain.value = k.gain; u.uFlat.value = k.flat ? 1 : 0; if (k.flat) { u.uF0.value.set(k.flat[0]); u.uF1.value.set(k.flat[1]); }
-    air.uSunCol.value.set(k.sun).multiplyScalar(k.power); air.uAmb.value.set(k.amb); air.uHaze.value = k.haze; air.uNight.value = 1; air.uDisc.value = k.disc; this.dome.visible = !k.flat;
+    air.uSunCol.value.set(k.sun).multiplyScalar(k.power); air.uAmb.value.set(k.amb); air.uHaze.value = k.haze; air.uNight.value = k.flat ? 1 : 0; air.uDisc.value = k.disc; this.dome.visible = !k.flat;
     const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.render(this.quad, this.flat); r.setRenderTarget(old); const px = new Uint16Array(512 * 4), out = new THREE.Color(0, 0, 0); r.readRenderTargetPixels(this.rt, 0, 144, 512, 1, px); const F = THREE.DataUtils.fromHalfFloat; let n = 0; for (let i = 0; i < 512; i += 4) { const a = (i / 512 - 0.5) * Math.PI * 2; if (Math.cos(a) * s.x + Math.sin(a) * s.z > 0.5) continue; out.r += F(px[i * 4]); out.g += F(px[i * 4 + 1]); out.b += F(px[i * 4 + 2]); n++; } return out.multiplyScalar(1 / Math.max(1, n));
   }
 }

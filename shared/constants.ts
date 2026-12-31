@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 /** How many play in one room, and how many more can watch them. */
 export const SEATS = 4, SPECTATORS = 4;
 export const TICK_RATE = 30;

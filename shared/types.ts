@@ -1,10 +1,11 @@
 import type { Difficulty, Level, RoleId } from './constants';
+import type { Mode } from './dawn';
 import type { Subject } from './photos';
 
 export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the five characters this is based on; 0 follows the role. */ who: number }
 /** Midnight, or midnight in the rain. It is always dark. */
 export type TimeOfDay = 'night' | 'monsoon';
-export interface RoomSettings { difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level; /** Voice chat: how far a voice carries in the streets, in metres. 0: further away it comes over the phone. */ reach?: number }
+export interface RoomSettings { /** Looking for Elrich, unless it says otherwise. */ mode?: Mode; difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level; /** Voice chat: how far a voice carries in the streets, in metres. 0: further away it comes over the phone. */ reach?: number }
 export interface LobbyPlayer { id: string; name: string; role: RoleId | null; ready: boolean; host: boolean; connected: boolean; bot: boolean; look: Look; /** Their microphone is switched on. */ mic?: boolean }
 /** Somebody who only watches, and talks. */
 export interface Spectator { id: string; name: string; connected: boolean; mic?: boolean }
@@ -19,14 +20,14 @@ export const TWIN = '~';
 export const ELRICH = 'elrich', ANOMALY = 'anomaly', LADY = 'lady', STILL = 'still';
 export interface SelfState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean; stamina: number; tired: boolean; speedMul: number; frozen: boolean; hidden: number; ride: number; /** Which motorbike they sit on, or -1, and the seconds of throttle left in it. */ bike: number; /** They sit behind the rider and do not steer. */ back: boolean; fuel: number; anim: number; /** 0 on their feet, 1 knocked down, 2 taken. */ down: number }
 export interface FriendHud { /** Progress of whatever E is held for, 0 to 1. */ hold: number; what?: 'search' | 'revive'; flashCd: number; gateBlocked: boolean; gateOpen: boolean; hideLeft: number; /** Seconds until it comes back for you, and how far somebody is with helping you up. */ left: number; help: number; /** How close the anomaly feels, 0 to 1. Never where it is. */ fear: number; /** How strong the anomaly has become tonight, 1 to 5. */ phase: number; hunted: boolean; /** How much attention your voice has drawn, 0 to 1. */ noise: number; /** You are the one Elrich follows. */ lead: boolean; /** Metres to the door, once Elrich has been found. */ home: number }
-export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film; /** Whose shoulder a spectator, or somebody who was taken, looks over. */ eye?: string }
+export interface Snapshot { t: number; ack: number; self: SelfState; ents: EntityState[]; clock: number; head: number; escort: boolean; friend: FriendHud; prompt?: string; torch: boolean; /** The team's photo mission: which of the six pictures it has, one bit each, and all its points. */ film?: Film; /** Survive till dawn: the temple where a lamp burns, or -1, how full this player's torch is, in percent, and which food stalls still have batteries, one bit for each. */ dawn?: { lamp: number; power: number; cells: number }; /** Whose shoulder a spectator, or somebody who was taken, looks over. */ eye?: string }
 export interface Film { got: number; pts: number }
 
 /** The ONLY way Elrich's whereabouts reach the search team: a historical, already-outdated position. */
 export interface LocationSnapshot { n: number; x: number; z: number; at: number; area: string; heading?: number; trail?: { x: number; z: number; at: number }[] }
 
-export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number; clues: number; bells: number }
-export interface MatchResult { winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[]; /** The photo mission, and who took how many pictures. */ film?: Film & { by: { id: string; name: string; n: number; pts: number }[] } }
+export interface MatchStats { time: number; distanceKm: number; locationUpdates: number; searches: number; knocks: number; revives: number; taken: number; hunts: number; burned: number; flashes: number; ran: number; events: number; clues: number; bells: number; lamps: number }
+export interface MatchResult { /** Survive till dawn: for how many seconds somebody was still standing, out of how many lamps, and on which difficulty. */ dawn?: { secs: number; of: number; level: Level }; winner: 'friends' | 'anomaly' | 'none'; reason: string; stats: MatchStats; names: Record<string, string>; /** Who was still standing. */ alive: string[]; at: { x: number; z: number }; /** Sent only once the match is over: one x, z pair every REPLAY_STEP seconds per role. */ paths: Record<string, number[]>; fixes: { t: number; x: number; z: number }[]; /** Where people were knocked down. */ spots: { t: number; x: number; z: number }[]; awards: { name: string; title: string; why: string }[]; /** The photo mission, and who took how many pictures. */ film?: Film & { by: { id: string; name: string; n: number; pts: number }[] } }
 export const REPLAY_STEP = 2;
 export interface MatchStart { seed: number; dest: number; settings: RoomSettings; players: LobbyPlayer[]; you: string; role: RoleId; delay: number; elapsed: number; /** For somebody who only watches: `you` is none of the players. */ watch?: boolean }
 
@@ -39,6 +40,10 @@ export type GameEvent =
   | { k: 'announce'; text: string }
   | { k: 'sfx'; s: string; x?: number; z?: number }
   | { k: 'phase'; /** The search begins, or the anomaly has reached this phase. */ p: 'go' | number }
+  /** Survive till dawn: a new hour, 0 to 4. The anomaly has reached this level, and a lamp burns at the temple in this street. `out`: nobody came to the last one. */
+  | { k: 'hour'; h: number; level: number; area: string; out: boolean }
+  /** The anomaly walked here a moment ago. Only the tracker can tell. */
+  | { k: 'track'; x: number; z: number }
   /** Something bad right in your face: you were knocked down, or that was never Elrich. */
   | { k: 'scare'; s: 'down' | 'reveal' | 'taken'; /** Whose face it is, when it is not the anomaly. */ by?: string }
   /** Where a motorbike stands, or who rides it and who sits behind them. */

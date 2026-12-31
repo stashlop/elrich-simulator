@@ -1,5 +1,6 @@
 import { FRIEND_ROLES, LEVELS, SEATS, SPECTATORS, type RoleId } from '../../../shared/constants';
 import type { Ack, LobbyPlayer, LobbyState, Look, RoomSettings } from '../../../shared/types';
+import { MODES } from '../../../shared/dawn';
 import { older, REACH_DEFAULT, REACH_RAIN, REACHES, SPEECH } from '../../../shared/speech';
 import { Match } from '../gameplay/Match';
 
@@ -58,7 +59,7 @@ export class Room {
   apply(id: string, s: Partial<RoomSettings>) {
     const m = this.members.find(p => p.id === id); if (!m?.host || this.phase !== 'lobby' || !s) return; const o = this.settings;
     if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty;
-    if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean') o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; if (s.time === 'night' || s.time === 'monsoon') o.time = s.time; if (REACHES.includes(s.reach as 0)) o.reach = s.reach; this.sync();
+    if (MODES.includes(s.mode!)) o.mode = s.mode; if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean') o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; if (s.time === 'night' || s.time === 'monsoon') o.time = s.time; if (REACHES.includes(s.reach as 0)) o.reach = s.reach; this.sync();
   }
   start(id: string): Ack {
     const m = this.members.find(p => p.id === id); if (!m?.host) return { ok: false, error: 'Only the host can start the game.' };

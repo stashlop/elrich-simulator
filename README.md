@@ -21,6 +21,14 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.3
+
+- **Survive till dawn.** A second way to spend the night, alone or with friends. Nobody looks for Elrich. You stay alive until the first train at 5 AM, while the anomaly gains a level every hour.
+- **Lamps at the temples.** Every hour one burns somewhere else. Reach it and ring the bell: every torch is full again, and whoever was taken comes back.
+- **Light runs out.** In this mode a torch has a battery. Some food stalls have new ones.
+- **Your best night** is kept for every difficulty.
+- **The roadside temples are empty inside.** Only the bell, the light and the flowers are left.
+
 ## What's new in 2.2
 
 - **Spectators.** Four friends play, and up to four more can come into the room and watch. They look over the shoulder of any player and can talk to everybody.
@@ -93,6 +101,18 @@ Older versions are on the [releases page](https://github.com/stashlop/elrich-sim
 
 If blood creeps in from the edges of the picture and the crickets go quiet, it is close.
 
+### Survive till dawn
+
+Elrich is at home, fast asleep, and you missed the last train. Pick **Survive till dawn** under Tonight, in the match settings or on the solo screen.
+
+- The night has five hours of two minutes each, from midnight to 5 AM. If one of you is still standing when the first train comes, you win. If not, the time you lasted until counts, and the game keeps your best night for every difficulty.
+- Every hour the anomaly gains a level and comes back sooner.
+- Every hour a lamp burns at another temple. The board at the top shows the street and how far it is. Ring its bell with `E` before the hour is over: every torch is full again, and everybody who is down or was taken comes back. If nobody comes, it goes out.
+- Light costs power. A full torch lasts 120 seconds on Easy, 95 on Normal, 80 on Hard and 65 on Nightmare, so switch it off while nothing is near.
+- Fifteen food stalls have batteries, each once an hour. The map shows which. The others still have tea.
+- With only two of you, nothing touches the one who is still standing for nine seconds after the other falls. Use them to help.
+- Bikes, hiding places, temple bells, the photo mission and everything else out there work as usual. Only Elrich is not there. If you see him, it is not him.
+
 ### The photo mission
 
 The camera flash takes a real photo. Every picture of the anomaly, the woman or the plaster figure goes into your **photo book**, a flip book you open with `B` during a match or from the menu. Turn the pages with the arrow keys, the mouse wheel or a click, or press **Flick through** to run them all.
@@ -112,7 +132,7 @@ A photo reaches 30 metres, but the flash only stops things within 14. The missio
 
 ### The anomaly's levels
 
-The anomaly starts small and grows through five levels, shown under the clock. Each adds something to the ones before, and the game tells you when a new one begins (after every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard). On Nightmare it starts at level 2 and gains one with every visit.
+The anomaly starts small and grows through five levels, shown under the clock. Each adds something to the ones before, and the game tells you when a new one begins (after every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard). On Nightmare it starts at level 2 and gains one with every visit. In Survive till dawn it gains one every hour instead.
 
 | Level | What is new when it is near |
 |---|---|
@@ -151,7 +171,9 @@ Choose **Monsoon** under Weather in the match settings or on the solo screen.
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
-**Play solo** is a match for one person. Pick a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
+The host picks what the night is about in the match settings: **Find Elrich** or [**Survive till dawn**](#survive-till-dawn).
+
+**Play solo** is a match for one person. Pick the mode, a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
 
 ### More than four friends
 
@@ -169,12 +191,12 @@ The host chooses how old the locations are (30, 90 or 180 seconds), how strong t
 
 ## Roles
 
-| Role | Strength |
-|---|---|
-| Fast Runner | Sprints 14% faster |
-| Tracker | Sees the trail and heading of old locations |
-| Search Expert | Searches a hiding place in 1.2 s instead of 3 s |
-| Medic | Gets a fallen friend up in 2 s instead of 4 s |
+| Role | Finding Elrich | Survive till dawn |
+|---|---|---|
+| Fast Runner | Sprints 14% faster | The same |
+| Tracker | Sees the trail and heading of old locations | Sees on the map where the anomaly walked, ten seconds late |
+| Search Expert | Searches a hiding place in 1.2 s instead of 3 s | Finds twice as many batteries at a stall |
+| Medic | Gets a fallen friend up in 2 s instead of 4 s | The same |
 
 Everybody can check the **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
 
@@ -314,6 +336,7 @@ npx tsx tests/e2e/voice-crew.ts http://127.0.0.1:8787
 npx tsx tests/e2e/spectate.ts http://127.0.0.1:8787
 npx tsx tests/e2e/touch.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
+npx tsx tests/e2e/dawn.ts http://127.0.0.1:8787
 ```
 
 The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch.
@@ -411,6 +434,7 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 ### Where things are
 
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
+- **Survive till dawn.** The numbers and the clock are in `shared/dawn.ts`, for both sides. On the server `Match.ts` runs the hours, lamps, batteries and tracks. The lamps on the temple are `client/src/world/Lamp.ts`, and `twilight()` and `morning()` in `Engine.ts` bring the sun up.
 - **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
 - **Movement.** `MOVE` in `shared/constants.ts` says how fast people gain and lose speed, and `shared/physics.ts` applies it the same way on both sides. `client/src/animations/Motion.ts` blends standing, walking, jogging and sprinting so that feet keep pace with the ground, and footsteps and the camera follow the same feet. `Actor.path()` draws other players on a smooth curve through the places the server sent.

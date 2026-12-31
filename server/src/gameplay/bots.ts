@@ -3,6 +3,7 @@
 // and the way home.
 import { BTN, FLASH, HEAD_START, REACH } from '../../../shared/constants';
 import { angDiff } from '../../../shared/rng';
+import { DAWN } from '../../../shared/dawn';
 import { LADY, STILL } from '../../../shared/types';
 import type { Match, MPlayer } from './Match';
 
@@ -37,7 +38,7 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
   } b.react = Math.max(0, b.react - 1 / 60);
 
   // the others: no light on the woman who cries, no turning one's back on the figure, and the flash for whatever comes too close
-  const dark = m.others.some(o => o.here && o.id === LADY && !o.angry && o.shows(p) && gap(o.st) < 19); if (dark === p.torch) m.action(p.id, { a: 'torch' });
+  const dark = m.others.some(o => o.here && o.id === LADY && !o.angry && o.shows(p) && gap(o.st) < 19); const want = !dark && (!m.dawn || p.power > 40 || (p.power > 0 && m.haunt.fear(p) > 0.4)); if (want !== p.torch) m.action(p.id, { a: 'torch' });
   for (const o of m.others) if (o.shows(p) && (o.angry ? o.target === p : o.id === STILL)) { const q = gap(o.st), a = Math.atan2(o.st.x - s.x, o.st.z - s.z), seen = Math.abs(angDiff(a, p.camYaw)) < 0.9; if (o.angry && q < 12) { if (seen && q < 7 && p.flashCd < m.t && Math.random() < 0.05) m.action(p.id, { a: 'flash' }); go(s.x + (s.x - o.st.x), s.z + (s.z - o.st.z)); return { b: btn | BTN.sprint, yaw }; } if (!o.angry && q < 11 && seen) { if (p.flashCd < m.t && Math.random() < 0.02) m.action(p.id, { a: 'flash' }); return { b: BTN.back, yaw: a }; } }
 
   // behind a person on a motorbike until they stop and get off; and on to the free seat when the only person in the team waits with one
@@ -48,6 +49,15 @@ export function botThink(m: Match, p: MPlayer, b: BotBrain): { b: number; yaw: n
   const hurt = m.friends.filter(f => f.st.down === 1 && f.connected).sort((a, c) => gap(a.st) - gap(c.st))[0]; if (hurt && !m.up.some(f => f !== p && f.bot && Math.hypot(f.st.x - hurt.st.x, f.st.z - hurt.st.z) < gap(hurt.st))) { if (gap(hurt.st) < REACH - 0.7) return { b: BTN.interact, yaw: Math.atan2(hurt.st.x - s.x, hurt.st.z - s.z) }; walk(hurt.st.x, hurt.st.z, true); return { b: btn, yaw }; }
 
   const E = m.lost, people = m.up.filter(f => !f.bot);
+  if (m.dawn) {
+    // until dawn: around whoever plays. To the lamp together with them, or without them when somebody has to be brought back
+    const mates = m.up.filter(f => f.bot), n = mates.indexOf(p), mate = people.sort((a, c) => gap(a.st) - gap(c.st))[0], L = m.lamp >= 0 ? m.world.shrines[m.lamp] : null, lost = m.friends.some(f => f.st.down === 2 && f.connected);
+    if (L && (!mate || (lost && n > 0) || Math.hypot(mate.st.x - L.x, mate.st.z - L.z) < 22)) { if (m.nearShrine(p)) return { b: tap(), yaw: Math.atan2(L.x - s.x, L.z - s.z) }; walk(L.x + Math.cos(L.r) * 1.7, L.z - Math.sin(L.r) * 1.7, lost || m.clock % DAWN.hour < 70); return { b: btn, yaw }; }
+    // batteries, if there are any close by and nobody else is on the way to them
+    const S = p.power < 45 ? m.cells.map(k => m.world.stalls[k]).filter(q => m.stocked(q) && gap(q) < 55 && !m.bikes.some(b => b && Math.hypot(b.x - q.x, b.z - q.z) < 4) && !mates.some(f => f !== p && f.power < 45 && Math.hypot(f.st.x - q.x, f.st.z - q.z) < gap(q))).sort((a, c) => gap(a) - gap(c))[0] : undefined;
+    if (S) { const x = S.x + [0, 1, 0, -1][S.front] * 1.5, z = S.z + [1, 0, -1, 0][S.front] * 1.5; if (gap({ x, z }) < 0.8) return { b: tap(), yaw: Math.atan2(S.x - s.x, S.z - s.z) }; walk(x, z); return { b: btn, yaw }; }
+    const q = mate ?? mates[0]; if (q !== p && gap(q.st) > 4 + n * 2) walk(q.st.x, q.st.z, gap(q.st) > 14); else yaw = q.camYaw + Math.PI + n * 2 + Math.sin(m.t * 0.6 + n) * 1.3; return { b: btn, yaw };
+  }
   if (E.found) {
     if (E.leader === p) { /* nobody is left behind, unless they do not come */ const far = m.friends.filter(f => f !== p && f.connected && f.st.down < 2 && gap(f.st) > 24 && gap(f.st) < 170); b.waited = far.length ? b.waited + 1 / 30 : Math.max(0, b.waited - 1 / 15); if (far.length && b.waited < 50) return { b: 0, yaw: Math.atan2(far[0].st.x - s.x, far[0].st.z - s.z) }; if (m.atDoor(p)) return { b: m.waiting().length ? 0 : tap(), yaw }; const w = m.nav.steer(m.field, s.x, s.z); go(w.x, w.z); return { b: btn, yaw }; }
     if (!E.leader) { if (E.reachable(p)) return { b: tap(), yaw }; walk(E.st.x, E.st.z, true); return { b: btn, yaw }; }

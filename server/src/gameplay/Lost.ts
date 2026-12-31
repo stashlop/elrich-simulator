@@ -5,17 +5,20 @@ import { pick, type Match, type MPlayer } from './Match';
 
 /** Metres from the door that he never gets closer to alone: he does not know which house it is. */
 const NEVER = 95;
+/** In no hiding place that there is. */
+const AWAY = 1e6;
 
 /** Elrich, whom nobody plays. Lost and scared, he goes from one hiding place to the next until somebody takes his hand; from then on he follows. */
 export class Lost {
   readonly body: Body; leader: MPlayer | null = null; /** The motorbike he sits on, behind whoever leads him, or -1. */ on = -1; found = false; bubble: { text: string; until: number } | null = null; private until: number; private spot = -1; private used: number[] = []; private alone = 0; private shy = 0; private near = 0; /** Metres until something falls out of his bag. */ private loses = -1;
   constructor(private m: Match) {
+    if (m.dawn) { /* he is asleep in his friend's house */ const d = m.dest; this.body = new Body(m, d.doorX, d.doorZ); this.st.hidden = AWAY; this.until = 1e9; return; }
     // well on his way already when the search begins, always in some hiding place
     const D0 = m.D0, ok = m.world.hides.filter(h => { const d = m.nav.distAt(m.field, h.ox, h.oz); return d > D0 * 0.45 && d < D0 * 0.72; }), h = pick(ok.length ? ok : m.world.hides); this.body = new Body(m, h.ox, h.oz); this.enter(h.id); this.until = 18 + Math.random() * 14; m.clues.lay(h.id);
   }
   get st() { return this.body.st; }
   /** Where he is for the record: in front of the hiding place, not inside it. */
-  get at() { const h = this.st.hidden >= 0 ? this.m.world.hides[this.st.hidden] : null; return h ? { x: h.ox, z: h.oz } : this.st; }
+  get at() { const h = this.st.hidden >= 0 && !this.m.dawn ? this.m.world.hides[this.st.hidden] : null; return h ? { x: h.ox, z: h.oz } : this.st; }
   get anim() { return this.on >= 0 ? ANIM.pillion : this.found && !this.leader ? ANIM.crouchIdle : this.body.anim; }
   private say(text: string) { if (!this.bubble || this.bubble.until < this.m.t) this.bubble = { text, until: this.m.t + 3.5 }; }
   private enter(id: number) { const h = this.m.world.hides[id], s = this.st; this.body.place(h.x, h.z); s.hidden = id; this.spot = -1; this.near = 0; this.used = [...this.used, id].slice(-6); this.until = this.m.t + 30 + Math.random() * 25; }

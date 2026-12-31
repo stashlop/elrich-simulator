@@ -18,6 +18,6 @@ export class Ears {
     const m = this.m; let sum = 0; for (const f of m.friends) { const l = this.of(f); sum += l; f.noise = clamp(f.noise + DT * (l * (m.rain ? HEAR.rain : 1) - f.noise * 0.075), 0, 5); }
     this.pull = Math.min(1, sum) * HEAR.pull * HEAR.ear[m.settings.level ?? 'normal'] * (m.rain ? HEAR.rain : 1);
     // whoever calls out close to where Elrich hides gets an answer, once in a while
-    const e = m.lost; if (sum && m.t > this.knock && e.st.hidden >= 0) { const at = e.at, f = m.friends.find(q => this.of(q) > 0.45 && Math.hypot(q.st.x - at.x, q.st.z - at.z) < HEAR.elrich); if (f) { this.knock = m.t + 9; for (const q of m.friends) if (Math.hypot(q.st.x - at.x, q.st.z - at.z) < HEAR.elrich * 1.5) m.ev(q, { k: 'sfx', s: 'knock', x: at.x, z: at.z }); } }
+    const e = m.lost; if (sum && !m.dawn && m.t > this.knock && e.st.hidden >= 0) { const at = e.at, f = m.friends.find(q => this.of(q) > 0.45 && Math.hypot(q.st.x - at.x, q.st.z - at.z) < HEAR.elrich); if (f) { this.knock = m.t + 9; for (const q of m.friends) if (Math.hypot(q.st.x - at.x, q.st.z - at.z) < HEAR.elrich * 1.5) m.ev(q, { k: 'sfx', s: 'knock', x: at.x, z: at.z }); } }
   }
 }
