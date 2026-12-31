@@ -21,7 +21,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
-## What's new
+## What's new in 2.2
 
 - **Spectators.** Four friends play, and up to four more can come into the room and watch. They look over the shoulder of any player and can talk to everybody.
 - **Clear voice chat.** Voices now go straight from friend to friend with about a fifth of the delay, stay clear on a bad connection, and all sound equally loud.
@@ -384,7 +384,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.1.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.2.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
