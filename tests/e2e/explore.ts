@@ -1,10 +1,10 @@
 // Explore Virar: midnight and the monsoon are the only two settings, both dark, and N switches between them.
 // usage: npx tsx tests/e2e/explore.ts out-dir   (needs `npm run build`; starts its own server)
-import { chromium } from 'playwright-core'; import { Server } from 'socket.io'; import sharp from 'sharp'; import http from 'node:http'; import path from 'node:path'; import { mkdirSync } from 'node:fs';
+import { browser } from './browser'; import { Server } from 'socket.io'; import sharp from 'sharp'; import http from 'node:http'; import path from 'node:path'; import { mkdirSync } from 'node:fs';
 import { attachGateway } from '../../server/src/networking/gateway'; import { serveStatic } from '../../server/src/static';
 const dir = process.argv[2] ?? 'test-results/explore', sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); mkdirSync(dir, { recursive: true }); let bad = 0; const check = (ok: boolean, t: string) => { console.log(ok ? 'PASS' : 'FAIL', t); if (!ok) bad++; };
 const web = http.createServer((q, r) => void serveStatic(path.resolve('dist/client'), decodeURIComponent((q.url || '/').split('?')[0]), q, r)); attachGateway(new Server(web) as never); await new Promise<void>(r => web.listen(0, '127.0.0.1', r));
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errors: string[] = []; p.setDefaultTimeout(60000); p.on('pageerror', e => errors.push(e.message)); p.on('console', c => { if (c.type() === 'error') errors.push(c.text().slice(0, 300)); });
+const b = await browser(), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errors: string[] = []; p.setDefaultTimeout(60000); p.on('pageerror', e => errors.push(e.message)); p.on('console', c => { if (c.type() === 'error') errors.push(c.text().slice(0, 300)); });
 await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'You', quality: 'high', autoQuality: false, music: 0, sfx: 0, master: 0 }))); await p.goto(`http://127.0.0.1:${(web.address() as { port: number }).port}/?debug`); await p.click('button:has-text("Explore Virar")'); await p.waitForSelector('.explore'); await sleep(2500);
 const mode = () => p.textContent('.explore .clock strong'), seen: string[] = [], G = 'window.__app.stage.engine';
 for (let i = 0; i < 3; i++) {

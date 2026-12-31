@@ -2,7 +2,7 @@
 
 **Elrich never got home. You are going out to find him. Something is already out there.**
 
-A co-op horror game for the browser, phones and Windows, for two to four players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
+A co-op horror game for the browser, phones and Windows, for two to five players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
 
 ### [Play in the browser](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
 
@@ -21,6 +21,15 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.4
+
+- **A fifth player.** One more seat, and a role for it: the Lightkeeper, whose torch burns the anomaly away twice as fast.
+- **A new lobby.** You all stand at the bus stop while the room fills. It shows who is ready, who is talking, who left or lost the connection, how many seats are free and what the start is waiting for.
+- **Achievements.** Eleven of them, with their own page on the menu.
+- **Settings in four sections,** with full screen, a reset for each section and a line that says what every quality does.
+- **A better Windows app.** It starts on the whole screen, remembers its window, opens again by itself after a graphics crash, writes an error log, takes [launch options](#launch-options) and keeps your settings safe.
+- **Ready for Steam.** One command makes the folder to upload. What is still missing is in [docs/STEAM.md](docs/STEAM.md).
+
 ## What's new in 2.3
 
 - **Survive till dawn.** A second way to spend the night, alone or with friends. Nobody looks for Elrich. You stay alive until the first train at 5 AM, while the anomaly gains a level every hour.
@@ -31,7 +40,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 
 ## What's new in 2.2
 
-- **Spectators.** Four friends play, and up to four more can come into the room and watch. They look over the shoulder of any player and can talk to everybody.
+- **Spectators.** Up to four more people can come into a full room and watch. They look over the shoulder of any player and can talk to everybody.
 - **Clear voice chat.** Voices now go straight from friend to friend with about a fifth of the delay, stay clear on a bad connection, and all sound equally loud.
 - **Voices have a place.** They get quieter with distance, walls muffle them, and out of range nobody hears you. The host picks the range.
 - **Voice panel.** See who is talking and how well you are connected, set a volume for each friend, choose and test your microphone.
@@ -167,7 +176,7 @@ Choose **Monsoon** under Weather in the match settings or on the solo screen.
 
 ## Start a match
 
-1. Press **Create room**, then **Copy invite link**, and send it to your friends. Four can play. Whoever comes after that can [watch](#more-than-four-friends).
+1. Press **Create room**, then **Copy invite link**, and send it to your friends. Five can play. Whoever comes after that can [watch](#more-than-five-friends).
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
@@ -175,7 +184,7 @@ The host picks what the night is about in the match settings: **Find Elrich** or
 
 **Play solo** is a match for one person. Pick the mode, a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
 
-### More than four friends
+### More than five friends
 
 Whoever joins a full room, or a match that has already begun, becomes a spectator. There are four places.
 
@@ -193,10 +202,11 @@ The host chooses how old the locations are (30, 90 or 180 seconds), how strong t
 
 | Role | Finding Elrich | Survive till dawn |
 |---|---|---|
-| Fast Runner | Sprints 14% faster | The same |
+| Runner | Sprints 14% faster | The same |
 | Tracker | Sees the trail and heading of old locations | Sees on the map where the anomaly walked, ten seconds late |
-| Search Expert | Searches a hiding place in 1.2 s instead of 3 s | Finds twice as many batteries at a stall |
+| Searcher | Searches a hiding place in 1.2 s instead of 3 s | Finds twice as many batteries at a stall |
 | Medic | Gets a fallen friend up in 2 s instead of 4 s | The same |
+| Lightkeeper | Has a torch that burns the anomaly away twice as fast | The same |
 
 Everybody can check the **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
 
@@ -299,6 +309,19 @@ The frame rates are estimates: the game has not been timed on these cards or on 
 - **Easiest, works on every PC:** open the game in Chrome or Edge and press **Install on this PC** on the menu. It gets its own icon and window, and always stays up to date.
 - **Windows app:** [download `Elrich-Simulator-Setup.exe`](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe), or press **Download for Windows** on the website's menu. It installs in one click without an administrator password, with the whole game inside. On its menu, **Game server** chooses between **Online** and **This PC**. With **This PC**, friends on the same Wi-Fi open the address it shows, and no internet server is involved.
 
+### Launch options
+
+In a shortcut, or in Steam under **Properties > Launch options**:
+
+| Option | What it does |
+|---|---|
+| `--fullscreen` | Starts on the whole screen |
+| `--windowed` | Starts in a window |
+| `--size=1280x720` | Starts in a window of this size, at least 900x600 |
+| `--join=CODE` | Goes straight into a friend's room |
+
+`F11` or `Alt+Enter` switches between window and whole screen. **Settings > Controls > Open the error log** shows the folder with `game.log`.
+
 The .exe is not signed with a paid certificate. Windows SmartScreen therefore warns about it (**More info > Run anyway**), and PCs with **Smart App Control** switched on refuse to run it. Use the first way on those.
 
 ## Run it from the source
@@ -310,7 +333,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. To try four players on one machine, open four windows. Each tab is its own player.
+Open http://localhost:5173. To try five players on one machine, open five windows. Each tab is its own player.
 
 To run it the way it runs in production, on one port:
 
@@ -330,6 +353,7 @@ npm run build
 npm run test:e2e -- home
 npm run test:e2e -- lost
 npx tsx tests/e2e/reconnect.ts
+npx tsx tests/e2e/lobby.ts http://127.0.0.1:8787
 npx tsx tests/e2e/photos.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
 npx tsx tests/e2e/voice-crew.ts http://127.0.0.1:8787
@@ -339,7 +363,7 @@ npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 npx tsx tests/e2e/dawn.ts http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
 
 ## Put it online
 
@@ -407,7 +431,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.3.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.4.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
@@ -420,6 +444,18 @@ npm run dist
 ```
 
 It appears in `release/`. Set `ELRICH_SERVER` to point it at another online server.
+
+The same workflow started on any other branch builds and tests everything on Windows, but publishes nothing. Its results are under **Artifacts** of the run: the installer, the Steam folder, and pictures and the log of the test.
+
+### The folder for Steam
+
+```
+npm run build
+cd desktop
+npm run steam
+```
+
+This makes `Steam_Release/`: the program, everything it needs, `README.txt` and `LICENSES/`. It runs from there without being installed and without Steam. With `npm run steam -- --app-id=YOUR_APP_ID` it also gets achievements, Rich Presence and the overlay. [docs/STEAM.md](docs/STEAM.md) says what works, what is not tested yet, and how to upload it.
 
 ## How it works
 
@@ -446,6 +482,8 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.
+- **Achievements.** `shared/goals.ts` says what counts, `App.earn()` looks at every finished match, and `desktop/steam.cjs` passes them on to Steam.
+- **The Windows app.** `desktop/main.cjs` is the program: window, own game server, save file, crash recovery. `args.cjs` reads the launch options, `log.cjs` writes the log, `steam.cjs` is everything that talks to Steam, and `preload.cjs` is all the page may ask the program for.
 - **Drawing.** The game is played in first person. Only what the player can see is drawn: `client/src/world/Sight.ts` hides everything outside the view or behind buildings, and parts of town that are hidden and not close by are not built until they come into sight.
 - **Destinations.** Friends' houses are invented buildings, not real addresses. To change them, edit the destinations in `shared/world.ts`.
 
@@ -458,9 +496,10 @@ It appears in `release/`. Set `ELRICH_SERVER` to point it at another online serv
 | `client/src/multiplayer` | Socket client |
 | `server/src` | Gateway, rooms, match rules, location delay, events, bots |
 | `shared` | World layout, physics and rules used by both sides |
-| `desktop` | The Windows app |
+| `desktop` | The Windows app and the folder for Steam |
 | `scripts` | Asset download, processing and credits, and the Blender step for characters |
-| `tests` | Unit and browser tests |
+| `tests` | Unit, browser and Windows app tests |
+| `docs` | [Test report](docs/QA_REPORT.md), [Steam](docs/STEAM.md), pictures |
 
 `/?view` opens a free camera for inspecting the town without a server.
 

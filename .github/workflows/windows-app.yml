@@ -30,6 +30,14 @@ jobs:
       - name: Steam folder
         run: npm run steam
         working-directory: desktop
+      - name: The Steam library loads in the program's Electron
+        shell: pwsh
+        run: |
+          $lib = 'release/steam-lib'; New-Item -ItemType Directory -Force $lib | Out-Null; Set-Content "$lib/package.json" '{"private":true}'
+          npm install --prefix $lib --no-audit --no-fund --ignore-scripts steamworks.js@0.4.0
+          Set-Content "$lib/try.cjs" "const s = require('steamworks.js'); require('fs').writeFileSync(__dirname + '/ok.txt', ['init', 'restartAppIfNecessary', 'electronEnableSteamOverlay'].map(k => k + ' ' + typeof s[k]).join(', '))"
+          $env:ELECTRON_RUN_AS_NODE = '1'; Start-Process -Wait -NoNewWindow desktop/node_modules/electron/dist/electron.exe -ArgumentList "$lib/try.cjs"
+          $ok = Get-Content "$lib/ok.txt"; Write-Output $ok; if ($ok -match 'undefined') { exit 1 }
       - name: Play the game from the Steam folder
         run: npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" test-results/steam
       - name: Install it like a player, then play
@@ -40,6 +48,11 @@ jobs:
           Write-Output "installed to $exe"
           npx tsx tests/e2e/packaged.ts "$exe" test-results/installed second
           if ($LASTEXITCODE) { exit 1 }
+          # without any test settings: the log has to be where README.txt says
+          $home1 = "$env:APPDATA/elrich-simulator-desktop"; $p = Start-Process $exe -PassThru; for ($i = 0; $i -lt 60 -and -not (Test-Path "$home1/logs/game.log"); $i++) { Start-Sleep 1 }
+          Start-Sleep 5; if ($p.HasExited) { Write-Output '::error::The game closed by itself.'; exit 1 }
+          Get-Content "$home1/logs/game.log"; if (-not (Test-Path "$home1/logs/game.log")) { Write-Output '::error::No log in the player''s folder.'; exit 1 }
+          Get-Process | Where-Object { $_.Path -eq $exe } | Stop-Process -Force; Start-Sleep 3
           $un = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1 -ExpandProperty FullName
           Start-Process -Wait $un -ArgumentList '/S'; Start-Sleep 5
           if (Test-Path $exe) { Write-Output '::error::The uninstaller left the game behind.'; exit 1 }
@@ -83,6 +96,6 @@ jobs:
           if ($known -contains $tag) { Write-Output "::error::$tag is already released. Raise the version in desktop/package.json first."; exit 1 }
           $f = 'release/Elrich-Simulator-Setup.exe'
           $sum = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
-          $notes = "Elrich Simulator for Windows 10 and 11, 64-bit.`n`nMinimum: Intel Core i3-8100 or AMD Ryzen 3 2200G, 8 GB of memory, Intel UHD 620 or AMD Vega 8 graphics, 1 GB of free disk space. All requirements: https://github.com/stashlop/elrich-simulator#pc-requirements`n`nThe installer is not signed with a paid certificate, so Windows SmartScreen warns about it: More info > Run anyway. PCs with Smart App Control switched on refuse to run it; play in the browser there.`n`nSHA-256: $sum"
+          $notes = "Elrich Simulator for Windows 10 and 11, 64-bit.`n`nMinimum: Intel Core i3-8100 or AMD Ryzen 3 2200G, 8 GB of memory, Intel UHD 620 or AMD Vega 8 graphics, 1 GB of free disk space. All requirements: https://github.com/stashlop/elrich-simulator#requirements`n`nThe installer is not signed with a paid certificate, so Windows SmartScreen warns about it: More info > Run anyway. PCs with Smart App Control switched on refuse to run it; play in the browser there.`n`nSHA-256: $sum"
           gh release create $tag $f --target $env:GITHUB_SHA --latest --title "Elrich Simulator for Windows $($tag -replace '^app-v')" --notes $notes
           if ($LASTEXITCODE) { exit 1 }

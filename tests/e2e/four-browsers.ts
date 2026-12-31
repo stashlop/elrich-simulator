@@ -3,7 +3,7 @@
 // usage: npx tsx tests/e2e/four-browsers.ts home [screenshot-dir]         starts its own server (needs `npm run build`), so that the match can be led through a knockdown, a rescue, finding Elrich and the walk to the door
 //                                                                         QUALITY=lowest for a computer without a graphics card: four pages have to draw fast enough to walk up to somebody
 //        npx tsx tests/e2e/four-browsers.ts lost [screenshot-dir] [url]   any server: nobody defends themselves on Hard until the anomaly has won
-import { chromium, type Browser, type Page } from 'playwright-core'; import { Server } from 'socket.io';
+import type { Browser, Page } from 'playwright-core'; import { browser } from './browser'; import { Server } from 'socket.io';
 import http from 'node:http'; import path from 'node:path'; import { mkdirSync } from 'node:fs';
 import { attachGateway } from '../../server/src/networking/gateway'; import { serveStatic } from '../../server/src/static'; import type { Match } from '../../server/src/gameplay/Match';
 import { World } from '../../shared/world'; import { NavGrid } from '../../shared/nav';
@@ -16,7 +16,7 @@ if (!lost) { const s = http.createServer((q, r) => void serveStatic(path.resolve
 const world = new World(), nav = new NavGrid(world), NAMES = ['Fast', 'Tracky', 'Expert', 'Medic'], ROLE = ['runner', 'tracker', 'expert', 'medic'];
 interface Client { b: Browser; p: Page; name: string; ents: { t: number; x: number; y: number; z: number; id: string }[]; locs: { got: number; at: number }[]; selfs: { t: number; x: number; y: number; z: number }[]; clock: number; frames: number; errs: string[]; raw: string }
 async function open(name: string): Promise<Client> {
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); const c: Client = { b, p, name, ents: [], locs: [], selfs: [], clock: 0, frames: 0, errs: [], raw: '' };
+  const b = await browser(), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); const c: Client = { b, p, name, ents: [], locs: [], selfs: [], clock: 0, frames: 0, errs: [], raw: '' };
   p.on('pageerror', e => c.errs.push('page: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|ERR_INTERNET|ERR_CONN/.test(m.text())) c.errs.push(m.text().slice(0, 200)); });
   await p.addInitScript(([n, q]) => { localStorage.getItem('elrich.prefs.v1') ?? localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: n, quality: q, autoQuality: false })); }, [name, process.env.QUALITY ?? 'low']);
   p.on('websocket', ws => ws.on('framereceived', f => {

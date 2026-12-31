@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Elrich Simulator: online co-op horror for two to four players",
+  "description": "Elrich Simulator: online co-op horror for two to five players",
   "engines": {
     "node": ">=20"
   },

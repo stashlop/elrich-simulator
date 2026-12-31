@@ -1,6 +1,6 @@
 // Which objects cost draw calls? Counts real draws per category, split into camera and shadow passes (needs `npm run dev`).
-import { chromium } from 'playwright-core';
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] });
+import { browser } from './browser';
+const b = await browser();
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); await p.goto('http://localhost:5173/?view'); await p.waitForFunction('window.__v?.ready', undefined, { timeout: 45000 });
 for (const [n, c] of [['main', '80,3,2,160,3,-4'], ['lane', '300,2,75,360,2,75']]) {
   await p.evaluate(`__v.cam(${c})`); await p.waitForTimeout(400); await p.waitForFunction('window.__v.ready');

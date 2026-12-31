@@ -1,4 +1,4 @@
-// Team mates for people who play alone or with fewer than four. They are labelled as bots everywhere and drive the same input
+// Team mates for people who play alone or with fewer than five. They are labelled as bots everywhere and drive the same input
 // pipeline as people. They only use what a player can know: dad's late location, what the server's line-of-sight test shows them,
 // and the way home.
 import { BTN, FLASH, HEAD_START, REACH } from '../../../shared/constants';

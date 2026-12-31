@@ -1,8 +1,8 @@
 // One person against bots, from the main menu to the result and a second round, in a real browser.
 // usage: npx tsx tests/e2e/solo.ts [runner|tracker|expert|medic] [url] [screenshot-dir]   As the medic the test stands still until the match is over.
-import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs';
+import { browser } from './browser'; import { mkdirSync } from 'node:fs';
 const [role = 'medic', url = 'http://127.0.0.1:8787', dir = 'test-results'] = process.argv.slice(2); mkdirSync(dir, { recursive: true }); let failed = 0; const ok = (c: unknown, t: string) => { if (!c) failed++; console.log(c ? 'PASS' : 'FAIL', t); };
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(60000); const errs: string[] = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+const b = await browser(), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(60000); const errs: string[] = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 const shot = (n: string) => p.screenshot({ path: `${dir}/solo-${role}-${n}.jpg`, type: 'jpeg', quality: 85 }), state = () => p.evaluate(() => { const g = (window as any).__app.game; return { role: g.m.players.find((q: any) => q.id === (g.m.you?.id ?? g.m.you))?.role, level: g.m.settings.level, bots: g.m.players.filter((q: any) => q.bot).length, names: g.m.players.map((q: any) => q.name).join(), n: g.m.players.length }; });
 const begin = async () => { await p.waitForFunction('window.__app.game&&window.__app.game.now>1.3'); await p.waitForFunction('!window.__app.game.cinematic'); };
 try {

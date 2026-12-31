@@ -1,8 +1,8 @@
 // Films the opening for two of the four friends. usage: npx tsx tests/e2e/cutscene.ts out-dir [url]
-import { chromium } from 'playwright-core';
+import { browser } from './browser';
 const [dir, url = 'http://localhost:5173'] = process.argv.slice(2);
 const film = async (role: string, at: number[]) => {
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = new Set<string>();
+  const b = await browser(), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = new Set<string>();
   p.on('pageerror', e => errs.add('PAGE ' + e.stack?.slice(0, 500))); p.on('console', m => { if (m.type() === 'error') errs.add(m.text().slice(0, 300)); });
   try {
     await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'Rohan', quality: 'medium', autoQuality: false }))); await p.goto(url + '/?debug'); await p.waitForSelector('.status[data-s=online]', { timeout: 60000 }); await p.waitForTimeout(800); await p.screenshot({ path: `${dir}/${role}-menu.jpg`, type: 'jpeg' });

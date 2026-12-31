@@ -1,9 +1,9 @@
 // A dropped connection must not cost a player anything, and a restarted server must not leave anybody on a dead screen.
 // usage: npx tsx tests/e2e/reconnect.ts   (needs `npm run build`; starts its own server)
-import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process';
+import { browser } from './browser'; import { spawn } from 'node:child_process';
 const PORT = 8897, url = `http://127.0.0.1:${PORT}`; let failed = 0; const ok = (c: unknown, t: string) => { if (!c) failed++; console.log(c ? 'PASS' : 'FAIL', t); }; const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const serve = async () => { const s = spawn(process.execPath, ['dist/server/index.js', '--port=' + PORT], { env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1' }, stdio: 'ignore' }); for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/health')).ok) break; } catch { /* starting */ } await sleep(100); } return s; };
-let server = await serve(); const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+let server = await serve(); const b = await browser();
 try {
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(60000); const errs: string[] = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'Tester', quality: 'low', autoQuality: false })));
   await p.goto(url + '/?debug'); await p.waitForSelector('.status[data-s=online]'); await p.click('.go'); await p.waitForSelector('.lobby'); await p.click('button:has-text("Fill empty seats")');
