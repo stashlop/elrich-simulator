@@ -1,7 +1,7 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 9;
-/** How many play in one room, and how many more can watch them. */
-export const SEATS = 4, SPECTATORS = 4;
+export const PROTOCOL = 10;
+/** How many play in one room, how many more can watch them, and up to how many bots fill a team: the fifth seat is for a person. */
+export const SEATS = 5, SPECTATORS = 4, CREW = 4;
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2; // 15 Hz
@@ -43,7 +43,7 @@ export const PHASE = { last: 5, first: { easy: 1, normal: 1, hard: 1, nightmare:
  * `pull`: how much faster it returns while somebody talks. `rush`: seconds of talking within earshot before it runs at you. `hide`: metres within which a voice gives a hiding place away. `listen`: from which of its levels it waits outside hiding places, and for how many seconds. `bait`: how loud and how near a shout has to be to draw it off a friend, up to which level that works, and seconds until it works again. */
 export const HEAR = { whisper: 5, shout: 34, grow: 0.12, ear: { easy: 0.75, normal: 1, hard: 1.2, nightmare: 1.6 }, rain: 0.55, pull: 1.1, rush: 1.5, hide: 9, listen: { easy: 5, normal: 4, hard: 3, nightmare: 2 }, stand: 6, bait: { loud: 0.72, near: 20, last: 3, pause: 6 }, /** A line from the quick chat is called out: this loud, for this long. */ call: { loud: 0.75, secs: 1.4 }, /** Elrich knocks when somebody calls out this close to his hiding place. */ elrich: 17 } as const;
 /** A torch held on the anomaly slows it, and burns it away after a while. */
-export const LIGHT = { range: 16, angle: 0.32, slow: 0.45 };
+export const LIGHT = { range: 16, angle: 0.32, slow: 0.45, /** The Lightkeeper's torch: how much more it burns, and how much of a battery it needs. */ keeper: 2, thrift: 2 / 3 };
 /** What the monsoon changes: how much of a torch and of everybody's sight gets through the rain, how well a motorbike turns and brakes on wet tar, how much of its speed the deepest water takes from somebody on foot, from a motorbike and from what hunts them, and seconds between two bolts of lightning. */
 export const RAIN = { light: 0.75, sight: 0.72, turn: 0.8, brake: 0.6, wade: 0.5, ride: 0.62, haunt: 0.25, bolt: [16, 40], /** Seconds a bolt shows the street as if it were day. */ shine: 0.9 } as const;
 /** The crying woman: how far light bothers her, how close is too close (on foot, with an engine running), from where a voice bothers her, seconds to turn round and to run. */
@@ -72,15 +72,16 @@ export const FRIEND_RIDE = { secs: 6, pause: 100 };
 export const CCTV = { range: 45, pause: 40 };
 
 /** Elrich is played by nobody: the server moves him. He has a role so that he has a name and clothes. */
-export type RoleId = 'elrich' | 'runner' | 'tracker' | 'expert' | 'medic';
+export type RoleId = 'elrich' | 'runner' | 'tracker' | 'expert' | 'medic' | 'keeper';
 export const ROLES: Record<RoleId, { name: string; tag: string; ability: string }> = {
   elrich: { name: 'Elrich', tag: 'THE ONE WHO IS LOST', ability: 'Somewhere out there in the dark.' },
   runner: { name: 'Friend 1', tag: 'FAST RUNNER', ability: 'Sprints 14% faster than anyone else.' },
   tracker: { name: 'Friend 2', tag: 'TRACKER', ability: 'Sees an older trail and the direction Elrich was heading.' },
   expert: { name: 'Friend 3', tag: 'SEARCH EXPERT', ability: 'Searches hiding places in 1.2s instead of 3s.' },
   medic: { name: 'Friend 4', tag: 'MEDIC', ability: 'Gets a fallen friend back up in 2s instead of 4s.' },
+  keeper: { name: 'Friend 5', tag: 'LIGHTKEEPER', ability: 'Has a torch that burns the anomaly away twice as fast.' },
 };
-export const FRIEND_ROLES: RoleId[] = ['runner', 'tracker', 'expert', 'medic'];
+export const FRIEND_ROLES: RoleId[] = ['runner', 'tracker', 'expert', 'medic', 'keeper'];
 export const QUICK_CHAT = ['Found him! Come fast!', 'It is behind you!', 'Help me up!', 'Stay together!', 'Lights on it, now!', 'That is not Elrich!', 'Run!', 'Did you hear that?'];
 /** What the medic calls out without being asked. */
 export const MEDIC_SAYS = { coming: 'Hold on, I\'m coming!', still: 'Stay still, I\'ve got you.', up: 'Up you get, quickly!', okay: 'You\'re okay. Keep moving.', light: 'Somebody hold a light on us!' } as const;

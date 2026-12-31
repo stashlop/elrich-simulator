@@ -1,4 +1,4 @@
-import { ANIM, BELL, BIKE, BTN, CCTV, CLUES, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HEAR, HIDE_MAX, HOME, LOCATION_INTERVAL, MEDIC_SAYS, NIGHTMARE, RAIN, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
+import { ANIM, BELL, BIKE, BTN, CCTV, CLUES, DARK_RANGE, DELAYS, DISPLAY_KM, DOWN, DT, FLASH, FRIEND_RIDE, HEAD_START, HIDE_AGAIN, HEAR, HIDE_MAX, HOME, LIGHT, LOCATION_INTERVAL, MEDIC_SAYS, NIGHTMARE, RAIN, REACH, RECONNECT_GRACE, ROLES, SEARCH_TIME, SEARCH_TIME_EXPERT, SNAPSHOT_EVERY, VIEW_RANGE, WORLD_SEED, type RoleId } from '../../../shared/constants';
 import type { EntityState, Film, GameEvent, InputCmd, LobbyPlayer, LocationSnapshot, Look, MatchResult, MatchStart, MatchStats, RoomSettings, SelfState, Snapshot } from '../../../shared/types';
 import { ANOMALY, ELRICH, REPLAY_STEP, TWIN } from '../../../shared/types';
 import { stepPlayer } from '../../../shared/physics';
@@ -41,7 +41,7 @@ export interface MPlayer {
 type Send = (id: string, ev: 'snap' | 'ev' | 'result' | 'start', data: unknown) => void;
 const ELRICH_LOOK = { who: 1, skin: 1, hair: 4, hairColor: '#14100e', top: 0, topColor: '#6fa6dc', topAccent: '#6fa6dc', pattern: 7, bottom: 0, bottomColor: '#1b1c20', shoeColor: '#3c4b5c', beard: 3, glasses: 0, bag: true, build: 0 } as Look;
 
-/** One night: up to four people look for Elrich, who is played by nobody, while the anomaly looks for them. Or he is home already, and they only have to stay alive until dawn. */
+/** One night: up to five people look for Elrich, who is played by nobody, while the anomaly looks for them. Or he is home already, and they only have to stay alive until dawn. */
 export class Match {
   readonly world: World; readonly nav: NavGrid; readonly ambient: Ambient; readonly dest: Dest; readonly field: Float32Array; readonly D0: number;
   friends: MPlayer[]; readonly lost: Lost; readonly haunt: Haunt; readonly others: (Lady | Still)[]; readonly ears: Ears; readonly clues: Clues; readonly bikes: { x: number; z: number; yaw: number; by: string; back: string; fuel: number }[]; readonly director: EventDirector;
@@ -177,7 +177,7 @@ export class Match {
   private batteries(p: MPlayer, s: { x: number; z: number }) { this.full &= ~(1 << this.cells.findIndex(k => this.world.stalls[k] === s)); p.power = Math.min(100, p.power + DAWN.stall * (p.role === 'expert' ? 2 : 1)); this.act(p, ANIM.interact, 0.9); this.ev(p, { k: 'toast', title: 'BATTERIES', text: `They lay beside the till. Your torch is at ${Math.round(p.power)}%.`, tone: 'good' }); }
   /** Light costs power. In a hiding place, on the ground and before the night begins the torch is off. */
   private drain() {
-    const k = DT * 100 / DAWN.battery[this.settings.level ?? 'normal']; for (const f of this.friends) { if (!this.shining(f) || f.st.down || f.st.hidden >= 0 || !f.connected) continue; const was = f.power; f.power = Math.max(0, was - k); if (!f.power) { this.ev(f, { k: 'sfx', s: 'choke' }); this.ev(f, { k: 'toast', title: 'YOUR TORCH IS EMPTY', text: 'Some food stalls have batteries. The bell at the lamp fills every torch.', tone: 'bad' }); } else if (was >= 20 && f.power < 20) this.ev(f, { k: 'toast', title: 'TORCH ALMOST EMPTY', text: 'Switch it off while nothing is near.', tone: 'bad' }); }
+    const k = DT * 100 / DAWN.battery[this.settings.level ?? 'normal']; for (const f of this.friends) { if (!this.shining(f) || f.st.down || f.st.hidden >= 0 || !f.connected) continue; const was = f.power; f.power = Math.max(0, was - k * (f.role === 'keeper' ? LIGHT.thrift : 1)); if (!f.power) { this.ev(f, { k: 'sfx', s: 'choke' }); this.ev(f, { k: 'toast', title: 'YOUR TORCH IS EMPTY', text: 'Some food stalls have batteries. The bell at the lamp fills every torch.', tone: 'bad' }); } else if (was >= 20 && f.power < 20) this.ev(f, { k: 'toast', title: 'TORCH ALMOST EMPTY', text: 'Switch it off while nothing is near.', tone: 'bad' }); }
   }
   /** Where the anomaly walked, for the tracker. */ private steps: { t: number; x: number; z: number }[] = []; private nextStep = 0;
   private tracks() {

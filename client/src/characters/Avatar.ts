@@ -9,6 +9,7 @@ import { restful } from './animal';
 import { People, type Fit, type Mix } from './body';
 import { Face } from './face';
 import { bodyOnly, headFor } from './heads';
+import { HER } from './looks';
 import { browMaterial, clothMaterial, eyeMaterial, frameMaterial, hairMaterial, skinMaterial } from './wear';
 
 export interface AvatarOpts { female?: boolean; lod?: boolean; face?: number; saree?: boolean }
@@ -16,6 +17,7 @@ const libs = new Map<string, People>();
 function people(a: Assets, female: boolean, lod: boolean) { const k = `people_${female ? 'f' : 'm'}${lod ? '_lod' : ''}`; let p = libs.get(k); if (!p) libs.set(k, p = new People(a.models.get(k)!)); return p; }
 /** Which stored bodies make up this person: friends are themselves, everyone else is one of a set of blends. */
 export function mixFor(who: number, face: number, female: boolean, n: number, build = 1): Mix {
+  if (who === HER) return [[0, 1]];
   if (who && !female) return [[who - 1, 1]]; const s = Math.floor(face * 7.3) % 24, r = (i: number) => { const x = Math.sin(s * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); }; if (female) { const i = Math.floor(r(1) * n), j = (i + 1 + Math.floor(r(2) * (n - 1))) % n, w = Math.round((0.55 + r(3) * 0.45) * 20) / 20; return [[i, w], [j, 1 - w]]; }
   const i = build === 2 ? (r(1) < 0.6 ? 5 : 3) : build === 0 ? [0, 2, 6][Math.floor(r(1) * 3)] : [1, 4, 7, 3][Math.floor(r(1) * 4)], j = (i + 1 + Math.floor(r(2) * (n - 1))) % n, w = Math.round((0.55 + r(3) * 0.35) * 20) / 20; return [[i, w], [j, 1 - w]];
 }
@@ -53,7 +55,7 @@ function acc() {
 export class Avatar {
   readonly root = restful(new THREE.Group()); readonly motion: Motion; readonly bones = new Map<string, THREE.Bone>(); anim = -1; readonly height: number; meshes: THREE.SkinnedMesh[] = []; private onHead: THREE.Object3D[] = []; private lids: THREE.Object3D | null = null; private fp: { value: number } | null = null; readonly fit: Fit; readonly lib: People; readonly mix: Mix; readonly face: Face; /** Middle of the eyes in the rest pose, for anything worn on the head. */ readonly brow = new THREE.Vector3(); /** Where the eyes are right now, in the world. */ readonly gaze = new THREE.Vector3(); private toEyes = new THREE.Vector3(); /** From the head bone's axes to the body's: x left, y up, z ahead. */ private headTurn = new THREE.Quaternion();
   constructor(a: Assets, look: Look, readonly o: AvatarOpts = {}) {
-    const F = !!o.female, P = this.lib = people(a, F, !!o.lod), mix = this.mix = mixFor(look.who, o.face ?? 0, F, P.info.shapes.length, look.build); this.fit = P.fit(mix); const sk = P.skeleton(this.fit); for (const b of sk.bones) this.bones.set(b.name, b);
+    const F = o.female = !!o.female || look.who === HER, P = this.lib = people(a, F, !!o.lod), mix = this.mix = mixFor(look.who, o.face ?? 0, F, P.info.shapes.length, look.build); this.fit = P.fit(mix); const sk = P.skeleton(this.fit); for (const b of sk.bones) this.bones.set(b.name, b);
     const top = o.saree ? 'TShirt' : F && look.top === 3 ? 'Shirt' : TOPS[look.top] ?? 'TShirt', bottom = o.saree ? 'Saree' : BOTTOMS[look.bottom] ?? 'Jeans', has = (n: string, or: string) => P.has(n) ? n : or, shirt = has(top, 'Shirt'), legs = o.saree ? 'SareeSkirt' : has(bottom, 'Joggers'), shoes = has(shoesOf(look, o), 'Leather'), kurta = look.top === 3 && !o.saree; let hair = F ? HAIR_F[look.hair] ?? 'HairLong' : HAIR[look.hair] ?? 'HairSide'; if (hair === 'HairCurls' && o.lod) hair = 'HairAfro';
     const scene = new THREE.Group(); scene.add(sk.bones[0]); this.root.add(scene); this.root.updateMatrixWorld(true); const worn = [kurta ? 'Kurta' : top, bottom, shoes], cap = /^Cap/.test(hair);
     const add = (n: string, mat: THREE.Material, trim: [number, number] | null = null) => { if (!P.has(n)) return; const m = new THREE.SkinnedMesh(P.shape(n, mix, worn, trim), mat); m.name = n; m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; shade(m, 'bones'); scene.add(m); this.meshes.push(m); return m; };

@@ -4,13 +4,13 @@ import { SPECTATORS } from '../../shared/constants';
 import { begun, events, lure, put, run, stay } from './kit';
 const look = {} as never, who = (id: string) => ({ id, name: id, look, token: 'token-' + id });
 /** A room with these people on the seats, and a way to see what each of them is sent. */
-const setup = (ids = ['a', 'b', 'c', 'd']) => { const sent: { id: string; ev: string; d: any }[] = [], rooms = new RoomManager((id, ev, d) => sent.push({ id, ev, d })), r = rooms.create(); for (const id of ids) r.add(who(id)); return { sent, rooms, r, names: (l: { id: string }[]) => l.map(p => p.id).join(''), last: (id: string, ev: string) => sent.filter(s => s.id === id && s.ev === ev).at(-1)?.d }; };
+const setup = (ids = ['a', 'b', 'c', 'd', 'f']) => { const sent: { id: string; ev: string; d: any }[] = [], rooms = new RoomManager((id, ev, d) => sent.push({ id, ev, d })), r = rooms.create(); for (const id of ids) r.add(who(id)); return { sent, rooms, r, names: (l: { id: string }[]) => l.map(p => p.id).join(''), last: (id: string, ev: string) => sent.filter(s => s.id === id && s.ev === ev).at(-1)?.d }; };
 const play = (r: ReturnType<typeof setup>['r']) => { for (const m of r.humans) r.setReady(m.id, true); const s = r.start(r.humans.find(m => m.host)!.id); assert.ok(s.ok, JSON.stringify(s)); };
 const speech = (loud: number) => new Uint8Array([0, 1, loud, 0, 3, 1, 2, 3]);
 
 test('whoever finds all the seats taken can watch, until those places are taken as well', () => {
   const { r, names, last } = setup(); const full = r.add(who('e')); assert.ok(!full.ok && full.watch && /full/.test(full.error)); // old versions of the game show this line
-  for (let i = 0; i < SPECTATORS; i++) assert.ok(r.bench(who('w' + i)).ok); assert.equal(names(r.state().watchers!), 'w0w1w2w3'); assert.equal(names(r.state().players), 'abcd');
+  for (let i = 0; i < SPECTATORS; i++) assert.ok(r.bench(who('w' + i)).ok); assert.equal(names(r.state().watchers!), 'w0w1w2w3'); assert.equal(names(r.state().players), 'abcdf');
   const none = r.add(who('x')); assert.ok(!none.ok && !none.watch); assert.ok(!r.bench(who('x')).ok); assert.equal(last('w3', 'lobby').watchers.length, 4); assert.ok(!JSON.stringify(last('a', 'lobby')).includes('token'));
 });
 test('a spectator cannot start, change or choose anything', () => {
@@ -19,7 +19,7 @@ test('a spectator cannot start, change or choose anything', () => {
 });
 test('players and spectators change places in the lobby only, and a player always stays', () => {
   const { r, names } = setup(['a', 'b']); r.seat('a', false); assert.equal(names(r.humans) + '/' + names(r.watchers), 'b/a'); assert.ok(r.humans[0].host, 'the next player is the host'); r.seat('b', false); assert.equal(names(r.humans), 'b', 'the last player stays'); r.seat('a', true); assert.equal(names(r.humans), 'ba');
-  for (const id of ['c', 'd']) r.add(who(id)); r.bench(who('w')); r.seat('w', true); assert.equal(names(r.humans), 'bacd', 'no fifth player'); r.seat('d', false); r.seat('w', true); assert.equal(names(r.humans), 'bacw'); play(r); r.seat('d', true); r.seat('w', false); assert.equal(names(r.humans) + '/' + names(r.watchers), 'bacw/d', 'not in the middle of a match');
+  for (const id of ['c', 'e', 'd']) r.add(who(id)); r.bench(who('w')); r.seat('w', true); assert.equal(names(r.humans), 'baced', 'no sixth player'); r.seat('d', false); r.seat('w', true); assert.equal(names(r.humans), 'bacew'); play(r); r.seat('d', true); r.seat('w', false); assert.equal(names(r.humans) + '/' + names(r.watchers), 'bacew/d', 'not in the middle of a match');
 });
 test('a spectator can come in while a match runs, drop out, and come back to the same place', () => {
   const { r, rooms, sent, last } = setup(['a', 'b']); play(r); const late = r.add(who('w')); assert.ok(!late.ok && late.watch && /already started/.test(late.error)); assert.ok(r.bench(who('w')).ok); assert.equal(last('w', 'start').watch, true); assert.equal(last('a', 'start').watch, undefined);

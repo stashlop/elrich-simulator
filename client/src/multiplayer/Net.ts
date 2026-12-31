@@ -41,6 +41,7 @@ export class Net {
   profile() { this.say('profile', () => this.s.emit('profile', this.who())); }
   settings(s: Partial<RoomSettings>) { this.say('settings ' + Object.keys(s).join(), () => this.s.emit('settings', s)); }
   kick(id: string) { this.s.emit('kick', id); }
+  host(id: string) { this.s.emit('host', id); }
   lobbyAgain() { this.s.emit('backToLobby'); }
   input(c: { seq: number; b: number; yaw: number }[]) { if (this.status === 'online') this.s.emit('input', c); }
   action(a: Parameters<ClientToServer['action']>[0]) { if (this.status === 'online') this.s.emit('action', a); }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Ambient, mainGreen, type Vehicle } from '../../../shared/ambient';
-import { ANIM, type RoleId } from '../../../shared/constants';
+import { ANIM, SEATS, type RoleId } from '../../../shared/constants';
 import type { Look, TimeOfDay } from '../../../shared/types';
 import { RURAL_X, World } from '../../../shared/world';
 import type { Assets } from '../assets/Assets';
@@ -97,16 +97,26 @@ export class MenuScene {
 }
 
 const KEY = new THREE.Vector3(), AIM = new THREE.Vector3();
-/** Lobby: up to four avatars line up in front of the station, each standing above their own card. */
+type Waiting = { role: RoleId | null; look: Look; ready: boolean; connected?: boolean };
+/** Lobby: up to five avatars line up in front of the station, each standing above their own card. */
 export class LobbyScene {
-  private slots: { key: string; av: Avatar | null; hop: number }[] = [0, 1, 2, 3].map(() => ({ key: '', av: null, hop: 0 })); private t = 0;
+  private slots = Array.from({ length: SEATS }, () => ({ key: '', av: null as Avatar | null, /** Seconds since they came. */ here: 9, /** Seconds since they gave the sign. */ sign: 9, ready: false, x: NaN })); private t = 0; private lit = 0;
   constructor(private s: Stage) {}
-  set(list: ({ role: RoleId | null; look: Look; ready: boolean } | null)[]) {
-    list.forEach((p, i) => { const q = this.slots[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } } if (q.av && p) q.av.play(p.ready ? 23 : p.role === 'medic' ? ANIM.talk : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35); });
+  set(list: Waiting[]) {
+    this.slots.forEach((q, i) => {
+      const p = list[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { if (!q.key) q.here = 0; q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } else q.x = NaN; } if (!q.av || !p) { q.ready = false; return; }
+      if (p.ready && !q.ready) { q.sign = 0; this.lit = i; } q.ready = p.ready; q.av.play(p.ready ? 23 : p.role === 'medic' ? ANIM.talk : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35);
+    });
   }
   update(dt: number, clock: number, centres: number[]) {
-    this.t += dt; const cam = this.s.engine.camera, d = 8.6, x = 27, tall = innerHeight > innerWidth, y = tall ? 1.5 : 1.14; cam.fov = tall ? 27 : 22.5; cam.position.set(x + d, 1.35 + Math.sin(this.t * 0.25) * 0.05, -9); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect;
-    this.slots.forEach((q, i) => { if (!q.av) return; const ndc = centres[i] !== undefined ? centres[i] / innerWidth * 2 - 1 : -0.6 + i * 0.4; q.av.root.position.set(x, 0, -9 - ndc * half); q.av.root.rotation.y = Math.PI / 2 - ndc * 0.35; q.av.face.target = this.s.engine.camera.position; q.av.face.mood = 'fear'; q.av.update(dt); }); this.s.engine.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75, false); this.s.update(clock, dt, x, -9);
+    this.t += dt; const e = this.s.engine, cam = e.camera, d = 8.6, x = 27, tall = innerHeight > innerWidth, y = tall ? 1.5 : 1.14, t = this.t; cam.fov = tall ? 27 : 22.5;
+    /* the camera breathes: it drifts sideways and turns back to them, so the station behind moves and they stay above their cards */ const side = Math.sin(t * 0.11) * 0.42, come = Math.max(0, 1 - t / 2.6) ** 3; cam.position.set(x + d + come * 1.6, 1.35 + Math.sin(t * 0.25) * 0.05 + come * 0.35, -9 + side); cam.lookAt(x, y - 0.42, -9); cam.updateProjectionMatrix(); const half = Math.tan(cam.fov * Math.PI / 360) * d * cam.aspect, row = centres.length && centres.every((c, i) => !i || c > centres[i - 1] + 40);
+    this.slots.forEach((q, i) => {
+      if (!q.av) return; q.here += dt; q.sign += dt; const ndc = row ? centres[i] / innerWidth * 2 - 1 : (i - (SEATS - 1) / 2) * 0.36, r = q.av.root; /* newcomers step out of the station */ const k = Math.min(1, q.here / 0.9), step = (1 - k) ** 3; q.x = Number.isNaN(q.x) ? ndc : q.x + (ndc - q.x) * Math.min(1, dt * 7);
+      r.position.set(x - step * 1.5, 0, -9 - q.x * half); r.rotation.y = Math.PI / 2 - q.x * 0.35; q.av.face.target = cam.position; q.av.face.mood = q.ready ? 'smile' : 'fear'; q.av.update(dt);
+    });
+    /* one lamp for all of them, and a second one for whoever has just said yes */ e.torch(0, KEY.set(x + d, 3.4, -6), AIM.set(-d, -2.3, -3).normalize(), 0.75 * (0.25 + 0.75 * Math.min(1, t / 1.4)), false); const w = this.slots[this.lit], glow = w.av && w.sign < 1.6 ? Math.min(1, w.sign * 8) * (1 - w.sign / 1.6) : 0; if (glow > 0) e.torch(1, KEY.set(x + 3.2, 3.6, w.av!.root.position.z), AIM.set(-3.2, -2.5, 0).normalize(), 0.55 * glow, false);
+    this.s.update(clock, dt, x, -9);
   }
   dispose() { for (const q of this.slots) q.av?.dispose(); }
 }

@@ -21,7 +21,7 @@ export async function viewer(canvas: HTMLCanvasElement) {
   const e = new Engine(canvas, a), mats = makeMaterials(a), lib = new PropLibrary(a, mats), w = new World(), amb = new Ambient(w);
   const city = new City(w, mats, lib), tr = new Traffic(amb, lib, mats as unknown as Record<string, THREE.Material>, a), crowd = new Crowd(a, amb);
   e.scene.add(city.root, tr.root, crowd.root); tr.night = true; await e.setTime('night', mats);
-  const avs = PEOPLE.map((l, i) => { const v = new Avatar(a, l, { face: FACES[l.who] }); v.root.position.set(30 + i * 1.1, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.jog, ANIM.folded, ANIM.crouchWalk, ANIM.idle][i], 2); return v; });
+  const avs = PEOPLE.map((l, i) => { const v = new Avatar(a, l, { face: FACES[l.who] }); v.root.position.set(30 + i * 1.1, 0, 0); e.scene.add(v.root); v.play([ANIM.idle, ANIM.jog, ANIM.folded, ANIM.crouchWalk, ANIM.idle, ANIM.idle][i], 2); return v; });
   const lamps = w.props.filter(p => p.k === 'lamp'); let last = performance.now(), t = 40; const target = new THREE.Vector3();
   const V = {
     e, w, a, avs, city, lib, ready: false, /** Holds a torch at the camera. */ hand: false, /** Stops traffic and passers-by, so two pictures can be compared. */ still: false,

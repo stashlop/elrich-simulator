@@ -2,7 +2,7 @@ import type { Difficulty, Level, RoleId } from './constants';
 import type { Mode } from './dawn';
 import type { Subject } from './photos';
 
-export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the five characters this is based on; 0 follows the role. */ who: number }
+export interface Look { skin: number; hair: number; hairColor: string; top: number; topColor: string; topAccent: string; pattern: number; bottom: number; bottomColor: string; shoeColor: string; beard: number; glasses: number; bag: boolean; build: number; /** Which of the six characters this is based on; 0 follows the role. */ who: number }
 /** Midnight, or midnight in the rain. It is always dark. */
 export type TimeOfDay = 'night' | 'monsoon';
 export interface RoomSettings { /** Looking for Elrich, unless it says otherwise. */ mode?: Mode; difficulty: Difficulty; time: TimeOfDay; minutes: number; destination: number; bots: boolean; level?: Level; /** Voice chat: how far a voice carries in the streets, in metres. 0: further away it comes over the phone. */ reach?: number }
@@ -93,6 +93,8 @@ export interface ClientToServer {
   profile: (d: { name: string; look: Look }) => void;
   settings: (s: Partial<RoomSettings>) => void;
   kick: (id: string) => void;
+  /** The host makes somebody else the host. */
+  host: (id: string) => void;
   start: (cb: (r: Ack) => void) => void;
   backToLobby: () => void;
   input: (cmds: InputCmd[]) => void;

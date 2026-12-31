@@ -39,7 +39,7 @@ export class Haunt {
   free(f: MPlayer) { return f.connected && !f.st.down && f.st.hidden < 0 && f.safeUntil < this.m.t && f.st.ride <= 0; }
   leave(pause = 1, burned = false) {
     if (!this.here) return; const { m, st: s } = this, was = this.phase; this.visits++; if (this.phase > was) m.toFriends({ k: 'phase', p: this.phase }); for (const f of m.friends) if (this.shows(f) || Math.hypot(f.st.x - s.x, f.st.z - s.z) < 25) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned });
-    this.last = this.mode; this.mode = 'gone'; this.target = null; this.seen.clear(); this.alert = 0; const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * (m.dawn ? DAWN.rest[Math.max(0, hourAt(m.t))] : 1) * pause * (crew < 3 ? 1.35 : 1) * (0.8 + Math.random() * 0.4);
+    this.last = this.mode; this.mode = 'gone'; this.target = null; this.seen.clear(); this.alert = 0; const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * (m.dawn ? DAWN.rest[Math.max(0, hourAt(m.t))] : 1) * pause * (crew < 3 ? 1.35 : crew > 4 ? 0.9 : 1) * (0.8 + Math.random() * 0.4);
   }
   /** Somewhere a street away. `open` asks for a place the target can see; otherwise nobody may see it arrive. */
   arrive(f: MPlayer, open: boolean, body = this.body): boolean {
@@ -93,7 +93,7 @@ export class Haunt {
   tick() {
     const { m, body, st: s } = this; if (m.t < HEAD_START) return; if (!this.here) { this.next -= DT * m.ears.pull; if (m.t >= this.next) this.appear(); return; }
     for (const f of m.friends) if (f.connected && f.st.down < 2 && Math.hypot(f.st.x - s.x, f.st.z - s.z) < 60 && (this.sight(f) || this.sight(f, 0.7))) this.seen.set(f.id, m.t + 0.35);
-    const lights = m.up.filter(f => f.st.hidden < 0 && m.shining(f) && Math.hypot(f.st.x - s.x, f.st.z - s.z) < LIGHT.range * (m.rain ? RAIN.light : 1) && this.facing(f, LIGHT.angle) && this.sight(f)); this.lit = lights.length; if (lights.length) { this.burn += DT * lights.length; for (const f of lights) f.burned += DT; } else this.burn = Math.max(0, this.burn - DT * 0.4);
+    const lights = m.up.filter(f => f.st.hidden < 0 && m.shining(f) && Math.hypot(f.st.x - s.x, f.st.z - s.z) < LIGHT.range * (m.rain ? RAIN.light : 1) && this.facing(f, LIGHT.angle) && this.sight(f)); this.lit = lights.length; if (lights.length) { for (const f of lights) { const k = f.role === 'keeper' ? LIGHT.keeper : 1; this.burn += DT * k; f.burned += DT * k; } } else this.burn = Math.max(0, this.burn - DT * 0.4);
     let f = this.target!; if (this.burn < this.tough && this.stunned < m.t && this.outside(f)) return; if (this.stood && f.st.hidden >= 0) return this.leave(0.8); this.stood = 0; if (!m.friends.includes(f) || (!this.free(f) && this.mode !== 'mimic')) { const q = this.mode === 'hunt' ? m.up.filter(o => this.free(o)).sort((a, b) => this.gap(a) - this.gap(b))[0] : null; if (q && this.gap(q) < 22) { this.target = f = q; this.lost = 0; } else return this.leave(); }
     if (this.mode === 'mimic') {
       const n = m.up.sort((a, b) => this.gap(a) - this.gap(b))[0]; body.still(); const q = m.noticed(this.st); if (q.gain > 0) this.alert = Math.min(100, this.alert + q.gain * DT); else this.alert = Math.max(0, this.alert - 10 * DT); if (this.alert > 55 && (!this.bubble || this.bubble.until + 6 < m.t)) this.bubble = { text: pick(['I am here. Come closer.', 'You found me.', 'Over here. Hurry.', 'Give me your hand.']), until: m.t + 4 }; if (this.alert >= 100 && q.seer) { if (m.t > this.believed) m.sighting(q.seer); this.believed = m.t + 5; }

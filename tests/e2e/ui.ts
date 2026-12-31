@@ -7,7 +7,7 @@ p.on('console', m => { if (m.type() === 'error') errs.add(m.text().slice(0, 400)
 const shot = async (n: string, wait = 300) => { await p.waitForTimeout(wait); await p.screenshot({ path: `${dir}/${n}.jpg`, type: 'jpeg', quality: 80 }); };
 try {
   await p.goto(url + '/?debug'); await p.waitForSelector('.choices', { timeout: 60000 }); await p.waitForSelector('.status[data-s=online]'); await shot('ui-menu', 1500);
-  for (const [t, n] of [['How to play', 'how'], ['Settings', 'settings'], ['Credits', 'credits']]) { await p.click(`.link:has-text("${t}")`); await shot('ui-' + n); await p.click('.panel .x, .roll button'); }
+  for (const [t, n] of [['How to play', 'how'], ['Requirements', 'specs'], ['Settings', 'settings'], ['Credits', 'credits']]) { await p.click(`.link:has-text("${t}")`); await shot('ui-' + n); await p.click('.panel .x, .roll button'); }
   await p.fill('.code', 'ZZZZZ'); await p.click('.join button'); await p.waitForFunction('document.querySelector(".err").textContent.length>5'); console.log('join error:', await p.textContent('.err'));
   await p.click('.go'); await p.waitForSelector('.lobby'); await p.click('button:has-text("Fill empty seats")'); await p.click(`.card.mine [data-r=${process.argv[4] || 'medic'}]`); await shot('ui-lobby', 900); await p.click('.card.mine button:has-text("Outfit")'); await shot('ui-outfit'); await p.click('.wardrobe .primary');
   await p.click('button:has-text("Start game")'); await p.waitForSelector('.hud'); await shot('ui-intro', 1500); await p.waitForFunction('!__app.game.cinematic', undefined, { timeout: 40000 });

@@ -18,13 +18,13 @@ export const hourAt = (t: number) => (t < HEAD_START ? -1 : Math.min(DAWN.hours 
 /** The food stalls that have batteries, as places in the list of all stalls. The same ones for the server and the map, and never two side by side: nobody spends the night at the market. */
 export function cells(stalls: { x: number; z: number }[]) { const out: number[] = []; stalls.forEach((s, i) => { if (out.every(k => Math.hypot(stalls[k].x - s.x, stalls[k].z - s.z) >= DAWN.apart)) out.push(i); }); return out; }
 
-/** What somebody can do better than the others. Two of the four are only good at searching, so that they get something else when nobody is searched for. */
-const AT_NIGHT: Partial<Record<RoleId, string>> = { tracker: 'Sees on the map where the anomaly walked, ten seconds late.', expert: 'Finds twice as many batteries at every food stall.' };
+/** What somebody can do better than the others. Two of the five are only good at searching, so that they get something else when nobody is searched for. */
+const AT_NIGHT: Partial<Record<RoleId, string>> = { tracker: 'Sees on the map where the anomaly walked, ten seconds late.', expert: 'Finds twice as many batteries at every food stall.', keeper: 'Has a torch that burns twice as strong and lasts half as long again.' };
 export const ability = (r: RoleId, mode?: Mode) => (mode === 'dawn' && AT_NIGHT[r]) || ROLES[r].ability;
 /** The quick chat. */
 const AT_DAWN = ['To the temple, now!', ...QUICK_CHAT.slice(1)];
 export const lines = (mode?: Mode): readonly string[] => (mode === 'dawn' ? AT_DAWN : QUICK_CHAT);
 
 /** The best night on one difficulty: how long somebody of the team was still standing, and how many of them saw the sun. */
-export interface Best { secs: number; up: number }
+export interface Best { secs: number; up: number; /** How many they were; not known for the first nights. */ of?: number }
 export const better = (a: Best, b?: Best) => !b || a.secs > b.secs || (a.secs === b.secs && a.up > b.up);

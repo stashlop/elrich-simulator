@@ -4,9 +4,9 @@ import type { LobbyPlayer, RoomSettings } from '../../shared/types';
 
 export interface Sent { id: string; ev: string; d: any }
 export const lp = (id: string, role: RoleId, bot = false): LobbyPlayer => ({ id, name: id, role, ready: true, host: false, connected: true, bot, look: {} as never });
-/** A match with four friends called A (runner), B (tracker), C (search expert) and D (medic). */
+/** A match with four friends called A (runner), B (tracker), C (search expert) and D (medic), and with E (lightkeeper) when there are five seats. */
 export function make(o: Partial<RoomSettings> & { bots?: boolean; seats?: number; level?: Level } = {}) {
-  const out: Sent[] = [], seats = [lp('A', 'runner', !!o.bots), lp('B', 'tracker', !!o.bots), lp('C', 'expert', !!o.bots), lp('D', 'medic', !!o.bots)].slice(0, o.seats ?? 4);
+  const out: Sent[] = [], seats = [lp('A', 'runner', !!o.bots), lp('B', 'tracker', !!o.bots), lp('C', 'expert', !!o.bots), lp('D', 'medic', !!o.bots), lp('E', 'keeper', !!o.bots)].slice(0, o.seats ?? 4);
   const m = new Match(seats, { ...(o.mode ? { mode: o.mode } : {}), difficulty: o.difficulty ?? 'normal', time: o.time ?? 'night', minutes: o.minutes ?? 15, destination: o.destination ?? 0, bots: !!o.bots, level: o.level ?? 'normal' }, (id, ev, d) => out.push({ id, ev, d: structuredClone(d) }), () => {}); return { m, out };
 }
 export const run = (m: Match, s: number) => { for (let i = 0; i < Math.round(s * 30) && !m.over; i++) m.tick(); };

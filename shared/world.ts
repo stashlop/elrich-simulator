@@ -43,7 +43,7 @@ const TURNS: [number, number, number][] = [[580, 750, 0.813], [830, 1000, 0.717]
 /** Direction of the road on a north-up map at x: 0 is east, positive turns clockwise. */
 export const bend = (x: number) => TURNS.reduce((a, [p, q, t]) => a + t * Math.max(0, Math.min(1, (x - p) / (q - p))), HEAD0);
 
-/** The empty bus stand on the forecourt where the three friends begin. It opens towards +z. */
+/** The empty bus stand on the forecourt where the friends begin. It opens towards +z. */
 export const BUS_STAND = { x: 50, z: -31.2 };
 
 /** Road and locality names at each distance along the walk, one per long road from left to right. Most are real (OpenStreetMap). */
@@ -85,7 +85,7 @@ export class World {
   roads: Road[] = []; grounds: Ground[] = []; areas: Area[] = []; signs: Sign[] = []; autos: { x: number; z: number }[] = [];
   /** pedestrian circuits (rectangular sidewalk loops) */
   loops: { x0: number; z0: number; x1: number; z1: number }[] = [];
-  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }, { x: 54, z: -28.6, yaw: -0.4 }] };
+  spawns = { elrich: { x: -13.5, z: 24, yaw: 0 }, friends: [{ x: 47.9, z: -29.3, yaw: 0.25 }, { x: 50, z: -28.8, yaw: 0 }, { x: 52.1, z: -29.4, yaw: -0.25 }, { x: 54, z: -28.6, yaw: -0.4 }, { x: 46, z: -28.5, yaw: 0.4 }] };
   /** Traffic police cameras on the signal posts of the main road. */
   readonly cctv = SIGNALS.map((x, id) => ({ id, x: x - 5.4, z: -9.2 }));
   /** Small temples by the road, each with a bell. */
