@@ -30,13 +30,13 @@ jobs:
       - name: Steam folder
         run: npm run steam
         working-directory: desktop
-      - name: The Steam library loads in the program's Electron
+      - name: The Steam library loads in the finished program
         shell: pwsh
         run: |
           $lib = 'release/steam-lib'; New-Item -ItemType Directory -Force $lib | Out-Null; Set-Content "$lib/package.json" '{"private":true}'
           npm install --prefix $lib --no-audit --no-fund --ignore-scripts steamworks.js@0.4.0
           Set-Content "$lib/try.cjs" "const s = require('steamworks.js'); require('fs').writeFileSync(__dirname + '/ok.txt', ['init', 'restartAppIfNecessary', 'electronEnableSteamOverlay'].map(k => k + ' ' + typeof s[k]).join(', '))"
-          $env:ELECTRON_RUN_AS_NODE = '1'; Start-Process -Wait -NoNewWindow desktop/node_modules/electron/dist/electron.exe -ArgumentList "$lib/try.cjs"
+          $env:ELECTRON_RUN_AS_NODE = '1'; Start-Process -Wait -NoNewWindow -FilePath 'Steam_Release/Elrich Simulator.exe' -ArgumentList "$lib/try.cjs"
           $ok = Get-Content "$lib/ok.txt"; Write-Output $ok; if ($ok -match 'undefined') { exit 1 }
       - name: Play the game from the Steam folder
         run: npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" test-results/steam

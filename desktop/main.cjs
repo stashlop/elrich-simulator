@@ -20,13 +20,15 @@ const oops = t => dialog.showErrorBox(TITLE, `${t}\n\nWhat happened is written d
 const fail = e => { log('fatal', e); if (!closing) oops(String(e?.message || e)); app.quit(); };
 
 /** Private to this PC unless the player chose to host, and only then does Windows ask about the firewall. */
-async function serve(host) {
-  if (server) { const old = server; server = null; await new Promise(r => { old.once('exit', r); old.kill(); }); }
+async function serve(host, again = false) {
+  if (server) { const old = server; server = null; await new Promise(r => { old.once('exit', r); old.kill(); setTimeout(r, 5000); }); }
   const bind = host ? '0.0.0.0' : '127.0.0.1'; port = (await free(PORT, bind)) || (await free(0, bind)); const ip = host ? address() : null; lan = ip ? `http://${ip}:${port}` : null;
   const mine = server = utilityProcess.fork(path.join(__dirname, 'app/server/index.mjs'), [`--port=${port}`], { env: { ...process.env, NODE_ENV: 'production', HOST: bind }, stdio: 'pipe', serviceName: 'Elrich Simulator server' });
   for (const s of [mine.stdout, mine.stderr]) s?.on('data', d => log('server:', String(d)));
   mine.once('exit', code => { if (server !== mine || closing) return; server = null; log('server stopped by itself, code', code); oops('The game stopped working in the background. Please start it again.'); app.quit(); });
-  for (let i = 0; i < 600; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return; } catch { /* still starting */ } await new Promise(r => setTimeout(r, 20)); } throw new Error('The game could not start its local server.');
+  // usually ready in half a second. A busy PC, or a virus scanner that looks at every new file, can take much longer; and a process that never woke up gets a second chance
+  const t0 = Date.now(), wait = again ? 120_000 : 45_000; while (Date.now() - t0 < wait) { try { if ((await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(3000) })).ok) { const s = (Date.now() - t0) / 1000; if (s > 5 || again) log(`the server needed ${s.toFixed(1)} s to start`); return; } } catch { /* still starting */ } if (server !== mine) throw new Error('The game stopped while it was starting.'); await new Promise(r => setTimeout(r, 25)); }
+  log(`the server does not answer after ${wait / 1000} s`, again ? '' : 'and is started once more'); if (!again) return serve(host, true); throw new Error('This PC is too busy to start the game, or something blocks it, such as a virus scanner. Please try again in a moment.');
 }
 
 /** How the window was left. A place on a monitor that is no longer there does not count. */
