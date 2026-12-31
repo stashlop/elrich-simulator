@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 jobs:
-  # is it the game or the PC? Both versions take turns on the same machine, on three machines
+  # is it the game or the PC? Both versions take turns on the same machine, on six machines. Half of them begin with the old one, because a fresh machine is the slowest
   compare:
     if: inputs.compare != ''
     runs-on: windows-latest
@@ -21,6 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        first: [old, new]
         pc: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +42,8 @@ jobs:
         shell: pwsh
         working-directory: new
         run: |
-          foreach ($v in 'old', 'new', 'old', 'new') { Write-Output "======== $v"; npx tsx tests/e2e/packaged.ts "../$v/Steam_Release/Elrich Simulator.exe" "test-results/$v" first; Get-Process 'Elrich Simulator' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5 }
+          $second = if ('${{ matrix.first }}' -eq 'old') { 'new' } else { 'old' }
+          foreach ($v in '${{ matrix.first }}', $second) { Write-Output "======== $v"; npx tsx tests/e2e/packaged.ts "../$v/Steam_Release/Elrich Simulator.exe" "test-results/$v" first; Get-Process 'Elrich Simulator' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5 }
           exit 0
   build:
     if: ${{ !inputs.compare }}

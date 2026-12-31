@@ -142,10 +142,16 @@ export class App {
   private key(c: string) { if (this.book) return; if (c === 'KeyP') { this.input.unlock(); this.setPause(true); return; } if (c === TALK_KEY && this.game && prefs.mic === 'off') { savePrefs({ mic: 'push' }); this.tip('Voice chat is on. Hold G while you talk. Settings has more choices.', 7000); } this.game?.key(c); this.tour?.key(c); }
 
   private told = 0;
-  private frame = (now: number) => {
-    requestAnimationFrame(this.frame); if (handheld && now - this.last < 10.5) return; /* 120 pictures a second only make a phone hot, and then slow */ const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; this.clock += dt;
+  private frame = (now: number) => { if (this.gpu.power !== 'none') { requestAnimationFrame(this.frame); this.draw(now); } else { const t = performance.now(); try { this.draw(now); } finally { this.rest(t); } } };
+  /** Without a graphics card the processor draws, with all it has. The next picture waits until the last one is really finished, and then a little longer: otherwise the server, the menus and the voices of friends on this computer never get a turn, and everything seems to freeze. */
+  private rest(t: number) {
+    const gl = this.stage.engine.renderer.getContext() as WebGL2RenderingContext, done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    const look = () => { const took = performance.now() - t; if (done && took < 5000 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(look, 4); return; } gl.deleteSync(done); setTimeout(() => requestAnimationFrame(this.frame), Math.min(500, took * 0.3)); }; setTimeout(look, 0);
+  }
+  private draw(now: number) {
+    if (handheld && now - this.last < 10.5) return; /* 120 pictures a second only make a phone hot, and then slow */ const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now; this.clock += dt;
     cls(document.documentElement, 'playing', !!this.tour || !!this.game && !this.game.result); if (this.game) this.game.update(dt); else if (this.tour) this.tour.update(dt); else if (this.lobbyScene) this.lobbyScene.update(dt, this.clock, this.lobbyUi?.cards.map(c => { const r = c.getBoundingClientRect(); return r.left + r.width / 2; }) ?? []); else this.menu?.update(dt, this.clock);
     if (now - this.told > 1000) { this.told = now; this.lobbyUi?.net(this.net.status, this.net.rtt); this.presence(); }
     if (!this.game) { this.voice.here(); this.audio.duck(this.voice.anybody); this.lobbyUi?.talk(id => id === this.net.id ? this.voice.talking : this.voice.speaking(id), id => id === this.net.id ? this.voice.talking ? this.voice.level : 0 : this.voice.loud(id)); } this.stage.render(dt);
-  };
+  }
 }
