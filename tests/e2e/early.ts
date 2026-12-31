@@ -1,16 +1,21 @@
 // Clicks before the first connection is up: the game waits for it instead of sending the player away. When it never comes, it says so.
-// usage: npx tsx tests/e2e/early.ts [url]   CHROME=/path/to/chrome uses that browser
-import { browser } from './browser';
-const url = process.argv[2] ?? 'http://127.0.0.1:8787'; let failed = 0; const ok = (c: unknown, t: string) => { if (!c) failed++; console.log(c ? 'ok  ' : 'FAIL', t); }, b = await browser();
-/** A page whose line to the server only opens when `free` is called. */
-const open = async () => {
-  const c = await b.newContext({ viewport: { width: 1024, height: 768 } }), p = await c.newPage(); let free = () => {}; const gate = new Promise<void>(r => { free = r; }); p.setDefaultTimeout(60000); p.on('pageerror', e => ok(false, 'page error: ' + e.message));
-  await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ quality: 'lowest', name: 'Stash', gpuTold: 'x' }))); await p.route(/\/socket\.io\//, async r => { await gate; await r.continue().catch(() => {}); });
-  await p.routeWebSocket(/\/socket\.io\//, async w => { await gate; w.connectToServer(); }); await p.goto(url + '/?debug'); await p.waitForSelector('.menu', { timeout: 90000 }); ok(await p.evaluate('__app.net.status') === 'connecting', 'the menu is there before the connection'); return { p, free, done: () => c.close() };
+// usage: npx tsx tests/e2e/early.ts [url, http only]   CHROME=/path/to/chrome uses that browser
+import http from 'node:http'; import net from 'node:net'; import { browser } from './browser';
+const to = new URL(process.argv[2] ?? 'http://127.0.0.1:8787'); let failed = 0; const ok = (c: unknown, t: string) => { if (!c) failed++; console.log(c ? 'ok  ' : 'FAIL', t); }, b = await browser(), at = { host: to.hostname, port: +(to.port || 80) };
+/** A page whose way to the server leads through a relay. Until `free` is called the relay lets the page itself through, but keeps the game's own connections waiting or, with `drop`, refuses them. */
+const open = async (drop = false) => {
+  let free = () => {}, freed = false; const gate = new Promise<void>(r => { free = () => { freed = true; r(); }; }), game = (q: http.IncomingMessage) => q.url!.startsWith('/socket.io/');
+  const relay = http.createServer(async (q, r) => { if (game(q)) { if (drop && !freed) return void q.socket.destroy(); await gate; } q.pipe(http.request({ ...at, path: q.url, method: q.method, headers: q.headers }, a => { r.writeHead(a.statusCode!, a.headers); a.pipe(r); }).on('error', () => r.destroy())); });
+  relay.on('upgrade', async (q, s, head) => { s.on('error', () => {}); if (drop && !freed) return void s.destroy(); await gate; const o = net.connect(at.port, at.host, () => { o.write(`${q.method} ${q.url} HTTP/1.1\r\n${q.rawHeaders.map((v, i) => i % 2 ? v + '\r\n' : v + ': ').join('')}\r\n`); o.write(head); o.pipe(s); s.pipe(o); }); o.on('error', () => s.destroy()); s.on('close', () => o.destroy()); });
+  await new Promise<void>(r => relay.listen(0, '127.0.0.1', r)); const c = await b.newContext({ viewport: { width: 1024, height: 768 } }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => ok(false, 'page error: ' + e.message));
+  await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ quality: 'lowest', name: 'Stash', gpuTold: 'x' }))); await p.goto(`http://127.0.0.1:${(relay.address() as net.AddressInfo).port}/?debug`); await p.waitForSelector('.menu', { timeout: 90000 });
+  if (drop) await p.waitForFunction('__app.net.status==="offline"'); const s = await p.evaluate('__app.net.status'); ok(s !== 'online', `the menu is there before the connection (${s})`); return { p, free, done: async () => { free(); await c.close(); relay.close(); relay.closeAllConnections(); } };
 };
+const room = async (p: Awaited<ReturnType<typeof open>>['p']) => { await p.waitForSelector('.lobby', { timeout: 20000 }); ok(/^[A-Z0-9]{5}$/.test((await p.textContent('.name-board strong'))!), 'and the room opens by itself'); };
 try {
-  { const { p, free, done } = await open(); await p.click('.go'); await p.click('.go'); await p.waitForTimeout(1500); ok(!await p.$('.lobby') && !(await p.innerText('.menu')).includes('Not connected'), 'Create room, clicked twice: no complaint while it connects'); free(); await p.waitForSelector('.lobby', { timeout: 20000 }); ok(/^[A-Z0-9]{5}$/.test((await p.textContent('.name-board strong'))!), 'and the room opens by itself'); await done(); }
+  { const { p, free, done } = await open(); await p.click('.go'); await p.click('.go'); await p.waitForTimeout(1500); ok(!await p.$('.lobby') && /One moment/.test(await p.innerText('.err')), 'Create room, clicked twice: it says that it is connecting'); free(); await room(p); await done(); }
+  { const { p, free, done } = await open(true); await p.click('.go'); await p.waitForTimeout(700); ok(/One moment/.test(await p.innerText('.err')), 'the same while the server refuses and the game tries again'); free(); await room(p); await done(); }
   { const { p, free, done } = await open(); await p.click('.dep:has-text("Play solo")'); await p.click('.setup .primary'); await p.waitForTimeout(1000); free(); await p.waitForFunction('window.__app.game?.snap', null, { timeout: 60000 }); ok(await p.evaluate('__app.mode!=="menu"'), 'a solo match started too early begins as soon as the line is there'); await done(); }
-  { const { p, done } = await open(); await p.click('.go'); await p.waitForFunction('/Not connected/.test(document.querySelector(".menu").innerText)', null, { timeout: 20000 }); ok(true, 'without any connection it says so'); await done(); }
+  { const { p, free, done } = await open(true); await p.click('.go'); await p.waitForFunction('/Not connected/.test(document.querySelector(".err").innerText)', null, { timeout: 25000 }); ok(true, 'without any connection it says so'); free(); await p.waitForFunction('__app.net.status==="online"'); ok(await p.innerText('.err') === '', 'and the message goes away when the connection comes'); await done(); }
 } catch (e) { ok(false, String(e).slice(0, 400)); }
 await b.close(); console.log(failed ? `${failed} FAILED` : 'All checks passed'); process.exit(failed ? 1 : 0);

@@ -54,7 +54,7 @@ export function menuScreen(a: MenuActions, prefill = '') {
     h('footer', null, h('label.who', null, 'Your name', name), status));
   root.querySelector('.choices')!.addEventListener('focusin', own); pick(prefill ? join : create);
   if (!touch.on) setTimeout(() => (prefill ? root.querySelector('.join button') as HTMLElement | null : create)?.focus({ preventScroll: true }));
-  return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };
+  return { root, error(t: string) { err.textContent = t; }, net(s: NetStatus) { if (s === 'online' && /^(Not connected|Connecting) to/.test(err.textContent ?? '')) err.textContent = ''; status.dataset.s = s; status.textContent = s === 'online' ? 'Connected' : s === 'connecting' ? 'Waking the game server…' : s === 'closed' ? 'Disconnected by the server' : 'Server unreachable. Retrying…'; } };
 }
 
 export const LEVEL_TEXT: Record<Level, string> = { easy: 'It is slow, and gives up when you shine a light on it.', normal: 'It is as fast as you are, follows you quietly and copies Elrich.', hard: 'It is faster than you, hardly minds the light and comes back soon. Dad is slower too.', nightmare: 'It starts at level 2 and gains one with every visit. It hears you from far away, and no hiding place keeps you for long.' };
