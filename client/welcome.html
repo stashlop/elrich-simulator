@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Elrich Simulator: a co-op horror game set in Virar at midnight</title>
+<meta name="description" content="Elrich never got home. You are going out to find him. A free co-op horror game for one to five players, in the browser, on phones and on Windows." />
+<meta name="theme-color" content="#14110c" />
+<link rel="icon" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<link rel="canonical" href="https://elrich-simulator.onrender.com/welcome" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Elrich Simulator" />
+<meta property="og:title" content="Elrich Simulator: Something Answered" />
+<meta property="og:description" content="Elrich never got home. You are going out to find him. Something is already out there." />
+<meta property="og:url" content="https://elrich-simulator.onrender.com/welcome" />
+<meta property="og:image" content="https://elrich-simulator.onrender.com/share.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Elrich walks down a dark road in Virar. Somebody is standing further along it." />
+<meta name="twitter:card" content="summary_large_image" />
+<script>document.documentElement.classList.add('js')</script>
+<script type="module" src="/src/welcome/welcome.ts"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar">
+  <a class="plate" href="#top" aria-label="Elrich Simulator, back to the top">Elrich Simulator</a>
+  <nav aria-label="On this page">
+    <a href="#night">The night</a>
+    <a href="#friends">The friends</a>
+    <a href="#town">The town</a>
+    <a href="#before">Before you play</a>
+  </nav>
+  <a class="go" href="/">Play</a>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <picture>
+    <source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/hero-tall.webp" />
+    <img src="/src/welcome/hero.webp" width="2560" height="1440" alt="Agashi Road at midnight. Elrich walks away from the camera with a backpack. Further down the road, in the middle of the lane, somebody is standing still." fetchpriority="high" />
+  </picture>
+  <h1 class="sign"><span>Elrich Simulator</span> <small>Something Answered</small></h1>
+  <div class="pitch">
+    <p>Elrich never got home. You are going out to find him. Something is already out there.</p>
+    <div class="ways">
+      <a class="btn" href="/">Play in the browser</a>
+      <a class="btn quiet" data-get href="https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe">Download for Windows</a>
+    </div>
+    <p class="fine">A free co-op horror game for one to five players.</p>
+  </div>
+</section>
+
+<section class="night" id="night" aria-labelledby="night-h">
+  <h2 id="night-h" class="unseen">One night, hour by hour</h2>
+  <div class="stage" aria-hidden="true">
+    <div class="views">
+      <picture class="on"><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h0-tall.webp" /><img src="/src/welcome/h0.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+      <picture><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h1-tall.webp" /><img src="/src/welcome/h1.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+      <picture><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h2-tall.webp" /><img src="/src/welcome/h2.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+      <picture><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h3-tall.webp" /><img src="/src/welcome/h3.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+      <picture><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h4-tall.webp" /><img src="/src/welcome/h4.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+      <picture><source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/h5-tall.webp" /><img src="/src/welcome/h5.webp" width="1920" height="1080" alt="" loading="lazy" /></picture>
+    </div>
+    <div class="clock"><b>12:00 AM</b><em>Anomaly level</em><i data-level="1"><s></s><s></s><s></s><s></s><s></s></i></div>
+  </div>
+  <ol class="hours">
+    <li><div><h3>Midnight. The last train has gone.</h3><p>The road looks empty. It is not. When blood creeps in from the edges of the picture, it is close.</p></div></li>
+    <li><div><h3>1 AM. It has learned his face.</h3><p>The colours drain away when it is near. It can stand there looking exactly like Elrich, and it calls you in the voice of a friend.</p></div></li>
+    <li><div><h3>2 AM. The lights fail.</h3><p>Street lamps give out around it, and so does your torch. Light is the one thing that hurts it.</p></div></li>
+    <li><div><h3>3 AM. Hiding stops being safe.</h3><p>It no longer stops at one of you. When you hide, it stands outside and listens.</p></div></li>
+    <li><div><h3>4 AM. Nothing holds it back.</h3><p>Every street light goes out. One more hour.</p></div></li>
+    <li><div><h3>5 AM. The first train.</h3><p>If one of you is still standing when it comes in, you have won.</p></div></li>
+  </ol>
+</section>
+
+<section class="modes" aria-labelledby="modes-h">
+  <h2 id="modes-h">Two ways to spend the night</h2>
+  <div class="pair">
+    <article>
+      <img src="/src/welcome/find.webp" width="1920" height="1080" loading="lazy" alt="Two friends with torches have found Elrich standing on a zebra crossing." />
+      <h3>Find Elrich</h3>
+      <p>He got off the last train with a dead phone and started walking. His dad keeps sending you his location, and it is always out of date. Search where he was, take his hand, and bring everybody to the door.</p>
+    </article>
+    <article>
+      <img src="/src/welcome/dawn.webp" width="1920" height="1080" loading="lazy" alt="Oil lamps burn on a small temple at the edge of the fields. A friend runs towards it." />
+      <h3>Survive till dawn</h3>
+      <p>Elrich is fast asleep at home, and you missed the last train. Every hour a lamp burns at another temple. Ring its bell in time: every torch is full again, and whoever was taken comes back.</p>
+    </article>
+  </div>
+</section>
+
+<section class="friends" id="friends" aria-labelledby="friends-h">
+  <h2 id="friends-h">Everybody is good at one thing</h2>
+  <ul>
+    <li><div class="slice"></div><div><h3>Runner</h3><p>Sprints 14% faster than anyone else.</p></div></li>
+    <li><div class="slice"></div><div><h3>Tracker</h3><p>Sees an older trail, and which way Elrich was heading.</p></div></li>
+    <li><div class="slice"></div><div><h3>Searcher</h3><p>Checks a hiding place in 1.2 seconds instead of 3.</p></div></li>
+    <li><div class="slice"></div><div><h3>Medic</h3><p>Gets a fallen friend up in 2 seconds instead of 4.</p></div></li>
+    <li><div class="slice"></div><div><h3>Lightkeeper</h3><p>Has a torch that burns the anomaly away twice as fast.</p></div></li>
+  </ul>
+  <p class="more">Not five of you? Bots can fill the empty seats, or you play solo with three of them. More than five? Four others can watch and talk with you.</p>
+</section>
+
+<section class="ear" aria-labelledby="ear-h">
+  <picture>
+    <source media="(max-aspect-ratio: 1/1)" srcset="/src/welcome/ear-tall.webp" />
+    <img src="/src/welcome/ear.webp" width="1920" height="1080" loading="lazy" alt="Seen over the shoulder of the anomaly: three friends walk down the road with torches and have not noticed it." />
+  </picture>
+  <div>
+    <h2 id="ear-h">It can hear you</h2>
+    <p>Voice chat works by distance. Friends hear you from where you stand, clear when you are close and dull behind a wall. The anomaly hears you too, and it goes for whoever is loudest.</p>
+  </div>
+</section>
+
+<section class="others" aria-labelledby="others-h">
+  <h2 id="others-h">It is not the only one out there</h2>
+  <figure class="lady">
+    <img src="/src/welcome/lady.webp" width="1400" height="1000" loading="lazy" alt="A woman in a white saree with long black hair stands on the road with her back to you." />
+    <figcaption><h3>If you hear crying, switch your torch off</h3><p>She stands with her back to you. Light or company makes her run at you. Walk past her in the dark.</p></figcaption>
+  </figure>
+  <figure class="still">
+    <img src="/src/welcome/still.webp" width="1400" height="1000" loading="lazy" alt="A cracked plaster figure with hollow eyes stands at the side of the road." />
+    <figcaption><h3>Do not look away from the plaster figure</h3><p>It only moves when nobody is looking at it.</p></figcaption>
+  </figure>
+</section>
+
+<section class="town" id="town" aria-labelledby="town-h">
+  <div class="words">
+    <h2 id="town-h">The road is a real one</h2>
+    <p>The walk leaves Virar West the way the road really runs: from the station past Bolinj Naka and the creek, then through open fields to Agashi. Its 3.9 kilometres are shortened to 1.2, and the buildings are invented.</p>
+    <p>You can walk all of it alone with nothing after you. Choose Explore Virar in the menu.</p>
+  </div>
+  <div class="map">
+    <img src="/src/welcome/map.webp" width="1600" height="925" loading="lazy" alt="Map of the route, north up. It runs from Virar station in the east past Bolinj Naka and over the creek to Agashi in the west." />
+    <span style="--x:87.2%;--y:24.6%">Virar station</span>
+    <span style="--x:40.9%;--y:75.7%">Bolinj Naka</span>
+    <span class="up" style="--x:32.5%;--y:73%">The creek</span>
+    <span style="--x:14.7%;--y:43.6%">Agashi</span>
+  </div>
+  <figure class="rain">
+    <img src="/src/welcome/rain.webp" width="1920" height="1080" loading="lazy" alt="Two friends walk down the main road in heavy rain at night." />
+    <figcaption><h3>Or go in the monsoon</h3><p>Rain covers your voice, but low streets fill with water and wet tar is slippery on a motorbike. When lightning shows you the whole street, look around.</p></figcaption>
+  </figure>
+</section>
+
+<section class="before" id="before" aria-labelledby="before-h">
+  <h2 id="before-h">Before you play</h2>
+  <p class="warn"><strong>This game has sudden scares, flashing light and loud noises.</strong></p>
+  <dl>
+    <div><dt>In the browser</dt><dd>An up-to-date Chrome or Edge works best, and Firefox works too. The first visit downloads about 27 MB. Built-in graphics are enough for the lowest setting.</dd></div>
+    <div><dt>With friends</dt><dd>Open a private room and send the link. Nobody needs an account.</dd></div>
+    <div><dt>On a phone</dt><dd>Hold it sideways. Chrome on Android, or Safari on an iPhone or iPad, on a model from about the last five years.</dd></div>
+    <div><dt>On Windows</dt><dd>The installer is 137 MB, for Windows 10 or 11. It has no paid certificate, so Windows warns you: choose More info, then Run anyway. Solo also works without the internet.</dd></div>
+  </dl>
+  <div class="ways">
+    <a class="btn" href="/">Play in the browser</a>
+    <a class="btn quiet" data-get href="https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe">Download for Windows</a>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="last">
+    <p>He is home now.<br />So who is still knocking?</p>
+    <button type="button" class="song" hidden>Play “Come Home, Elrich”</button>
+  </div>
+  <ul>
+    <li>A game by Stash</li>
+    <li><a href="https://github.com/stashlop/elrich-simulator">Source code</a></li>
+    <li><a href="https://github.com/stashlop/elrich-simulator/blob/main/ASSET_CREDITS.md">Asset credits and licences</a></li>
+    <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></li>
+    <li>Every picture on this page was made in the game.</li>
+  </ul>
+</footer>
+</body>
+</html>
