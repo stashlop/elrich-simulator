@@ -109,7 +109,7 @@ export class App {
   }
   /** One person against bots: a private room is opened, set up and started without showing its lobby. */
   private async playSolo(o: Solo) {
-    if (this.net.status !== 'online') return this.toMenu('', 'Not connected to the game server yet. Try again in a moment.'); void wide(); this.endGame(); this.solo = o; this.mode = 'solo'; const n = ++this.starting; this.show(F.waitScreen(o.role, false, o.mode));
+    void wide(); this.endGame(); this.solo = o; const n = ++this.starting; this.show(F.waitScreen(o.role, false, o.mode)); await this.net.soon(); if (this.solo !== o) return; this.mode = 'solo';
     const made = await this.net.createRoom(); if (this.solo !== o) return; if (!made.ok) return this.toMenu('', made.error);
     this.net.settings({ mode: o.mode, bots: true, level: o.level, difficulty: o.level === 'hard' || o.level === 'nightmare' ? 'normal' : 'easy', time: o.time, minutes: 15, destination: Math.floor(Math.random() * 3) }); this.net.role(o.role);
     const r = await this.net.start(); if (!r.ok && this.solo === o && n === this.starting) { this.net.leave(); this.toMenu('', r.error); }

@@ -27,10 +27,13 @@ export class Net {
   /** Lobby choices made around a dropped connection never reach the server, so the latest of each kind is said again after coming back. */
   private said = new Map<string, { at: number; send: () => void }>();
   private say(kind: string, send: () => void) { this.said.set(kind, { at: performance.now(), send }); if (this.status === 'online') send(); }
+  /** Whoever clicks before the very first connection is up only has to wait for it a little. */
+  soon(ms = 6000) { return new Promise<void>(res => { if (this.status !== 'connecting') return res(); const end = performance.now() + ms, look = setInterval(() => { if (this.status === 'connecting' && performance.now() < end) return; clearInterval(look); res(); }, 50); }); }
   /** Resolves with a readable error instead of hanging when the server is unreachable. */
-  private ask(f: (cb: (r: Ack) => void) => void): Promise<Ack> { return new Promise(res => { if (this.status !== 'online') return res({ ok: false, error: 'Not connected to the game server yet. Try again in a moment.' }); const t = setTimeout(() => res({ ok: false, error: 'The server did not answer. Check your connection.' }), 8000); f(r => { clearTimeout(t); res(r); }); }); }
+  private async ask(f: (cb: (r: Ack) => void) => void): Promise<Ack> { await this.soon(); return new Promise(res => { if (this.status !== 'online') return res({ ok: false, error: 'Not connected to the game server yet. Try again in a moment.' }); const t = setTimeout(() => res({ ok: false, error: 'The server did not answer. Check your connection.' }), 8000); f(r => { clearTimeout(t); res(r); }); }); }
   retry() { this.s.connect(); }
-  createRoom() { this.said.clear(); return this.ask(cb => this.s.emit('createRoom', cb)); }
+  /** A second click while the first is on its way gets the same room. */ private making: Promise<Ack> | null = null;
+  createRoom() { this.said.clear(); return this.making ??= this.ask(cb => this.s.emit('createRoom', cb)).finally(() => { this.making = null; }); }
   /** Takes a seat, or a spectator's place when no seat is free. */
   async joinRoom(code: string) { this.said.clear(); const r = await this.ask(cb => this.s.emit('joinRoom', code, cb)); return !r.ok && r.watch ? this.ask(cb => this.s.emit('watchRoom', code, cb)) : r; }
   seat(play: boolean) { this.say('seat', () => this.s.emit('seat', play)); }
