@@ -65,10 +65,14 @@ export class App {
   /** A cut in the film: the new place comes out of the dark. */
   private cut() { const c = this.curtain; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
   tip(t: string, ms = 4500) { const el = h('div', null, words(t)); this.tips.append(el); setTimeout(() => el.remove(), ms); }
-  private openOver(el: HTMLElement) { if (this.over) this.closeOver(); this.over = el; this.ui.append(el); if (!touch.on) (el.querySelector('button') as HTMLElement | null)?.focus(); }
+  /** Where the keyboard was before a page opened. */
+  private from: HTMLElement | null = null;
+  /** What lies behind an open page cannot be reached, by the Tab key either. */
+  private behind(on: boolean) { for (const q of [this.screen, this.pause]) if (q) q.inert = on; }
+  private openOver(el: HTMLElement) { if (this.over) this.closeOver(); this.from = document.activeElement as HTMLElement | null; this.over = el; this.ui.append(el); this.behind(true); if (!touch.on) (el.querySelector('button') as HTMLElement | null)?.focus(); }
   /** Takes a sheet away, not at once but in a moment. Nobody can press anything on it any more. */
   private away(e: HTMLElement | null) { if (!e) return; e.inert = true; e.classList.add('bye'); setTimeout(() => e.remove(), 130); }
-  private closeOver = () => { this.away(this.over); this.over = null; const b = this.book; this.book = null; if (!b) return; b.done(); this.audio.play('page', { gain: 0.5 }); const g = this.game; if (!g || g.result || !g.reading) return; g.reading = false; if (!this.pause) { this.input.enabled = true; this.input.lock(); } };
+  private closeOver = () => { this.away(this.over); this.over = null; this.behind(false); if (this.from?.isConnected && !touch.on) this.from.focus({ preventScroll: true }); this.from = null; const b = this.book; this.book = null; if (!b) return; b.done(); this.audio.play('page', { gain: 0.5 }); const g = this.game; if (!g || g.result || !g.reading) return; g.reading = false; if (!this.pause) { this.input.enabled = true; this.input.lock(); } };
   private book: ReturnType<typeof bookScreen> | null = null;
   /** The photo book: from the menu, after a match, or in the middle of one, while the night goes on around the reader. */
   private openBook = () => {
@@ -134,7 +138,7 @@ export class App {
   }
   private finish(r: MatchResult) { this.setPause(false); this.game!.onResult(r); }
   private endGame() { void stayAwake(false); if (this.book) this.closeOver(); this.setPause(false); this.input.enabled = false; this.input.unlock(); this.game?.dispose(); this.game = null; this.tour?.dispose(); this.tour = null; this.wasLocked = false; }
-  private setPause(on: boolean) { if (!on) { this.away(this.pause); this.pause = null; if (this.tour || this.game && !this.game.result) this.input.enabled = true; return; } if (this.pause || !(this.game || this.tour)) return; this.input.enabled = false; this.input.reset(); this.pause = S.pauseScreen({ resume: () => { this.setPause(false); this.input.lock(); }, settings: this.settings, voices: this.voices, how: this.how, leave: () => { if (!this.tour) this.net.leave(); this.toMenu(); } }, !!this.tour, this.game && this.folk.length ? mixer(this.voice, () => this.folk, this.line) : null); this.ui.append(this.pause); }
+  private setPause(on: boolean) { if (!on) { this.away(this.pause); this.pause = null; if (this.tour || this.game && !this.game.result) this.input.enabled = true; return; } if (this.pause || !(this.game || this.tour)) return; this.input.enabled = false; this.input.reset(); this.pause = S.pauseScreen({ resume: () => { this.setPause(false); this.input.lock(); }, settings: this.settings, voices: this.voices, how: this.how, leave: () => { if (!this.tour) this.net.leave(); this.toMenu(); } }, !!this.tour, this.game && this.folk.length ? mixer(this.voice, () => this.folk, this.line) : null); this.ui.append(this.pause); if (!touch.on) this.pause.querySelector('button')?.focus({ preventScroll: true }); }
   private key(c: string) { if (this.book) return; if (c === 'KeyP') { this.input.unlock(); this.setPause(true); return; } if (c === TALK_KEY && this.game && prefs.mic === 'off') { savePrefs({ mic: 'push' }); this.tip('Voice chat is on. Hold G while you talk. Settings has more choices.', 7000); } this.game?.key(c); this.tour?.key(c); }
 
   private told = 0;
