@@ -29,6 +29,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 - **Settings in four sections,** with full screen, a reset for each section and a line that says what every quality does.
 - **Small windows, big screens, keyboard only.** Every screen was checked from 960×540 to 4K, and the whole menu works without a mouse.
 - **A better Windows app.** It starts on the whole screen, remembers its window, opens again by itself after a graphics crash, writes an error log, takes [launch options](#launch-options) and keeps your settings safe.
+- **Slow PCs.** On a computer without a working graphics card the game no longer takes the whole processor. The menus answer at once, and the freeze is gone that could happen there.
 - **Ready for Steam.** One command makes the folder to upload. What is still missing is in [docs/STEAM.md](docs/STEAM.md).
 
 What was tested, what was found and what nobody has tried yet: [docs/QA_REPORT.md](docs/QA_REPORT.md).

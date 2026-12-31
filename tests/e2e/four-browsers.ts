@@ -1,7 +1,7 @@
 // Plays a real match with four separate Chrome processes through the public UI, and audits every
 // WebSocket frame for leaks of where Elrich and the anomaly are.
 // usage: npx tsx tests/e2e/four-browsers.ts home [screenshot-dir]         starts its own server (needs `npm run build`), so that the match can be led through a knockdown, a rescue, finding Elrich and the walk to the door
-//                                                                         QUALITY=lowest for a computer without a graphics card: four pages have to draw fast enough to walk up to somebody
+//                                                                         with CHROME set, so without a graphics card, the pages use the lowest quality (QUALITY=low overrides it): four of them have to draw fast enough to catch up with Elrich, who walks on until somebody takes his hand
 //        npx tsx tests/e2e/four-browsers.ts lost [screenshot-dir] [url]   any server: nobody defends themselves on Hard until the anomaly has won
 import type { Browser, Page } from 'playwright-core'; import { browser } from './browser'; import { Server } from 'socket.io';
 import http from 'node:http'; import path from 'node:path'; import { mkdirSync } from 'node:fs';
@@ -18,7 +18,7 @@ interface Client { b: Browser; p: Page; name: string; ents: { t: number; x: numb
 async function open(name: string): Promise<Client> {
   const b = await browser(), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.setDefaultTimeout(180000); const c: Client = { b, p, name, ents: [], locs: [], selfs: [], clock: 0, frames: 0, errs: [], raw: '' };
   p.on('pageerror', e => c.errs.push('page: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|ERR_INTERNET|ERR_CONN/.test(m.text())) c.errs.push(m.text().slice(0, 200)); });
-  await p.addInitScript(([n, q]) => { localStorage.getItem('elrich.prefs.v1') ?? localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: n, quality: q, autoQuality: false })); }, [name, process.env.QUALITY ?? 'low']);
+  await p.addInitScript(([n, q]) => { localStorage.getItem('elrich.prefs.v1') ?? localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: n, quality: q, autoQuality: false })); }, [name, process.env.QUALITY ?? (process.env.CHROME ? 'lowest' : 'low')]);
   p.on('websocket', ws => ws.on('framereceived', f => {
     const s = String(f.payload), i = s.indexOf('['); if (i < 0) return; let m: [string, any]; try { m = JSON.parse(s.slice(i)); } catch { return; } c.frames++; if (m[0] !== 'snap' && c.raw.length < 4e5) c.raw += s;
     if (m[0] === 'start') c.clock = m[1].elapsed; if (m[0] === 'snap') { c.clock = m[1].t; c.selfs.push({ t: m[1].t, x: m[1].self.x, y: m[1].self.y, z: m[1].self.z }); for (const e of m[1].ents) if (/^(elrich~?|anomaly)$/.test(e.id)) c.ents.push({ t: m[1].t, x: e.x, y: e.y, z: e.z, id: e.id }); } if (m[0] === 'ev' && m[1].k === 'location') c.locs.push({ got: c.clock, at: m[1].loc.at });
