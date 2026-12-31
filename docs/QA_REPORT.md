@@ -1,0 +1,88 @@
+# Test report for version 2.4
+
+Tested on 31 December 2026. Every line below was run. Anything that was not is listed under [Not tested](#not-tested).
+
+**Where:** a Linux computer without a graphics card (Chromium, the picture drawn by the processor) and GitHub's Windows machine (Windows 10.0.26100, 16 GB, also without a graphics card) for the finished program.
+
+## The sixteen points
+
+| | | What was done | With |
+|---|---|---|---|
+| 1 | Fresh launch | The Windows program with an empty profile: the menu is there and connected, on the whole screen | `packaged.ts` on Windows |
+| 2 | Main menu | Every page opens and closes with the mouse and with the keyboard alone. Escape goes back to where you were | `screens.ts`, `ui.ts`, `packaged.ts` |
+| 3 | Creating a lobby | The code, five seats, roles, outfit, match settings that everybody sees change, removing somebody, handing over the host | `lobby.ts`, `screens.ts` |
+| 4 | Joining a lobby | By code, in small letters too, by invite link, by starting the program with `--join`, and from a browser into a room hosted by the desktop app | `lobby.ts`, `four-browsers.ts`, `packaged.ts`, `desktop.ts` |
+| 5 | Invalid codes | No code, half a code and an unknown one. Each answer says what to do. A sixth person can only watch | `screens.ts`, `lobby.ts` |
+| 6 | Two, three, four and five players | A whole match for each number in both modes over real connections: walk, fall, be helped up, lose the line, win, play again | `crews.test.ts`, `five.test.ts` |
+| 7 | Losing the connection | In the lobby, in the middle of a match, and by reloading the page: the seat is kept. When the server restarts, the match is gone, and the menu says why | `reconnect.ts`, `lobby.ts`, `crews.test.ts`, `voice-crew.ts` |
+| 8 | Voice chat | Two and five people with a pretend microphone: straight lines and through the server, distance, walls, mute, volume, another microphone, one that is pulled out, somebody who joins late | `voice.ts`, `voice-crew.ts` |
+| 9 | Starting a match | Not before everybody is ready. Each gets the role they picked | `lobby.ts`, `crews.test.ts` |
+| 10 | What happens in a match | Search, tracks, bells, bikes, hiding, light, flash, falls, rescues, Elrich, the other two figures, monsoon, lamps, batteries, photos | 225 unit tests, `four-browsers.ts home`, `photos.ts`, `solo.ts`, `dawn.ts`, `explore.ts` |
+| 11 | Pause and settings | All four sections, sliders, volume and mute for each friend, on a computer and on a phone | `screens.ts`, `voice.ts`, `touch.ts` |
+| 12 | Finishing the game | Won and lost with four browsers, a night until the first train, the result, back to the lobby for another round | `four-browsers.ts home` and `lost`, `dawn.ts`, `crews.test.ts` |
+| 13 | Leaving | Leave match, leave room, Quit. The program ends with code 0 and nothing stays running | `packaged.ts` on Windows |
+| 14 | The finished .exe | From the Steam folder, and after installing it with the installer. Uninstalling leaves no program behind | `packaged.ts` on Windows |
+| 15 | Screen sizes | Every screen at twelve sizes from 960×540 to 3840×2160, wide ones too: nothing off the screen, no button under another. Phones at 740×360 and 844×390 | `screens.ts`, `touch.ts` |
+| 16 | Speed with several players | See [Performance](#performance) | a measuring script, and 50 connections at once |
+
+All sixteen passed. What went wrong on the way is in the next list. Two things to know about when they ran:
+
+- **Windows (1, 13 and 14).** The last complete pass was on commit `c83aedc`. After it came one small change to the display during a match, a hint text and new pictures. Two runs since then stopped in the test of the Steam folder, both on a slower test machine without a graphics card, which drew less than one picture per second. The same steps with the code before and after that change run equally fast on the Linux computer. A complete pass on the newest code is still missing.
+- **In the browser.** `screens`, `ui`, `touch`, `lobby`, `spectate`, `voice`, `reconnect`, `desktop` and `dawn` ran on the newest code, the others on the code just before that change.
+
+## What the audit found
+
+Sorted by how much it hurt a match.
+
+| | Found | Now |
+|---|---|---|
+| Critical | A friend who lost the connection in the lobby blocked the start for a minute, and the host could not remove them | The host can remove them at once, and the lobby says who the start is waiting for |
+| Critical | Windows app: when the graphics process crashed, the window stayed white | It opens again by itself, up to twice, and writes down why |
+| Critical | Windows app: when port 8787 was taken, all settings were gone, because the browser part keeps them per address | Settings, best nights and achievements are kept in a file of their own |
+| Major | A group of five had one person who could only watch | Five seats, and a role for the fifth |
+| Major | The lobby did not show who left, who lost the connection, who is host now, or how many seats are free | All of it is on the screen, with a line for every change |
+| Major | Windows app: no error log, no launch options, no full screen setting | All three are there |
+| Major | On phones the pause menu was cut off at the top with four or more friends, and **Continue** could not be reached | Two columns. Everything fits |
+| Major | On phones the round buttons lay on top of the list of friends | The list is shorter when you are five |
+| Major | Windows app: on a busy PC the game gave up when its own server took long to start | It waits longer, and tries a second time |
+| Major | After a page was closed with Escape, the arrow keys no longer worked in the menu, and the Tab key reached buttons behind an open page | The keyboard goes back to where it was, and stays on the open page |
+| Major | In a small window the pause menu did not show **Leave match**, and the result did not show its buttons | Both are always in sight |
+| Minor | Names of friends who stand together were printed on top of each other, on the map and over their heads | Side by side or one below the other |
+| Minor | A role was called "Search expert" in the match and "Searcher" in the lobby | One name everywhere |
+| Minor | Messages about achievements covered the result | They are part of the result |
+| Minor | Settings were one long list | Four sections, each with a reset |
+| Minor | Short messages in the lobby covered the voice chat switch | They appear at the top |
+
+## Performance
+
+What one frame costs the processor in a match (game logic plus preparing the picture), at Medium quality, looking once all the way round at the station:
+
+| Players | Version 2.3 | Version 2.4 | Drawing steps, 2.3 | Drawing steps, 2.4 |
+|---|---|---|---|---|
+| 2 | 6.2 ms | 5.4 ms | 266 | 266 |
+| 4 | 7.5 ms | 5.6 ms | 278 | 277 |
+| 5 | not possible | 7.2 ms | | 282 |
+
+A picture at 60 frames per second leaves 16.7 ms. The numbers are the middle value of about 170 frames and vary by up to a fifth from run to run. The time of the graphics card is not in them, because this computer has none.
+
+- **What helped.** Part of the redesign had made the small map in the corner twice as slow: some style rules watched the whole page, so the browser had to check it again in every frame. They are plain class names now, on phones too.
+- **Memory.** Nine matches in a row at High quality: 33.7 MB of script memory after the first, 34.5 MB after the ninth. The number of models (446), textures (252) and listeners (97) stays the same. Nothing is left behind.
+- **Network.** Each player downloads 11.8 kB per second in a match of five, and uploads 1.5 kB. With two players it is 8.4 kB. Voice chat goes straight from friend to friend and is not in these numbers.
+- **Server.** Ten full rooms, 50 players in all, took 7.5 % of one processor core. A step of the server took 1.5 ms of the 33 ms it has, and none came late.
+
+## Not tested
+
+- **Real graphics cards.** The frame rates under [Requirements](../README.md#requirements) are estimates. Nobody has measured them yet.
+- **Real phones, and real microphones and loudspeakers.** Phones were imitated by the browser. Voices came from a recording, so echo and noise in a real room are not covered.
+- **The Steam client.** A build with the Steamworks library starts on Windows without Steam. Nothing has been tried with Steam itself: achievements, Rich Presence, the overlay. See [STEAM.md](STEAM.md).
+- **People far apart.** All players sat on one computer. Delay was added by the tests, not by the internet.
+- **An hour with five real friends.** The matches were led by scripts.
+
+## Known limits
+
+- Voice chat goes through the game server when a network allows no direct line. That works, but adds delay. [Voice chat behind strict networks](../README.md#voice-chat-behind-strict-networks) says how to avoid it.
+- The free server sleeps at night (India time) and needs about a minute to wake up.
+- The installer is not signed, so Windows warns about it, and Smart App Control refuses it. A certificate costs money every year. Steam does not need one.
+- Version 2.4 and older versions cannot play together. The game says so and asks to update.
+- Photos stay on the PC they were taken on.
+- One of the tools that build the installer has a known hole of medium severity (`minimatch`, only a slow-down). It is not part of the game that players get.
