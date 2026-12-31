@@ -75,9 +75,9 @@ export const CCTV = { range: 45, pause: 40 };
 export type RoleId = 'elrich' | 'runner' | 'tracker' | 'expert' | 'medic' | 'keeper';
 export const ROLES: Record<RoleId, { name: string; tag: string; ability: string }> = {
   elrich: { name: 'Elrich', tag: 'THE ONE WHO IS LOST', ability: 'Somewhere out there in the dark.' },
-  runner: { name: 'Friend 1', tag: 'FAST RUNNER', ability: 'Sprints 14% faster than anyone else.' },
+  runner: { name: 'Friend 1', tag: 'RUNNER', ability: 'Sprints 14% faster than anyone else.' },
   tracker: { name: 'Friend 2', tag: 'TRACKER', ability: 'Sees an older trail and the direction Elrich was heading.' },
-  expert: { name: 'Friend 3', tag: 'SEARCH EXPERT', ability: 'Searches hiding places in 1.2s instead of 3s.' },
+  expert: { name: 'Friend 3', tag: 'SEARCHER', ability: 'Searches hiding places in 1.2s instead of 3s.' },
   medic: { name: 'Friend 4', tag: 'MEDIC', ability: 'Gets a fallen friend back up in 2s instead of 4s.' },
   keeper: { name: 'Friend 5', tag: 'LIGHTKEEPER', ability: 'Has a torch that burns the anomaly away twice as fast.' },
 };
