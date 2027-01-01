@@ -124,5 +124,6 @@ Pictures packed on the graphics card, shops with their own goods, new rust, poth
 
   Phones are not in the table. Their chips use other formats, so their pictures stay as they were: unpacked, at half size.
 - **Nothing looks worse for it.** Packed and unpacked, the same street differs by 39.8 dB, which nobody can see. Hair and two pairs of shoes did not survive packing well enough and stay unpacked.
+- **Loading.** The first build of 2.6 downloaded only four pictures at a time. On the live website all 88 had arrived after 24 seconds instead of 3, on a computer that also had to do the packing without a graphics card. They download all at once again: 3.3 seconds, as in 2.5. `textures.ts` watches over it now.
 - **Speed without a graphics card:** on Very low a picture takes as long as before, give or take the 5 % this measurement is unsure of. On High it takes about 10 % longer, for the sharper picture and the finer cloth and rust. Such computers start on Very low by themselves.
 - **Not tested:** the speed on a real graphics card. Packed pictures are made to be read faster there, and sharpening costs a little. Nobody has measured either in this game.
