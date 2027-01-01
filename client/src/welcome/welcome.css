@@ -74,6 +74,9 @@ body:not(.past) .bar > :is(.plate, .go), .past .bar nav { opacity: 0; visibility
 .pair img { aspect-ratio: 16 / 10; object-fit: cover; border: 4px solid var(--ink); }
 .pair h3 { margin-top: .7em; font-size: clamp(30px, 2.7vw, 52px); }
 .pair p { max-width: 32em; margin-top: .3em; }
+.pair .wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1.62fr 1fr; gap: clamp(28px, 4vw, 72px); align-items: end; }
+.pair .wide img { aspect-ratio: 16 / 9; }
+.pair .wide h3 { margin-top: 0; }
 
 /* five slices of one picture stand side by side and make up the line at the station */
 .friends { background: var(--coal); padding: clamp(64px, 10vh, 140px) 0 clamp(56px, 8vh, 110px); }
@@ -130,7 +133,9 @@ footer ul { display: flex; flex-wrap: wrap; gap: 6px 34px; font-size: .88em; col
 @media (max-width: 1100px) { .bar nav { display: none; } .friends li > div:last-child { padding: .9em .5em 0; font-size: .9em; } }
 /* phones, and windows that are taller than wide */
 @media (max-width: 700px) {
-  .pair, .others, .town { grid-template-columns: minmax(0, 1fr); }
+  .pair, .pair .wide, .others, .town { grid-template-columns: minmax(0, 1fr); }
+  .pair .wide { gap: 0; }
+  .pair .wide h3 { margin-top: .7em; }
   .others .still { margin-top: 0; }
   .friends { padding-bottom: 56px; }
   .friends ul { display: block; max-width: none; border-top: 1px solid #3b3428; }

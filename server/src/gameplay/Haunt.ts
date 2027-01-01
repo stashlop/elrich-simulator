@@ -9,7 +9,8 @@ import { Puppet } from './Puppet';
 import { pick, type Match, type MPlayer } from './Match';
 
 export type HauntMode = 'gone' | 'stalk' | 'mimic' | 'hunt';
-const LEVEL = { easy: 0, normal: 0.17, hard: 0.42, nightmare: 0.56 } as const;
+/** How far into its anger it starts the night. Nightmare begins a whole level higher as well (`PHASE.first`). */
+const LEVEL = { easy: 0.09, normal: 0.26, hard: 0.47, nightmare: 0.56 } as const;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /**
@@ -43,7 +44,7 @@ export class Haunt {
   /** Somebody who can be hurt right now. */
   free(f: MPlayer) { return f.connected && !f.st.down && f.st.hidden < 0 && f.safeUntil < this.m.t && f.st.ride <= 0; }
   leave(pause = 1, burned = false) {
-    if (!this.here) return; if (this.by) return this.by.gone('bell'); const { m } = this; this.fade(burned); const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * (m.dawn ? DAWN.rest[Math.max(0, hourAt(m.t))] : 1) * pause * (crew < 3 ? 1.35 : crew > 4 ? 0.9 : 1) * (0.8 + Math.random() * 0.4);
+    if (!this.here) return; if (this.by) return this.by.gone('bell'); const { m } = this; this.fade(burned); const crew = m.friends.length; this.next = m.t + mix(25, 9, this.anger) * (m.dawn ? DAWN.rest[Math.max(0, hourAt(m.t))] * DAWN.haste[m.settings.level ?? 'normal'] : 1) * pause * (crew < 3 ? 1.35 : crew > 4 ? 0.9 : 1) * (0.8 + Math.random() * 0.4);
   }
   /** It falls to dust. `counts`: this visit brings it closer to its next level. */
   fade(burned: boolean, counts = true) {

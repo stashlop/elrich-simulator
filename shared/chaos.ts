@@ -10,7 +10,7 @@ import type { Dest } from './world';
  * `know`: friends this close are always seen, `sight`: and this far with a clear view. `voice`: metres that a voice carries between people who have no phone line to each other. */
 export const CHAOS = {
   crew: 3, lives: 3, drag: [110, 230], safe: 6, mist: 12, hunt: [8, 9.3], secs: { mask: 10, own: 13 }, delay: { mask: 0.6, own: 0.25 }, reach: 1.5,
-  wait: { first: 12, left: 6, missed: 10, caught: 12, burned: 22, bell: 25 }, near: 10, seen: 40, mask: 5, tough: { easy: 0.85, normal: 1.15, hard: 1.45, nightmare: 1.7 } as Record<Level, number>, pace: { easy: 1.6, normal: 1.2, hard: 0.95, nightmare: 0.75 } as Record<Level, number>, call: 14, flush: 2.5, phone: 45, hide: 45, lost: 95, door: 14, know: 25, sight: 90, voice: 40,
+  wait: { first: 12, left: 6, missed: 10, caught: 12, burned: 22, bell: 25 }, near: 10, seen: 40, mask: 5, tough: { easy: 0.65, normal: 0.8, hard: 1.25, nightmare: 1.7 } as Record<Level, number>, pace: { easy: 2, normal: 1.75, hard: 1.1, nightmare: 0.75 } as Record<Level, number>, call: 14, flush: 2.5, phone: 45, hide: 45, lost: 95, door: 14, know: 25, sight: 90, voice: 40,
 } as const;
 /** The two that nobody can play in the other modes. */
 export const PARTS: RoleId[] = ['shifter', 'elrich'];

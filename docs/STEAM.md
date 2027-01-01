@@ -43,7 +43,7 @@ The names of the files next to the program are fixed by Electron. Do not rename 
 
 1. **Create the app.** That costs Valve's fee and gives you the App ID and a depot ID.
 2. **Installation > General:** executable `Elrich Simulator.exe`, Windows, 64-bit. No launch arguments are needed. No redistributables are needed either.
-3. **Achievements:** create the eleven below with exactly these API names.
+3. **Achievements:** create the thirteen below with exactly these API names.
 4. **Community > Rich Presence Localization:** upload `desktop/steam/rich_presence.vdf`.
 5. **Steam Cloud, Auto-Cloud:** root `WinAppDataRoaming`, subdirectory `elrich-simulator-desktop/save`, pattern `progress.json`. 1 MB and 5 files are plenty. It holds settings, best nights and achievements. Photos stay on the PC they were taken on.
 6. **Upload:** put your numbers into `desktop/steam/app_build.vdf` and run the `steamcmd` line at its top.
@@ -60,6 +60,8 @@ The names of the files next to the program are fixed by Electron. Do not rename 
 | `LAMPS` | Five lamps | Reach every temple lamp in one night. |
 | `MONSOON` | Wet shoes | Win a match in the monsoon. |
 | `FULL_HOUSE` | Five torches | Win a match as a team of five people. |
+| `SHIFTER` | Nobody knew | Win a match of Chaos as the shapeshifter. |
+| `ELRICH` | I am Elrich | Get home in Chaos while you play Elrich. |
 | `PICTURE` | Proof | Take one of the six mission photos. |
 | `PICTURES` | Case file | Own all six mission photos. |
 

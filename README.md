@@ -2,7 +2,7 @@
 
 **Elrich never got home. You are going out to find him. Something is already out there.**
 
-A co-op horror game for the browser, phones and Windows, for two to five players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. Nobody plays Elrich, and nobody plays the anomaly.
+A co-op horror game for the browser, phones and Windows, for two to five players, or one player with three bots. Elrich got off the last train at Virar with a dead phone and started walking to a friend's house. It is midnight, the location his dad shares is always out of date, and an anomaly walks the same streets. Find Elrich, take his hand and bring him to the door before it gets all of you. The game plays Elrich and the anomaly, except in [Chaos](#chaos): there, one of you is Elrich and one is the thing that hunts you.
 
 ### [Play in the browser](https://elrich-simulator.onrender.com/play) · [Website](https://elrich-simulator.onrender.com) · [Download for Windows](https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe)
 
@@ -20,6 +20,15 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
+
+## What's new in 2.5
+
+- **Chaos.** A third way to spend the night. One player is the shapeshifter, one is Elrich, and the others look for him. Anybody you meet may be somebody else.
+- **A monster to play.** Turn to mist, pick a face, walk up to your friends under a name they trust, and start the hunt.
+- **Elrich to play.** Alone in the dark, with a phone that tells your friends where you are, and the shapeshifter too.
+- **Bots fill what is missing,** so Chaos also works alone, in every part.
+- **Two more achievements,** one for each of the new parts.
+- **A little harder.** On Easy, Normal and Hard the anomaly is faster, takes more light, hears better and comes back sooner, in every mode. Nightmare stays as it was.
 
 ## What's new in 2.4
 
@@ -121,10 +130,41 @@ Elrich is at home, fast asleep, and you missed the last train. Pick **Survive ti
 - The night has five hours of two minutes each, from midnight to 5 AM. If one of you is still standing when the first train comes, you win. If not, the time you lasted until counts, and the game keeps your best night for every difficulty.
 - Every hour the anomaly gains a level and comes back sooner.
 - Every hour a lamp burns at another temple. The board at the top shows the street and how far it is. Ring its bell with `E` before the hour is over: every torch is full again, and everybody who is down or was taken comes back. If nobody comes, it goes out.
-- Light costs power. A full torch lasts 120 seconds on Easy, 95 on Normal, 80 on Hard and 65 on Nightmare, so switch it off while nothing is near.
+- Light costs power. A full torch lasts 110 seconds on Easy, 88 on Normal, 74 on Hard and 65 on Nightmare, so switch it off while nothing is near.
 - Fifteen food stalls have batteries, each once an hour. The map shows which. The others still have tea.
 - With only two of you, nothing touches the one who is still standing for nine seconds after the other falls. Use them to help.
 - Bikes, hiding places, temple bells, the photo mission and everything else out there work as usual. Only Elrich is not there. If you see him, it is not him.
+
+### Chaos
+
+![A friend with a torch in front of two people who look exactly the same](docs/images/chaos.jpg)
+
+One of you is the shapeshifter, one is Elrich, and the others look for him. Pick **Chaos** under Tonight, in the match settings or on the solo screen, and then your part. If you leave it open, you may be dealt one of the two. The game plays whichever part nobody has, and bots fill the friends up to three.
+
+**The friends** play as in the search for Elrich, with one difference: you only see where somebody is while you can see them. So whoever comes back from around a corner may not be who they look like.
+
+- If two people with the same name stand there, one of them is the shapeshifter. Ask something only your friend can know.
+- Five seconds of torchlight burn a stolen face off. The camera flash does it at once.
+- Whoever rides a motorbike is real.
+- The Elrich you find may be the wrong one. Whoever takes his hand is caught.
+
+**The shapeshifter** wins by catching Elrich three times, by bringing down every friend, or when the time is up.
+
+- As mist you are fast, you see everybody and nobody sees you, but you can touch nobody.
+- Choose a face with the number keys: your own, Elrich's or a friend's. `H` or the right mouse button takes shape, ten metres from everybody and out of their sight.
+- With a face on, the name above your head is stolen as well. Talk, call out with `F`, and switch your torch with `L`.
+- The left mouse button starts the hunt. Touch somebody before the time is up. Without a stolen face the hunt lasts longer, but everybody sees what you are.
+- Hold `E` at a hiding place to pull out whoever is in there.
+- You read every location that Elrich's dad sends. Light, the flash and temple bells drive you off, and you cannot come close to the door.
+
+**Elrich** wins together with his friends, when somebody rings the bell with him at the door.
+
+- You start far away from them, and never find the door alone.
+- `F` sends your location. Your friends get it at once, and so does the shapeshifter. After that the phone needs 45 seconds.
+- `E` next to a friend takes their hand. Stay close to them from then on.
+- You can hide for 45 seconds at a time. The first two times you are caught, you tear yourself loose somewhere else. The third time it keeps you.
+
+How strong the anomaly is, in the match settings, decides how much light the shapeshifter can take and how long it has to wait as mist. Elrich and the shapeshifter are heard by whoever is near them, up to 40 metres, and never over the phone. At the end everybody learns who was who.
 
 ### The photo mission
 
@@ -145,7 +185,7 @@ A photo reaches 30 metres, but the flash only stops things within 14. The missio
 
 ### The anomaly's levels
 
-The anomaly starts small and grows through five levels, shown under the clock. Each adds something to the ones before, and the game tells you when a new one begins (after every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard). On Nightmare it starts at level 2 and gains one with every visit. In Survive till dawn it gains one every hour instead.
+The anomaly starts small and grows through five levels, shown under the clock. Each adds something to the ones before, and the game tells you when a new one begins (after every 3 visits on Easy, 2 on Normal, 1 or 2 on Hard). On Nightmare it starts at level 2 and gains one with every visit. In Survive till dawn it gains one every hour instead. In Chaos the player has the same levels: each makes the hunt faster and the light weaker.
 
 | Level | What is new when it is near |
 |---|---|
@@ -184,9 +224,9 @@ Choose **Monsoon** under Weather in the match settings or on the solo screen.
 2. Everyone picks a role or leaves it random, then presses **I am ready**.
 3. The host presses **Start game**.
 
-The host picks what the night is about in the match settings: **Find Elrich** or [**Survive till dawn**](#survive-till-dawn).
+The host picks what the night is about in the match settings: **Find Elrich**, [**Survive till dawn**](#survive-till-dawn) or [**Chaos**](#chaos).
 
-**Play solo** is a match for one person. Pick the mode, a role, how strong the anomaly is and the weather, and three bots make up the rest of the team.
+**Play solo** is a match for one person. Pick the mode, a role, how strong the anomaly is and the weather, and three bots make up the rest of the team. In Chaos you can also be the shapeshifter or Elrich.
 
 ### More than five friends
 
@@ -211,6 +251,8 @@ The host chooses how old the locations are (30, 90 or 180 seconds), how strong t
 | Searcher | Searches a hiding place in 1.2 s instead of 3 s | Finds twice as many batteries at a stall |
 | Medic | Gets a fallen friend up in 2 s instead of 4 s | The same |
 | Lightkeeper | Has a torch that burns the anomaly away twice as fast | The same |
+
+In [Chaos](#chaos) there are two more, the **Shapeshifter** and **Elrich**. The friends have the same abilities as in Finding Elrich.
 
 Everybody can check the **CCTV cameras** at the signals, which say when Elrich passed but are never fresher than the location delay, eat at the stalls to get their stamina back, and take a short **auto ride**. After a match the result screen replays everybody's route.
 
@@ -237,7 +279,7 @@ Everybody can check the **CCTV cameras** at the signals, which say when Elrich p
 | `Esc` | Pause menu |
 | `F3` | Debug overlay |
 
-The same list is in the game under **How to play**.
+The same list is in the game under **How to play**. The shapeshifter and Elrich have [keys of their own](#chaos), shown at the bottom of the screen.
 
 ### On a phone or a tablet
 
@@ -254,7 +296,7 @@ Hold it sideways. Touch controls appear with the first touch, and go away again 
 | **Mark**, **Chat**, **Book** | Mark what you are looking at, quick chat, photo book |
 | The small map | Opens the big one. Pinch to zoom, drag to move, tap to mark a place |
 
-Riding behind somebody, lying on the ground or being taken shows only the buttons that still work.
+Riding behind somebody, lying on the ground or being taken shows only the buttons that still work. The shapeshifter has **Appear**, **Vanish**, **Hunt** and **Call**, and picks a face by tapping it. Elrich has **Locate**, which sends his location.
 
 ## Voices
 
@@ -369,10 +411,11 @@ npx tsx tests/e2e/spectate.ts http://127.0.0.1:8787
 npx tsx tests/e2e/touch.ts http://127.0.0.1:8787
 npx tsx tests/e2e/solo.ts medic http://127.0.0.1:8787
 npx tsx tests/e2e/dawn.ts http://127.0.0.1:8787
+npx tsx tests/e2e/chaos.ts
 npx tsx tests/e2e/desktop.ts http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `screens` walks every page with the keyboard alone and looks for buttons that cannot be pressed, at twelve screen sizes. `early` clicks before the connection to the server is up. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `desktop.ts` starts the desktop app from its source, opens an invite link, hosts on this PC and lets a browser join. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `screens` walks every page with the keyboard alone and looks for buttons that cannot be pressed, at twelve screen sizes. `early` clicks before the connection to the server is up. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `chaos` starts its own server as well: one browser plays a friend, one the shapeshifter and one Elrich, from the lobby through stolen faces, a hunt and a wrong hand to the door, and it checks that nobody is told who is who. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `desktop.ts` starts the desktop app from its source, opens an invite link, hosts on this PC and lets a browser join. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
 
 ## Put it online
 
@@ -440,7 +483,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.4.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.5.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
@@ -480,6 +523,7 @@ This makes `Steam_Release/`: the program, everything it needs, `README.txt` and 
 
 - **Elrich and the enemies.** Elrich is `server/src/gameplay/Lost.ts`, the anomaly is `Haunt.ts`, and its body is `client/src/characters/Ghost.ts`. The woman and the plaster figure are `Others.ts` in the same two folders, and are sent only to players who can see them.
 - **Survive till dawn.** The numbers and the clock are in `shared/dawn.ts`, for both sides. On the server `Match.ts` runs the hours, lamps, batteries and tracks. The temple itself is `client/src/world/temple.ts`, the oil lamps on it are `client/src/world/Lamp.ts`, and `twilight()` and `morning()` in `Engine.ts` bring the sun up.
+- **Chaos.** The numbers, and who gets which part, are in `shared/chaos.ts`. On the server `Puppet.ts` is the anomaly with a player inside, `Match.ts` runs Elrich when somebody plays him, and `Match.snapshotFor()` decides which faces each player is sent. Two bodies with one face have the ids `X` and `X~`, and either can be the real one. In the browser `client/src/game/shifter.ts` holds what the shapeshifter reads on the screen. `npx tsx tests/balance/chaos.ts 12 normal S 15` lets a scripted shapeshifter play twelve matches against the bots and counts who wins.
 - **Photos.** The rules and points are in `shared/photos.ts`, and `Match.photo()` on the server judges every shot. The picture itself is an extra frame drawn by `Engine.photo()`, stored by `client/src/game/photos.ts` in the browser's own database and shown by `client/src/ui/book.ts`.
 - **Sounds.** `client/src/audio/AudioEngine.ts`. The anomaly's sounds are calculated when the game loads. The song that plays through the whole game, the slow music when something is close, the rising strings, the hit and the bell are composed by `scripts/dread.py`; run it again after changing it.
 - **Movement.** `MOVE` in `shared/constants.ts` says how fast people gain and lose speed, and `shared/physics.ts` applies it the same way on both sides. `client/src/animations/Motion.ts` blends standing, walking, jogging and sprinting so that feet keep pace with the ground, and footsteps and the camera follow the same feet. `Actor.path()` draws other players on a smooth curve through the places the server sent.
@@ -508,7 +552,7 @@ This makes `Steam_Release/`: the program, everything it needs, `README.txt` and 
 | `shared` | World layout, physics and rules used by both sides |
 | `desktop` | The Windows app and the folder for Steam |
 | `scripts` | Asset download, processing and credits, and the Blender step for characters |
-| `tests` | Unit, browser and Windows app tests |
+| `tests` | Unit, browser, balance and Windows app tests |
 | `docs` | [Test report](docs/QA_REPORT.md), [Steam](docs/STEAM.md), pictures |
 
 `/?view` opens a free camera for inspecting the town without a server.
