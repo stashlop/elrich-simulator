@@ -74,7 +74,7 @@ export const CCTV = { range: 45, pause: 40 };
 /** Elrich and the shapeshifter are only played in Chaos. In the other modes the server moves both, and Elrich has a role so that he has a name and clothes. */
 export type RoleId = 'elrich' | 'shifter' | 'runner' | 'tracker' | 'expert' | 'medic' | 'keeper';
 export const ROLES: Record<RoleId, { name: string; tag: string; ability: string }> = {
-  elrich: { name: 'Elrich', tag: 'THE ONE WHO IS LOST', ability: 'Somewhere out there in the dark.' },
+  elrich: { name: 'Elrich', tag: 'ELRICH', ability: 'Somewhere out there in the dark.' },
   shifter: { name: 'The shapeshifter', tag: 'SHAPESHIFTER', ability: 'Can look like any of them.' },
   runner: { name: 'Friend 1', tag: 'RUNNER', ability: 'Sprints 14% faster than anyone else.' },
   tracker: { name: 'Friend 2', tag: 'TRACKER', ability: 'Sees an older trail and the direction Elrich was heading.' },

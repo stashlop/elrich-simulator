@@ -7,7 +7,7 @@ export interface Desktop {
   isFull(): boolean; full(on: boolean): void; onFull(f: (on: boolean) => void): void; onJoin(f: (code: string) => void): void;
   /** What friends on Steam see, and which achievements were reached. Both do nothing without Steam. */ now(s: Where): void; won(ids: string[]): void;
 }
-export interface Where { where: 'Menu' | 'Lobby' | 'Search' | 'Dawn' | 'Watching' | 'Exploring'; text: string; /** Friends can join this room. */ room: string | null; size: number }
+export interface Where { where: 'Menu' | 'Lobby' | 'Search' | 'Dawn' | 'Chaos' | 'Watching' | 'Exploring'; text: string; /** Friends can join this room. */ room: string | null; size: number }
 export const desktop = (window as unknown as { elrich?: Desktop }).elrich ?? null;
 /** The whole screen, for the app and for browsers. */
 export const screenful = { get on() { return desktop ? desktop.isFull() : !!document.fullscreenElement; }, set(on: boolean) { if (desktop) desktop.full(on); else if (on) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }, changed: null as (() => void) | null };

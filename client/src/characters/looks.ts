@@ -16,7 +16,7 @@ export const HER = 6;
 export const PERSON = ['', 'Fringe', 'Crop', 'Curls', 'Cap', 'Swept', 'Braid'];
 /** Face shape seed per character. */
 export const FACES = [3.1, 3.1, 7.7, 12.4, 21.9, 34.2, 5.5];
-export const ROLE_LOOK: Record<RoleId, Look> = { elrich: PEOPLE[0], runner: PEOPLE[1], tracker: PEOPLE[2], expert: PEOPLE[3], medic: PEOPLE[4], keeper: PEOPLE[5] };
+export const ROLE_LOOK: Record<RoleId, Look> = { elrich: PEOPLE[0], /* has no clothes, see Ghost.ts */ shifter: PEOPLE[1], runner: PEOPLE[1], tracker: PEOPLE[2], expert: PEOPLE[3], medic: PEOPLE[4], keeper: PEOPLE[5] };
 /** Until someone picks a character, theirs follows the role, so five new players never look identical. */
 export const DEFAULT_LOOK: Look = { ...PEOPLE[0], who: 0 };
 export function resolveLook(role: RoleId | null, custom: Look, slot = 0): Look { const l = custom.who ? custom : ROLE_LOOK[role ?? FRIEND_ROLES[slot % FRIEND_ROLES.length]]; return { ...l, build: PEOPLE[l.who - 1].build, bag: role ? role === 'elrich' : l.bag }; }

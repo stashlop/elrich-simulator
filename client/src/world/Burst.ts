@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { air, AIR } from './air';
 
-const MAX = 320, DUST = 0, SMOKE = 0.3, FIRE = 1, SPARK = 2;
+const MAX = 320, DUST = 0, SMOKE = 0.3, MIST = 0.4, FIRE = 1, SPARK = 2;
 interface Bit { kind: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s0: number; s1: number; seed: number }
 const byKind = (a: Bit, b: Bit) => a.kind - b.kind, R = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -27,6 +27,8 @@ export class Burst {
     for (let i = 0; i < 30; i++) { const a = R(0, 6.28); this.add({ kind: SMOKE, x: x + Math.sin(a) * 0.2, y: y + R(0.4, 2), z: z + Math.cos(a) * 0.2, vx: Math.sin(a) * 0.3 + 0.25, vy: R(0.7, 1.5), vz: Math.cos(a) * 0.3, life: R(1.6, 3.2), s0: R(0.2, 0.35), s1: R(0.8, 1.5), seed: R(0, 50) }, R(0.1, 1.3)); }
     for (let i = 0; i < 80; i++) { const a = R(0, 6.28), v = R(0.4, 2.4); this.add({ kind: SPARK, x, y: y + R(0.2, 1.9), z, vx: Math.sin(a) * v, vy: R(1, 4.2), vz: Math.cos(a) * v, life: R(0.6, 1.9), s0: R(0.009, 0.02), s1: 0.004, seed: 0 }, R(0, 0.8)); }
   }
+  /** The shapeshifter without a shape, as only its own player sees it: smoke that keeps up with it. */
+  mist(x: number, y: number, z: number, vx: number, vz: number, dt: number) { for (this.due += dt * 46; this.due > 1; this.due--) { const a = R(0, 6.28), r = R(0, 0.34), h = R(0.1, 1.75); this.add({ kind: MIST, x: x + Math.sin(a) * r, y: y + h, z: z + Math.cos(a) * r, vx: vx * 0.55 + Math.sin(a + 1.3) * 0.5, vy: R(-0.1, 0.5), vz: vz * 0.55 + Math.cos(a + 1.3) * 0.5, life: R(0.5, 1.15), s0: R(0.2, 0.34), s1: R(0.5, 0.85), seed: R(0, 50) }); } } private due = 0;
   /** It simply stops being there. */
   dust(x: number, y: number, z: number) { for (let i = 0; i < 34; i++) { const a = R(0, 6.28), v = R(0.2, 1.1); this.add({ kind: DUST, x: x + Math.sin(a) * 0.15, y: y + R(0.15, 2.05), z: z + Math.cos(a) * 0.15, vx: Math.sin(a) * v, vy: R(-0.15, 0.6), vz: Math.cos(a) * v, life: R(0.7, 1.7), s0: R(0.2, 0.36), s1: R(0.55, 1.05), seed: R(0, 50) }); } }
   update(dt: number) {

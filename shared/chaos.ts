@@ -25,6 +25,8 @@ export function deal(picked: (RoleId | null)[], bots: boolean, dice: () => numbe
   for (const part of PARTS) if (!has(part) && open.length && !(pair && part === 'shifter') && (bots || team() > 1)) out[open.shift()!] = part;
   const free = FRIEND_ROLES.filter(r => !has(r)); for (const i of open) out[i] = free.splice(Math.floor(dice() * free.length), 1)[0]; return out as RoleId[];
 }
+/** How many bots will look for him with these people. `picked` as above, for a room that lets bots in. */
+export const helpers = (picked: (RoleId | null)[]) => Math.max(0, CHAOS.crew - picked.filter(r => r && !isPart(r)).length - Math.max(0, picked.filter(r => !r).length - PARTS.filter(r => !picked.includes(r)).length));
 /** Why this cannot be played, or nothing. Bots can look for Elrich, but without them somebody has to, and has to have somebody who helps them up. */
 export function unfit(roles: RoleId[], bots: boolean): string | null {
   if (bots) return null; const n = roles.filter(r => !isPart(r)).length; if (!n) return 'Somebody has to look for Elrich. One of you picks a friend, or bots fill the team.';

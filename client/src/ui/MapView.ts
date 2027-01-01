@@ -4,7 +4,7 @@ import { touch } from '../game/touch';
 import { bend, CROSS_W, RURAL_X, type World } from '../../../shared/world';
 
 export interface MapItem { x: number; z: number; kind: 'me' | 'mate' | 'last' | 'sus' | 'noise' | 'npc' | 'spotted' | 'home' | 'station' | 'trail' | 'elrich' | 'auto' | 'stall' | 'cctv' | 'down' | 'bike' | 'shrine' | 'clue' | 'lamp' | 'cell' | 'step'; label?: string; yaw?: number; color?: string; r?: number }
-export const MATE_COLOR: Record<string, string> = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9', medic: '#c9a227', keeper: '#9a6fd0' };
+export const MATE_COLOR: Record<string, string> = { runner: '#1f9e8c', tracker: '#d5484f', expert: '#4f77c9', medic: '#c9a227', keeper: '#9a6fd0', shifter: '#a3170b' };
 const NAMES: Partial<Record<MapItem['kind'], string>> = { home: 'Friend’s house', last: 'Dad’s old location', sus: 'Marked', auto: 'Auto stand', bike: 'Motorbike', stall: 'Food stall', cctv: 'CCTV camera', shrine: 'Temple bell', lamp: 'The lamp', cell: 'Batteries', step: 'It walked here', clue: 'His tracks', down: 'Friend down', npc: 'Unknown number' };
 /** Left out of the round map when they are off its edge. */
 const SMALL = new Set<MapItem['kind']>(['trail', 'auto', 'stall', 'cctv', 'bike', 'shrine', 'cell', 'step']);

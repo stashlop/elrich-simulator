@@ -104,7 +104,7 @@ export class LobbyScene {
   constructor(private s: Stage) {}
   set(list: Waiting[]) {
     this.slots.forEach((q, i) => {
-      const p = list[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { if (!q.key) q.here = 0; q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } else q.x = NaN; } if (!q.av || !p) { q.ready = false; return; }
+      const p = list[i], key = p ? JSON.stringify([p.role, p.look]) : ''; if (q.key !== key) { if (!q.key) q.here = 0; q.av?.dispose(); q.av = null; q.key = key; if (p) { q.av = p.role === 'shifter' ? new Ghost(this.s.assets) : this.s.avatar(p.role, p.look, i); this.s.engine.scene.add(q.av.root); } else q.x = NaN; } if (!q.av || !p) { q.ready = false; return; }
       if (p.ready && !q.ready) { q.sign = 0; this.lit = i; } q.ready = p.ready; q.av.play(p.ready ? 23 : p.role === 'medic' ? ANIM.talk : p.role === 'tracker' ? ANIM.folded : p.role === 'expert' ? ANIM.phone : ANIM.idle, 0, 0.35);
     });
   }

@@ -1,4 +1,5 @@
-import { CREW, DELAYS, FRIEND_ROLES, SEATS, SPECTATORS, type RoleId } from '../../../shared/constants';
+import { CREW, DELAYS, SEATS, SPECTATORS, type RoleId } from '../../../shared/constants';
+import { CHAOS, helpers, rolesIn } from '../../../shared/chaos';
 import { ability, MODE_NAME, MODES, type Mode } from '../../../shared/dawn';
 import { REACH_DEFAULT } from '../../../shared/speech';
 import type { LobbyPlayer, LobbyState, Look, RoomSettings } from '../../../shared/types';
@@ -38,16 +39,19 @@ function wardrobe(wear: (l: Look) => void) {
 /** Everything the host decides about tonight. The others can read it. */
 function rules(o: RoomSettings, on: boolean, set: (s: Partial<RoomSettings>) => void) {
   const seg = <T extends string | number>(label: string, cur: T, opts: [T, string][], put: (v: T) => void, note = '') => h('fieldset', on ? null : { disabled: true }, h('legend', null, label), h('div.seg', null, opts.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': v === cur ? 'true' : 'false', onclick: () => put(v) }, t))), note ? h('p', null, note) : null);
-  const dawn = o.mode === 'dawn', reach = o.reach ?? REACH_DEFAULT; return [
+  const dawn = o.mode === 'dawn', chaos = o.mode === 'chaos', reach = o.reach ?? REACH_DEFAULT; return [
     seg('Tonight', o.mode ?? 'search', MODES.map(m => [m, MODE_NAME[m]] as [Mode, string]), v => set({ mode: v }), MODE_TEXT[o.mode ?? 'search']),
     dawn ? '' : seg('Location delay', o.difficulty, [['easy', `Easy ${DELAYS.easy}s`], ['normal', `Normal ${DELAYS.normal}s`], ['hard', `Hard ${DELAYS.hard}s`]], v => set({ difficulty: v }), 'How old each location from Dad is.'),
-    seg('The anomaly', o.level ?? 'normal', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightmare', 'Nightmare']], v => set({ level: v }), levelText(o.level ?? 'normal', o.mode)),
+    seg(chaos ? 'The shapeshifter' : 'The anomaly', o.level ?? 'normal', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['nightmare', 'Nightmare']], v => set({ level: v }), levelText(o.level ?? 'normal', o.mode)),
     seg('Weather', o.time, [['night', 'Dry'], ['monsoon', 'Monsoon']], v => set({ time: v }), WEATHER_TEXT[o.time]),
     dawn ? '' : seg('Time limit', o.minutes, [[10, '10 min'], [15, '15 min'], [20, '20 min']], v => set({ minutes: v })),
-    seg('Voice range', reach, [[20, '20 m'], [40, '40 m'], [80, '80 m'], [0, 'Phone']], v => set({ reach: v }), reach ? `Friends hear each other up to ${reach} metres away, louder when they are closer. Rain and walls take some of it.` : 'Friends hear each other everywhere: close by in the street, further away over the phone.'),
+    seg('Voice range', reach, [[20, '20 m'], [40, '40 m'], [80, '80 m'], [0, 'Phone']], v => set({ reach: v }), (reach ? `Friends hear each other up to ${reach} metres away, louder when they are closer. Rain and walls take some of it.` : 'Friends hear each other everywhere: close by in the street, further away over the phone.') + (chaos ? ` Nobody has a line to the shapeshifter, or to Elrich before he is found. They are heard up to ${CHAOS.voice} metres.` : '')),
     dawn ? '' : seg('Friend’s house', o.destination, [[0, 'A'], [1, 'B'], [2, 'C']], v => set({ destination: v }), 'Where Elrich has to be walked to.'),
-    seg('Practice bots', o.bots ? 1 : 0, [[0, 'Off'], [1, 'On']], v => set({ bots: !!v }), `Bots fill the team up to ${CREW}.`)];
+    seg('Practice bots', o.bots ? 1 : 0, [[0, 'Off'], [1, 'On']], v => set({ bots: !!v }), chaos ? `Bots fill the friends up to ${CHAOS.crew}. The game itself plays the shapeshifter or Elrich if nobody does.` : `Bots fill the team up to ${CREW}.`)];
 }
+
+/** How many bots would come along. */
+const helping = (s: LobbyState) => { const p = s.players.filter(q => !q.bot); return s.settings.mode === 'chaos' ? helpers(p.map(q => q.role)) : Math.max(0, CREW - p.length); };
 
 /** The team waits on the forecourt of Virar station. Everything to read and to press keeps to the edges, one card under each of them. */
 export function lobbyScreen(a: LobbyActions, v: Voice) {
@@ -72,15 +76,15 @@ export function lobbyScreen(a: LobbyActions, v: Voice) {
 
   const state = (p: LobbyPlayer) => !p.connected ? ['wait', 'Reconnecting…'] : p.ready ? ['go', 'Ready'] : p.host ? ['host', 'Starts the match'] : ['stop', 'Not ready'];
   const lamp = (p: LobbyPlayer) => { const [s, t] = state(p); return h('span.st', { 'data-s': s }, h('i', { 'aria-hidden': 'true' }), t); };
-  const what = (r: RoleId | null, mode?: Mode) => r ? ability(r, mode) : 'Pick a role, or get a random one when the match starts.';
+  const what = (r: RoleId | null, mode?: Mode) => r ? ability(r, mode) : mode === 'chaos' ? 'Pick a role. If you leave it open, you may become the shapeshifter or Elrich.' : 'Pick a role, or get a random one when the match starts.';
   function empty(c: HTMLElement, i: number, s: LobbyState, host: boolean) {
-    const bot = s.settings.bots && i < CREW, first = i === s.players.length; delete c.dataset.role; c.className = 'card empty';
-    c.replaceChildren(h('b', null, bot ? 'Bot' : 'Free seat'), h('small', null, bot ? 'Joins when the match starts' : s.settings.bots ? 'For one more friend' : 'Send a friend the invite link'), ...(first && host && i < CREW ? [h('button', { onclick: () => a.settings({ bots: !s.settings.bots }) }, s.settings.bots ? 'Play without bots' : 'Fill empty seats with bots')] : []));
+    const room = i < s.players.length + helping(s), bot = s.settings.bots && room, first = i === s.players.length; delete c.dataset.role; c.className = 'card empty';
+    c.replaceChildren(h('b', null, bot ? 'Bot' : 'Free seat'), h('small', null, bot ? 'Joins when the match starts' : s.settings.bots ? 'For one more friend' : 'Send a friend the invite link'), ...(first && host && room ? [h('button', { onclick: () => a.settings({ bots: !s.settings.bots }) }, s.settings.bots ? 'Play without bots' : 'Fill empty seats with bots')] : []));
   }
   function own(c: HTMLElement, p: LobbyPlayer, s: LobbyState, taken: Set<RoleId | null>, look: Look) {
     const held = c.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.r : undefined, name = h('span.role', null, p.role ? SHORT[p.role] : 'Any role'), note = h('small', null, what(p.role, s.settings.mode));
     /* pointing at a role explains it before it is picked */ const show = (r: RoleId | null) => { text(name, r ? SHORT[r] : 'Any role'); text(note, r && r !== p.role && taken.has(r) ? `${s.players.find(q => q.role === r)?.name ?? 'Somebody'} has this one.` : what(r, s.settings.mode)); };
-    const roles = h('div.roles', { role: 'group', 'aria-label': 'Your role', onpointerleave: () => show(p.role), onfocusout: () => show(p.role) }, FRIEND_ROLES.map(r => h('button', { 'data-r': r, 'aria-label': SHORT[r], 'aria-disabled': taken.has(r) ? 'true' : null, 'aria-pressed': p.role === r ? 'true' : 'false', onpointerenter: () => show(r), onfocus: () => show(r), onclick: () => { if (!taken.has(r)) a.role(p.role === r ? null : r); } }, roleIcon(r))));
+    const roles = h('div.roles', { role: 'group', 'aria-label': 'Your role', style: `--n:${rolesIn(s.settings.mode).length}`, onpointerleave: () => show(p.role), onfocusout: () => show(p.role) }, rolesIn(s.settings.mode).map(r => h('button', { 'data-r': r, 'aria-label': SHORT[r], 'aria-disabled': taken.has(r) ? 'true' : null, 'aria-pressed': p.role === r ? 'true' : 'false', onpointerenter: () => show(r), onfocus: () => show(r), onclick: () => { if (!taken.has(r)) a.role(p.role === r ? null : r); } }, roleIcon(r))));
     c.replaceChildren(top(p), roles, name, note, h('div.line', null, lamp(p), h('button', { onclick: () => { if (ward.root.hidden) { open(false); ward.open(look); } else ward.root.hidden = true; } }, 'Outfit'))); if (held) c.querySelector<HTMLElement>(`[data-r=${held}]`)?.focus();
   }
   const top = (p: LobbyPlayer) => h('div.top', null, h('b', null, p.name), p.bot ? null : micIcon(), p.host ? h('span.tag', null, 'HOST') : null, p.id === me ? h('span.tag.you', null, 'YOU') : null);
@@ -116,13 +120,13 @@ export function lobbyScreen(a: LobbyActions, v: Voice) {
     set(s: LobbyState, id: string, looks: Look[]) {
       const was = st; st = s; me = id; code.textContent = s.code; const mine = s.players.find(p => p.id === id), host = !!mine?.host, taken = new Set<RoleId | null>(s.players.filter(p => p.id !== id).map(p => p.role)), o = s.settings;
       cards.forEach((c, i) => {
-        const p = s.players[i], key = p ? { ...p, mic: 0 } : null; if (!fresh('card' + i, key, p?.id === id, host, p?.id === id ? [...taken] : 0, o.bots, o.mode, looks[i], !!p && v.muted.has(p.id))) return; if (!p) return empty(c, i, s, host);
+        const p = s.players[i], key = p ? { ...p, mic: 0 } : null; if (!fresh('card' + i, key, p?.id === id, host, p?.id === id ? [...taken] : 0, o.bots, o.mode, looks[i], !!p && v.muted.has(p.id), p ? 0 : helping(s))) return; if (!p) return empty(c, i, s, host);
         const come = c.dataset.id !== p.id; c.dataset.id = p.id; if (p.role) c.dataset.role = p.role; else delete c.dataset.role; c.className = 'card' + (p.ready ? ' ready' : '') + (p.id === id ? ' mine' : '') + (p.connected ? '' : ' away') + (come && was ? ' new' : ''); if (p.id === id) own(c, p, s, taken, looks[i]); else other(c, p, s, host);
       }); for (let i = s.players.length; i < SEATS; i++) delete cards[i].dataset.id;
-      const W = s.watchers ?? [], people = s.players.filter(p => !p.bot).length; [...pips.children].forEach((u, i) => { (u as HTMLElement).dataset.s = i < people ? 'on' : o.bots && i < CREW ? 'bot' : ''; }); text(free, people < SEATS ? `${people} of ${SEATS} seats taken` : W.length < SPECTATORS ? 'All seats taken. More can watch' : 'The room is full');
+      const W = s.watchers ?? [], people = s.players.filter(p => !p.bot).length; [...pips.children].forEach((u, i) => { (u as HTMLElement).dataset.s = i < people ? 'on' : o.bots && i < people + helping(s) ? 'bot' : ''; }); text(free, people < SEATS ? `${people} of ${SEATS} seats taken` : W.length < SPECTATORS ? 'All seats taken. More can watch' : 'The room is full');
       if (fresh('rules', o, host)) {
         const cap = (t: string) => t[0].toUpperCase() + t.slice(1), row = (k: string, v: string) => h('div', null, h('dt', null, k), h('dd', null, v)), dawn = o.mode === 'dawn';
-        sum.replaceChildren(row('Tonight', MODE_NAME[o.mode ?? 'search']), row('The anomaly', cap(o.level ?? 'normal')), row('Weather', o.time === 'monsoon' ? 'Monsoon' : 'Dry'), ...(dawn ? [row('Until', '5 AM')] : [row('Location delay', `${DELAYS[o.difficulty]} s`), row('Time limit', `${o.minutes} min`)])); side.replaceChildren(...rules(o, host, a.settings)); if (was) { board.classList.remove('news'); void board.offsetWidth; board.classList.add('news'); }
+        sum.replaceChildren(row('Tonight', MODE_NAME[o.mode ?? 'search']), row(o.mode === 'chaos' ? 'Shapeshifter' : 'The anomaly', cap(o.level ?? 'normal')), row('Weather', o.time === 'monsoon' ? 'Monsoon' : 'Dry'), ...(dawn ? [row('Until', '5 AM')] : [row('Location delay', `${DELAYS[o.difficulty]} s`), row('Time limit', `${o.minutes} min`)])); side.replaceChildren(...rules(o, host, a.settings)); if (was) { board.classList.remove('news'); void board.offsetWidth; board.classList.add('news'); }
       }
       bench.hidden = !W.length && people < 2;
       if (fresh('bench', W.map(w => ({ ...w, mic: 0 })), id, host, people, W.map(w => v.muted.has(w.id)))) bench.replaceChildren(h('h3', null, 'Spectators', h('span', null, ` ${W.length} of ${SPECTATORS}`)), h('ul', null, W.map(w => h('li' + (w.connected ? '' : '.away'), { 'data-w': w.id }, h('b', null, w.name), micIcon(), w.id === id ? h('span.tag.you', null, 'YOU') : [muteButton(v, w.id, w.name), host ? h('button', { onclick: () => a.kick(w.id), 'aria-label': `Remove ${w.name}` }, 'Remove') : null]))),
