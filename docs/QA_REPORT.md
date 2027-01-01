@@ -114,7 +114,7 @@ Chaos mode, and Easy, Normal and Hard a little harder in every mode. Tested on 1
 Pictures packed on the graphics card, shops with their own goods, new rust, potholes and cloth, a softer torch close by, and a sharper picture. Tested on 1 January 2027 on the same Linux computer. The rules of the game did not change, so 2.5 and 2.6 can play together.
 
 - **Unit tests:** 262 of 262 pass, four of them new: packed pictures, and that every shop sells what its sign says.
-- **Browser tests:** RESULT
+- **Browser tests:** all seventeen pass, one of them new (`textures.ts`). The voice chat test with five failed once: nine browsers were running on four processor cores, and a player who had to run away in time did not get far enough. It passed when it ran alone. After a last change to the clothes, the tests of the menus, of phones and of the textures were run again.
 - **Graphics memory of all pictures,** in the same two streets:
 
   | Quality | Version 2.5 | Version 2.6 |
@@ -124,5 +124,5 @@ Pictures packed on the graphics card, shops with their own goods, new rust, poth
 
   Phones are not in the table. Their chips use other formats, so their pictures stay as they were: unpacked, at half size.
 - **Nothing looks worse for it.** Packed and unpacked, the same street differs by 39.8 dB, which nobody can see. Hair and two pairs of shoes did not survive packing well enough and stay unpacked.
-- **Speed without a graphics card:** SPEED
+- **Speed without a graphics card:** on Very low a picture takes as long as before, give or take the 5 % this measurement is unsure of. On High it takes about 10 % longer, for the sharper picture and the finer cloth and rust. Such computers start on Very low by themselves.
 - **Not tested:** the speed on a real graphics card. Packed pictures are made to be read faster there, and sharpening costs a little. Nobody has measured either in this game.
