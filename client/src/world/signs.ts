@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../../../shared/rng';
+import type { Trade } from './wares';
 
 // Original, fictional shop names. Two-line boards: Marathi first, English second, as on a real Maharashtra street.
 export const SHOPS: [string, string, string, string][] = [
@@ -10,6 +11,8 @@ export const SHOPS: [string, string, string, string][] = [
   ['विद्या क्लासेस', 'VIDYA CLASSES 8TH-10TH', '#f7d633', '#1a1a1a'], ['आनंद बेकरी', 'ANAND BAKERY', '#a34212', '#fff0cf'], ['सूर्या सायकल', 'SURYA CYCLE WORKS', '#1f6130', '#f5f5f5'], ['प्रिया साडी सेंटर', 'PRIYA SAREE CENTRE', '#a80f55', '#ffe3f1'],
   ['दत्त प्रॉपर्टी', 'DATTA ESTATE AGENT', '#ececec', '#a61616'], ['मस्त चहा', 'MAST CHAHA', '#5a2c0c', '#ffcf7d'], ['ओम डेअरी', 'OM DAIRY FARM', '#f2f7ff', '#0d56a6'], ['वॉटर सप्लाय', 'COOL WATER SUPPLIERS', '#0c79b8', '#ffffff'],
 ];
+/** What each of them sells. */
+export const SELLS: Trade[] = ['mobile', 'grocer', 'salon', 'chemist', 'sarees', 'sweets', 'photos', 'hardware', 'canteen', 'books', 'shoes', 'optics', 'mobile', 'fish', 'jewels', 'mobile', 'books', 'bakery', 'hardware', 'sarees', 'books', 'canteen', 'general', 'general'];
 const COLS = 3, ROWS = 8;
 export const signUV = (i: number) => { const n = i % (COLS * ROWS), c = n % COLS, r = Math.floor(n / COLS); return { u0: c / COLS + 0.002, u1: (c + 1) / COLS - 0.002, v0: 1 - (r + 1) / ROWS + 0.004, v1: 1 - r / ROWS - 0.004 }; };
 
@@ -18,17 +21,11 @@ const toTex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); 
 function fit(g: CanvasRenderingContext2D, s: string, font: (px: number) => string, px: number, max: number) { do { g.font = font(px); px -= 2; } while (g.measureText(s).width > max && px > 10); }
 const DEV = '"Mukta","Nirmala UI","Kohinoor Devanagari",sans-serif';
 
-export function makeSignAtlas(): THREE.Texture {
-  const W = 2048 / COLS, H = 2048 / ROWS, [c, g] = canvas(2048, 2048), r = new Rng(5);
+export function makeSignAtlas(px: number): HTMLCanvasElement {
+  const W = 2048 / COLS, H = 2048 / ROWS, [c, g] = canvas(px, px), r = new Rng(5); g.scale(px / 2048, px / 2048);
   SHOPS.forEach(([mr, en, bg, fg], i) => { const x = (i % COLS) * W, y = Math.floor(i / COLS) * H; g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); g.fillStyle = bg; g.fillRect(x, y, W, H); g.strokeStyle = fg; g.globalAlpha = 0.85; g.lineWidth = 6; g.strokeRect(x + 12, y + 12, W - 24, H - 24); g.globalAlpha = 1; g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, mr, p => `700 ${p}px ${DEV}`, 112, W - 70); g.fillText(mr, x + W / 2, y + H * 0.4); fit(g, en, p => `600 ${p}px "Khand",sans-serif`, 62, W - 70); g.fillText(en, x + W / 2, y + H * 0.75);
     for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(40,30,20,${r.range(0.02, 0.09)})`; g.beginPath(); g.ellipse(x + r.range(0, W), y + r.range(0, H), r.range(2, 60), r.range(2, 14), r.range(0, 3), 0, 7); g.fill(); } g.restore(); });
-  return toTex(c);
-}
-/** Shelves packed with packets, jars and boxes, used as the back wall of open shops. */
-export function makeGoodsAtlas(): THREE.Texture {
-  const [c, g] = canvas(1024, 1024), r = new Rng(9), P = ['#9c3a30', '#c29a44', '#4a7488', '#54785a', '#d6cfbd', '#6d4a66', '#b87342', '#33456a', '#c9b29c', '#8a9ea2', '#e2dccb', '#7a5a3c', '#a8a294'];
-  for (let q = 0; q < 4; q++) { const ox = (q % 2) * 512, oy = (q >> 1) * 512; g.fillStyle = ['#3a2a1c', '#2b3138', '#40331f', '#2c2320'][q]; g.fillRect(ox, oy, 512, 512); for (let row = 0; row < 6; row++) { const y = oy + 8 + row * 84; let x = ox + 8; while (x < ox + 496) { const w = r.range(12, q === 1 ? 26 : 46), h = r.range(38, 70); g.fillStyle = r.pick(P); g.fillRect(x, y + 72 - h, Math.min(w, ox + 504 - x), h); const kind = r.int(0, 3), W = Math.min(w, ox + 504 - x), Y = y + 72 - h; if (kind < 3) { g.fillStyle = 'rgba(245,240,225,.62)'; g.fillRect(x + 3, Y + h * (0.2 + kind * 0.12), W - 6, h * 0.24); g.fillStyle = r.pick(P); g.fillRect(x + 5, Y + h * (0.26 + kind * 0.12), (W - 10) * r.range(0.4, 1), h * 0.07); g.fillStyle = 'rgba(30,24,18,.5)'; for (let l = 0; l < 3; l++) g.fillRect(x + 5, Y + h * (0.72 + l * 0.07), (W - 10) * r.range(0.3, 0.95), 1.5); } else { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + W * 0.2, Y, W * 0.16, h); g.fillStyle = 'rgba(60,20,14,.8)'; g.fillRect(x, Y, W, h * 0.14); } const sh = g.createLinearGradient(x, 0, x + W, 0); sh.addColorStop(0, 'rgba(0,0,0,.28)'); sh.addColorStop(0.18, 'rgba(255,255,255,.07)'); sh.addColorStop(0.7, 'rgba(0,0,0,.05)'); sh.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = sh; g.fillRect(x, Y, W, h); x += w + 2; } g.fillStyle = '#8a6a45'; g.fillRect(ox, y + 72, 512, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(ox, y + 80, 512, 6); const dk = g.createLinearGradient(0, y - 4, 0, y + 34); dk.addColorStop(0, 'rgba(8,5,3,.75)'); dk.addColorStop(1, 'rgba(8,5,3,0)'); g.fillStyle = dk; g.fillRect(ox, y - 4, 512, 38); } }
-  return toTex(c);
+  return c;
 }
 /** Four patterns of window bars, one above the other: ovals, plain bars, diamonds, and a rising sun. */
 export function makeGrille(): THREE.Texture {

@@ -21,6 +21,14 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.6
+
+- **Every shop sells its own things.** Sweets behind glass, sarees in their folds, medicine, shoes, fish on ice, phones, books: sixteen kinds of shop instead of the same shelves everywhere.
+- **Sharper pictures.** Shop signs and shelves are drawn twice as sharp on Medium and above, and every quality brings out fine detail a little more.
+- **Better surfaces.** Shutters and lamp posts rust in real flakes, potholes show tar and gravel, clothes have folds and a weave, and prints have clean edges.
+- **A torch that shows faces.** People and walls close to you keep their colours in the torchlight instead of turning white.
+- **Less graphics memory.** On a PC or laptop the pictures take about 60 % less of it, because the graphics card packs them while the game loads.
+
 ## What's new in 2.5
 
 - **Chaos.** A third way to spend the night. One player is the shapeshifter, one is Elrich, and the others look for him. Anybody you meet may be somebody else.
@@ -405,6 +413,7 @@ npx tsx tests/e2e/welcome.ts
 npx tsx tests/e2e/invite.ts http://127.0.0.1:8787
 npx tsx tests/e2e/screens.ts http://127.0.0.1:8787
 npx tsx tests/e2e/photos.ts
+npx tsx tests/e2e/textures.ts
 npx tsx tests/e2e/voice.ts http://127.0.0.1:8787
 npx tsx tests/e2e/voice-crew.ts http://127.0.0.1:8787
 npx tsx tests/e2e/spectate.ts http://127.0.0.1:8787
@@ -415,7 +424,7 @@ npx tsx tests/e2e/chaos.ts
 npx tsx tests/e2e/desktop.ts http://127.0.0.1:8787
 ```
 
-The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `screens` walks every page with the keyboard alone and looks for buttons that cannot be pressed, at twelve screen sizes. `early` clicks before the connection to the server is up. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `chaos` starts its own server as well: one browser plays a friend, one the shapeshifter and one Elrich, from the lobby through stolen faces, a hunt and a wrong hand to the door, and it checks that nobody is told who is who. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `desktop.ts` starts the desktop app from its source, opens an invite link, hosts on this PC and lets a browser join. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
+The end-to-end tests need Google Chrome and a running game (`npm run dev`, or pass an address). `CHROME=/path/to/chrome` uses another browser, without a graphics card. `lobby` fills a room, tries wrong codes, picks roles, removes somebody and lets the host leave. `screens` walks every page with the keyboard alone and looks for buttons that cannot be pressed, at twelve screen sizes. `early` clicks before the connection to the server is up. `home` starts its own server and leads four browsers through a knockdown, a rescue, finding Elrich and the walk to the door in about two minutes. `lost` waits until the anomaly has beaten a team that does not defend itself. `chaos` starts its own server as well: one browser plays a friend, one the shapeshifter and one Elrich, from the lobby through stolen faces, a hunt and a wrong hand to the door, and it checks that nobody is told who is who. `textures` packs pictures on the graphics card, compares them with their files and looks at one street with and without. `photos` starts its own server too: it photographs all four subjects, then checks the points, the photo book and the result. `voice` lets two browsers talk to each other with a pretend microphone, in the lobby and in a monsoon match. `voice-crew` does the same with five: it breaks connections, reloads pages, swaps and unplugs microphones, lets somebody join late and walks people apart. `voice-quality.ts` sends a recording of speech through a good, poor or bad connection and measures what arrives. `spectate` fills all the seats and lets a computer and a phone watch. `desktop.ts` starts the desktop app from its source, opens an invite link, hosts on this PC and lets a browser join. `packaged.ts` plays the finished Windows program instead of the page: `npx tsx tests/e2e/packaged.ts "Steam_Release/Elrich Simulator.exe" pictures`.
 
 ## Put it online
 
@@ -483,7 +492,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.5.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.6.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
@@ -532,6 +541,8 @@ This makes `Steam_Release/`: the program, everything it needs, `README.txt` and 
 - **Voice chat.** `client/src/audio/Voice.ts` leads it. `dsp.ts` holds what the microphone and the speakers do to a voice (volume, waiting for late pieces, filling gaps) and runs beside the game in `voice.worklet.ts`. `client/src/multiplayer/Link.ts` keeps one WebRTC line to every friend; introductions and voices without a line go over the game's own connection, where `Room.voice()` passes them on without looking inside. How far friends hear each other is `REACHES` and `carry()` in `shared/speech.ts`, how far the anomaly hears is `HEAR` in `shared/constants.ts`, and `server/src/gameplay/Ears.ts` decides what it and Elrich make of it.
 - **Monsoon.** The numbers are `RAIN` in `shared/constants.ts`. `shared/flood.ts` says how deep the water is anywhere at any time, the same on both sides.
 - **Phones.** `client/src/game/touch.ts` knows whether somebody plays with their fingers and turns key names into button names, and `client/src/ui/Pad.ts` draws the stick and the buttons, which press the same keys as a keyboard. Phones get half-size textures (`Assets.ts`), a fixed number of dots per picture with smooth edges (`Engine.ts`) and keep the relief in the simpler light (`lite.ts`).
+- **Packed pictures.** `client/src/assets/press.ts` turns each picture into BC7 (colours) or BC5 (relief) in a shader while the game loads, on a small WebGL context of its own. It first packs a test picture and compares; where that fails, and on phones, pictures stay as they are. Without a graphics card it is off, unless the address contains `?press`.
+- **Shops.** `SHOPS` in `client/src/world/signs.ts` holds the names, `SELLS` below it what each one sells, and `client/src/world/wares.ts` paints the shelves.
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.

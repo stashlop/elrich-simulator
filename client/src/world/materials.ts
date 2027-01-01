@@ -4,7 +4,8 @@ import { mirror } from './water';
 import { holeTex, PIT, pitTex, PIT_HEAD } from './holes';
 import { grain, GRAIN } from './grain';
 import { decalSheet } from './decals';
-import { makeGoodsAtlas, makeGrille, makeSignAtlas } from './signs';
+import { makeGrille, makeSignAtlas } from './signs';
+import { paintWares } from './wares';
 
 export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'roof' | 'tile' | 'wood' | 'flat' | 'gloss' | 'metal' | 'cloth' | 'glass' | 'pane' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint' | 'decal' | 'mark' | 'glow';
 
@@ -22,8 +23,8 @@ export const coarse = { on: false, /** The very lowest one also keeps only one l
 export interface Skin { dirt?: number; ground?: boolean; metal?: boolean; road?: boolean; wall?: boolean; arm?: boolean; bump?: number }
 
 /** Worn metal: rust creeps up from the ground and runs down in streaks, and fine scratches show bare steel. */
-const RUST = `vec4 m1=nz(vNP.xz*.21+vNP.y*vec2(.17,.23)),m2=nz(vec2((vNP.x+vNP.z)*.37,vNP.y*.028)),m3=nz(vec2((vNP.x+vNP.z)*1.9,vNP.y*.21));gr=m1.b*.6+m1.r*.4;diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);float rust=smoothstep(.62,.86,m2.r*.55+m1.b*.45+.22*exp(-max(vWP.y,0.)*1.6)),bare=smoothstep(.93,.98,m3.g)*smoothstep(.5,.75,m1.r)*(1.-rust)*.7;
-  diffuseColor.rgb=mix(mix(diffuseColor.rgb*(.82+.3*m1.g),mix(vec3(.19,.07,.027),vec3(.07,.03,.017),m3.r),rust*.85),vec3(.5,.5,.49),bare);skinH=rust*m3.g*.0016-bare*.0004;`;
+const RUST = `vec3 fn=abs(cross(dFdx(vNP),dFdy(vNP)));vec2 rp=fn.y>fn.x+fn.z?vNP.xz:vec2(vNP.x+vNP.z,vNP.y);vec4 m1=nz(rp*.23),m2=nz(mat2(.83,.56,-.56,.83)*rp*1.7+(m1.rg-.5)*.3),m3=nz(vec2((vNP.x+vNP.z)*1.9,vNP.y*.11));gr=m1.b*.6+m1.r*.4;diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);float eaten=m1.b*.5+m1.r*.12+m2.r*.25+m2.g*.13+.2*exp(-max(vWP.y,0.)*2.2),rust=smoothstep(.715,.77,eaten),run=smoothstep(.5,.74,eaten)*smoothstep(.45,.95,m3.r)*(1.-rust),bare=smoothstep(.62,.69,eaten)*(1.-rust)*smoothstep(.72,.9,m2.g)*.4;
+  diffuseColor.rgb*=.82+.3*m1.g;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.42,.3)+vec3(.018,.008,.003),run*.75);diffuseColor.rgb=mix(mix(diffuseColor.rgb,mix(vec3(.145,.066,.032),vec3(.05,.027,.019),clamp(smoothstep(.74,.9,eaten)+.5*m2.g-.2,0.,1.)),rust*.92),vec3(.3,.29,.28),bare);skinH=rust*(m2.g*.0018-.0012)-bare*.0004;`;
 /** Painted plaster after many monsoons: black streaks under every ledge, damp and moss near the ground, hair cracks, and flakes that leave bare cement. */
 const WALL = `vec2 sp=vec2(vWP.x+vWP.z,vWP.y);vec4 w1=nz(sp*.043),w2=nz(vec2(sp.x*.41,sp.y*.021+.3)),w3=nz(sp*.31+.17);gr=w1.b*.6+w3.r*.4;diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);float fy=fract((vWP.y-.18)/3.1),lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));
   diffuseColor.rgb*=.8+.34*w1.r+.1*(w3.g-.5);
@@ -33,7 +34,7 @@ const WALL = `vec2 sp=vec2(vWP.x+vWP.z,vWP.y);vec4 w1=nz(sp*.043),w2=nz(vec2(sp.
   float damp=smoothstep(1.5*w1.g+.35,.0,vWP.y)*(.55+.45*w3.r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.46,.36)+vec3(.004,.007,.002),damp*.85);diffuseColor.rgb*=1.-.55*hair;
   wallR=.12*(run+flake)-.14*damp;skinH=-.0035*flake-.002*hair+.0007*w3.g;`;
 /** The same two on the simplest setting: one look at the stains instead of three. */
-const RUST1 = `vec4 m1=nz(vNP.xz*.21+vNP.y*vec2(.17,.23));gr=0.;float bare=0.,rust=smoothstep(.6,.86,m1.r*.5+m1.b*.5+.22*exp(-max(vWP.y,0.)*1.6));diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.3*m1.g),vec3(.13,.05,.022),rust*.8);`;
+const RUST1 = `vec3 fn=abs(cross(dFdx(vNP),dFdy(vNP)));vec4 m1=nz((fn.y>fn.x+fn.z?vNP.xz:vec2(vNP.x+vNP.z,vNP.y))*.43);gr=0.;float bare=0.,rust=smoothstep(.68,.8,m1.b*.62+m1.g*.38+.2*exp(-max(vWP.y,0.)*2.2));diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.3*m1.g),vec3(.1,.048,.026),rust*.85);`;
 const WALL1 = `vec4 w1=nz(vec2(vWP.x+vWP.z,vWP.y)*.043);gr=w1.b;diffuseColor.rgb*=(1.-DIRT*smoothstep(.42,.95,gr))*(.76+.34*w1.r);diffuseColor.rgb*=1.-vec3(.5,.46,.55)*smoothstep(1.5*w1.g+.35,.0,vWP.y)*.7;`;
 /** Tar and paving: broad stains, and on the main road the darker, smoother tracks that wheels have polished. */
 const TAR = `{float a=abs(abs(vWP.z)-4.65),t=smoothstep(.42,.05,abs(abs(a-1.55)-.78))*step(abs(vWP.z),7.6)*step(66.,vWP.x);t*=.45+.55*nz(vec2(vWP.x*.011,vWP.z*.21)).r;diffuseColor.rgb*=1.-.2*t;wallR-=.16*t;}`;
@@ -63,10 +64,10 @@ export function weather<T extends THREE.MeshStandardMaterial>(m: T, skin: Skin |
         float skinH=0.,wallR=0.;vec2 gp=vNP.xz+vNP.y*vec2(.73,.81);float gr;const float DIRT=${dirt.toFixed(2)};${wall || metal ? '' : `{${bump ? 'vec4 q=nz(gp*.13);gr=q.b*.6+q.r*.4;' : bare1 ? `{vec4 q=nz(gp*${ground ? '.057' : '.13'});gr=q.b*.6+q.r*.4;}` : `gr=nz(gp*${ground ? '.031' : '.083'}).b*.6+nz(gp*.37).r*.4;`}diffuseColor.rgb*=1.-DIRT*smoothstep(.42,.95,gr);}`}${road ? (fine ? TAR : '') + PIT : ''}${wall ? (bare1 ? WALL1 : WALL) : ''}
         ${ground ? `float pud=uWet>0.?smoothstep(.62,.84,nz(vWP.xz*.043+.31).r)*uWet:0.; ${road ? 'pud=max(pud,smoothstep(.35,.7,pd)*uWet);' : ''} diffuseColor.rgb*=1.-.38*uWet-.2*pud;` : 'diffuseColor.rgb*=1.-.18*uWet;'}
         ${metal ? (bare1 ? RUST1 : RUST) : ''}${bumps ? `{float f=nz(gp*2.3).g;skinH+=${bump.toFixed(5)}*f;diffuseColor.rgb*=.93+.14*f;wallR+=.12*(gr-.5);}` : ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${arm ? 'diffuseColor.rgb*=mix(1.,texelRoughness.r,.8);' : ''}roughnessFactor=clamp(roughnessFactor+wallR,.04,1.);${road ? 'roughnessFactor=mix(roughnessFactor,.97,pd);' : ''}${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}${metal ? 'roughnessFactor=mix(mix(roughnessFactor,.95,rust),.3,bare);' : ''}`);
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${arm ? 'diffuseColor.rgb*=mix(1.,texelRoughness.r,.8);' : ''}roughnessFactor=clamp(roughnessFactor+wallR,.04,1.);${road ? 'roughnessFactor=mix(roughnessFactor,.97,pd);' : ''}${ground ? 'roughnessFactor=mix(roughnessFactor,mix(.5,.06,pud),uWet);' : 'roughnessFactor*=1.-.35*uWet;'}${metal ? 'roughnessFactor=mix(mix(roughnessFactor,.95,rust),.42,bare);' : ''}`);
     if (relief && fine) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float nd=length(vViewPosition);if(nd<16.)normal=normalize(mix(normal,bumped(normal,-vViewPosition,skinH),smoothstep(16.,5.,nd)));}');
     if (road && !bare1) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(pd+crumb>.01)normal=normalize(mix(normal,normalize((viewMatrix*vec4(pn+vec3(vn(vWP*31.)-.5,0.,vn(vWP*31.+9.)-.5)*crumb,0.)).xyz),clamp(pd*4.+crumb,0.,1.)*(1.-pud)));');
-    if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.9,bare);');
+    if (metal) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-rust),.6,bare);');
     // puddles mirror the street, broken up by falling rain
     if (ground) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight-=reflectedLight.indirectSpecular*(1.-uSkyK)*uWet; /* wet ground must not shine brighter than the sky above it */
       if(uMirOn>.5&&uWet>.01){vec3 te=normalize(cameraPosition-vWP);vec4 mq=uMirM*vec4(vWP,1.);vec2 jit=vec2(nz(vWP.xz*.6+uTime*vec2(.31,.17)).g,nz(vWP.zx*.6-uTime*vec2(.23,.29)).g)-.5;float fr=.06+.74*pow(1.-clamp(te.y,0.,1.),3.);
@@ -112,7 +113,7 @@ function glowMaterial(): THREE.ShaderMaterial {
 const means = new Map<THREE.Texture, THREE.Color>();
 /** Mean colour of a surface in linear light, or null while its texture is still loading. */
 export function averageColor(m: THREE.MeshStandardMaterial): THREE.Color | null {
-  if (!m.map) return new THREE.Color(1, 1, 1); const have = means.get(m.map); if (have) return have; const im = m.map.image as (CanvasImageSource & { width?: number }) | undefined; if (!im?.width) return null;
+  if (!m.map) return new THREE.Color(1, 1, 1); const have = means.get(m.map); if (have) return have; const mean = m.map.userData.mean as [number, number, number] | undefined; if (mean) { const c = new THREE.Color().setRGB(...mean, THREE.SRGBColorSpace); means.set(m.map, c); return c; } if (!(m.map.version > 0)) return null; const im = m.map.image as (CanvasImageSource & { width?: number }) | undefined; if (!im?.width) return null;
   const n = 16, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data, sum = new THREE.Color(0, 0, 0), t = new THREE.Color(); for (let i = 0; i < d.length; i += 4) sum.add(t.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace)); sum.multiplyScalar(1 / (n * n)); means.set(m.map, sum); return sum;
 }
 
@@ -120,7 +121,7 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
   /** Scanned surface with colour, relief, roughness and shade in its joints. */
   const pbr = (n: string, o: THREE.MeshStandardMaterialParameters = {}, skin: Skin = {}, ns = 1) => weather(new THREE.MeshStandardMaterial({ map: a.texture(n + '_diff.webp', { srgb: true }), normalMap: a.texture(n + '_nor.webp'), roughnessMap: a.texture(n + '_arm.webp'), roughness: 1, metalness: 0, vertexColors: true, normalScale: new THREE.Vector2(ns, ns), ...o }), { arm: true, ...skin });
   const acg = (n: string, skin: Skin, ns = 1) => weather(new THREE.MeshStandardMaterial({ map: a.texture(n + '_diff.webp', { srgb: true }), normalMap: a.texture(n + '_nor.webp'), roughnessMap: a.texture(n + '_rough.webp'), roughness: 1, metalness: 0, vertexColors: true, normalScale: new THREE.Vector2(ns, ns) }), skin);
-  const sign = makeSignAtlas(), goods = makeGoodsAtlas(), grille = makeGrille(), stuff = decalSheet(a);
+  const sign = a.sheet(makeSignAtlas(a.fine ? 4096 : 2048)), goods = a.sheet(paintWares(a.fine ? 4096 : 2048)), grille = makeGrille(), stuff = decalSheet(a);
   return {
     asphalt: acg('Asphalt026C', { dirt: 0.34, ground: true, road: true }), lane: pbr('worn_asphalt', {}, { dirt: 0.35, ground: true, road: true }), paver: pbr('brick_pavement_02', {}, { dirt: 0.4, ground: true }), dirt: pbr('dirt', {}, { ground: true }), grass: pbr('sparse_grass', {}, { ground: true }), tile: pbr('concrete_pavement', {}, { dirt: 0.35, ground: true }),
     concrete: acg('Concrete034', { dirt: 0.42, bump: 0.0011 }, 1.2), plasterA: pbr('plastered_wall', {}, { dirt: 0.2, wall: true }, 0.8), plasterB: pbr('painted_plaster_wall', {}, { dirt: 0.2, wall: true }, 0.8), plasterC: pbr('blue_plaster_weathered', {}, { dirt: 0.2, wall: true }, 0.9), moss: pbr('worn_mossy_plasterwall', {}, { dirt: 0.2, wall: true }), brick: pbr('red_brick_03', {}, { dirt: 0.35 }, 1.2), roof: pbr('roof_07', {}, { dirt: 0.3 }, 1.2),
@@ -128,7 +129,7 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
     flat: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), { dirt: 0.26, bump: 0.0009 }), gloss: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.35 }), { dirt: 0.24, bump: 0.0002 }), paint: weather(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 0.2),
     cloth: weather(new THREE.MeshStandardMaterial({ normalMap: a.texture('Fabric048_nor.webp'), normalScale: new THREE.Vector2(0.5, 0.5), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), { dirt: 0.2 }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMapIntensity: 2 }), pane: paneMaterial(),
-    sign: weather(new THREE.MeshStandardMaterial({ map: sign, color: '#c9c2b4', emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6, vertexColors: true }), 0.4), goods: new THREE.MeshStandardMaterial({ map: goods, emissiveMap: goods, emissive: 0xffddaa, emissiveIntensity: 0.22, roughness: 0.8, vertexColors: true }),
+    sign: weather(new THREE.MeshStandardMaterial({ map: sign, color: '#c9c2b4', emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6, vertexColors: true }), 0.4), goods: new THREE.MeshStandardMaterial({ map: goods, color: '#a9a398', emissiveMap: goods, emissive: 0xffddaa, emissiveIntensity: 0.22, roughness: 0.8, vertexColors: true }),
     grille: weather(new THREE.MeshStandardMaterial({ map: grille, alphaTest: 0.45, roughness: 0.55, metalness: 0.4, vertexColors: true, side: THREE.DoubleSide }), { dirt: 0.3, metal: true }), lit: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.5 }),
     decal: stuff, mark: markMaterial(), glow: glowMaterial() as unknown as THREE.MeshStandardMaterial,
   };

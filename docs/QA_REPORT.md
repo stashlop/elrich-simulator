@@ -108,3 +108,21 @@ Chaos mode, and Easy, Normal and Hard a little harder in every mode. Tested on 1
 - **Browser tests:** all sixteen pass. Chaos, Survive till dawn, a whole match in four browsers and the voice chat with five were run again after the levels were changed; the others were run just before that. The voice chat test failed once (push to talk was not silent) while other tests were running, and passed when it ran alone.
 - **Balance, played by bots:** in Find Elrich the team brings him home in 85 % of the matches on Easy, 65 % on Normal and 42 % on Hard (40 matches each). In Chaos against a scripted shapeshifter the friends win 65 % on Easy, 42 % on Normal and 20 % on Hard (20, 48 and 20 matches).
 - **Not tested:** Chaos with real people. Bots do not bluff, and do not fall for a bluff the way people do.
+
+## Added in version 2.6
+
+Pictures packed on the graphics card, shops with their own goods, new rust, potholes and cloth, a softer torch close by, and a sharper picture. Tested on 1 January 2027 on the same Linux computer. The rules of the game did not change, so 2.5 and 2.6 can play together.
+
+- **Unit tests:** 262 of 262 pass, four of them new: packed pictures, and that every shop sells what its sign says.
+- **Browser tests:** RESULT
+- **Graphics memory of all pictures,** in the same two streets:
+
+  | Quality | Version 2.5 | Version 2.6 |
+  |---|---|---|
+  | High | 588 MB | 231 MB |
+  | Very low | 385 MB | 150 MB |
+
+  Phones are not in the table. Their chips use other formats, so their pictures stay as they were: unpacked, at half size.
+- **Nothing looks worse for it.** Packed and unpacked, the same street differs by 39.8 dB, which nobody can see. Hair and two pairs of shoes did not survive packing well enough and stay unpacked.
+- **Speed without a graphics card:** SPEED
+- **Not tested:** the speed on a real graphics card. Packed pictures are made to be read faster there, and sharpening costs a little. Nobody has measured either in this game.

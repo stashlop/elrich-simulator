@@ -47,23 +47,18 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 |---|---|---|---|---|
 | `textures/concrete_pavement_*.webp` | [concrete pavement](https://polyhaven.com/a/concrete_pavement) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/plastered_wall_*.webp` | [plastered wall](https://polyhaven.com/a/plastered_wall) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
-| `textures/asphalt_02_*.webp` | [asphalt 02](https://polyhaven.com/a/asphalt_02) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/blue_plaster_weathered_*.webp` | [blue plaster weathered](https://polyhaven.com/a/blue_plaster_weathered) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
-| `textures/yellow_plaster_*.webp` | [yellow plaster](https://polyhaven.com/a/yellow_plaster) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/painted_plaster_wall_*.webp` | [painted plaster wall](https://polyhaven.com/a/painted_plaster_wall) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/worn_mossy_plasterwall_*.webp` | [worn mossy plasterwall](https://polyhaven.com/a/worn_mossy_plasterwall) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/painted_metal_shutter_*.webp` | [painted metal shutter](https://polyhaven.com/a/painted_metal_shutter) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/red_brick_03_*.webp` | [red brick 03](https://polyhaven.com/a/red_brick_03) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
-| `textures/PavingStones128_*.webp` | [PavingStones128](https://ambientcg.com/view?id=PavingStones128) | ambientCG (Lennart Demes) | CC0 1.0 | Resized, converted to WebP |
 | `textures/Concrete034_*.webp` | [Concrete034](https://ambientcg.com/view?id=Concrete034) | ambientCG (Lennart Demes) | CC0 1.0 | Resized, converted to WebP |
 | `textures/corrugated_iron_*.webp` | [corrugated iron](https://polyhaven.com/a/corrugated_iron) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/sparse_grass_*.webp` | [sparse grass](https://polyhaven.com/a/sparse_grass) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
-| `textures/concrete_floor_painted_*.webp` | [concrete floor painted](https://polyhaven.com/a/concrete_floor_painted) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/dirt_*.webp` | [dirt](https://polyhaven.com/a/dirt) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/Asphalt026C_*.webp` | [Asphalt026C](https://ambientcg.com/view?id=Asphalt026C) | ambientCG (Lennart Demes) | CC0 1.0 | Resized, converted to WebP |
 | `textures/wood_planks_dirt_*.webp` | [wood planks dirt](https://polyhaven.com/a/wood_planks_dirt) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/Fabric048_*.webp` | [Fabric048](https://ambientcg.com/view?id=Fabric048) | ambientCG (Lennart Demes) | CC0 1.0 | Resized, converted to WebP |
-| `textures/rusty_painted_metal_*.webp` | [rusty painted metal](https://polyhaven.com/a/rusty_painted_metal) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/brick_pavement_02_*.webp` | [brick pavement 02](https://polyhaven.com/a/brick_pavement_02) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/worn_asphalt_*.webp` | [worn asphalt](https://polyhaven.com/a/worn_asphalt) | Poly Haven | CC0 1.0 | Resized, converted to WebP |
 | `textures/roof_07_*.webp` | [roof 07](https://polyhaven.com/a/roof_07) | Poly Haven | CC0 1.0 | Resized, converted to WebP |

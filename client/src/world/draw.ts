@@ -23,4 +23,6 @@ export function settled<T extends THREE.Object3D>(o: T): T { delete (o as Partia
 export function reachOnly() {
   const C = THREE.ShaderChunk as Record<string, string>, s = C.lights_fragment_begin, from = s.indexOf('SpotLight spotLight;'), to = s.indexOf('#endif', s.indexOf('#pragma unroll_loop_end', from)), was = s.slice(from, to), call = /RE_Direct\( directLight,[^;]*;/;
   const now = was.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', x => `${x}\n\t\tif ( directLight.visible ) {`).replace(call, x => `${x}\n\t\t}`); if (from < 0 || now.split('directLight.visible ) {').length !== 2 || !call.test(was)) throw new Error('three.js changed its lamp code'); C.lights_fragment_begin = s.slice(0, from) + now + s.slice(to);
+  // A torch reaches far because its light falls off slowly, which would bleach whatever is an arm's length away. Close by it is a wide, soft beam instead. Only torches fall off this slowly.
+  const p = C.lights_pars_begin, end = 'return distanceFalloff;'; if (p.split(end).length !== 2) throw new Error('three.js changed its lamp code'); C.lights_pars_begin = p.replace(end, `if ( decayExponent < 1.0 ) distanceFalloff *= lightDistance * lightDistance / ( lightDistance * lightDistance + 4.0 );\n\t${end}`);
 }

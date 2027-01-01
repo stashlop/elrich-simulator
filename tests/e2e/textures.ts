@@ -1,0 +1,34 @@
+// Pictures packed on the graphics card: does every one arrive, does it stay true to its file, and does the game look the same with and without?
+// usage: npx tsx tests/e2e/textures.ts [out-dir]   (needs `npm run build`; CHROME=/path/to/chrome uses that browser without a graphics card)
+import http from 'node:http'; import path from 'node:path'; import { mkdirSync, writeFileSync } from 'node:fs'; import { build } from 'esbuild'; import sharp from 'sharp'; import { Server } from 'socket.io';
+import { attachGateway } from '../../server/src/networking/gateway'; import { serveStatic } from '../../server/src/static'; import { browser } from './browser';
+
+const [dir = 'test-results/textures'] = process.argv.slice(2); mkdirSync(dir, { recursive: true }); let bad = 0; const check = (what: string, ok: boolean, more: unknown = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more); };
+const web = http.createServer((q, r) => void serveStatic(path.resolve('dist/client'), decodeURIComponent((q.url || '/').split('?')[0]), q, r)); attachGateway(new Server(web) as never); await new Promise<void>(r => web.listen(0, '127.0.0.1', r)); const home = `http://127.0.0.1:${(web.address() as { port: number }).port}`, b = await browser();
+
+/** One picture of each kind, packed and unpacked again. In decibels: 30 is hard to see, 40 cannot be seen. */
+async function files() {
+  const js = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `import * as THREE from 'three'; import { Press } from './client/src/assets/press';
+    window.packed = async files => { const r = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') }), p = Press.make(r), out = {}; if (!p) return null; r.setSize(4, 4);
+      for (const f of files) { const pic = await createImageBitmap(await (await fetch('/assets/textures/' + f)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), W = pic.width, H = pic.height, relief = /_nor/.test(f), q = await p.squeeze(pic, { relief });
+        const A = new THREE.Texture(pic); A.flipY = false; A.needsUpdate = true; const B = new THREE.CompressedTexture(q.mipmaps, W, H, q.format); B.needsUpdate = true;
+        const back = t => { const rt = new THREE.WebGLRenderTarget(W, H), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: t } }, vertexShader: 'in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'precision highp float;uniform sampler2D t;out vec4 o;void main(){o=texelFetch(t,ivec2(gl_FragCoord.xy),0);}' })); m.frustumCulled = false; r.setRenderTarget(rt); r.render(m, new THREE.Camera()); const d = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, d); rt.dispose(); return d; };
+        const x = back(A), y = back(B); let e = 0, n = 0; for (let i = 0; i < x.length; i++) if (i % 4 < (relief ? 2 : 3)) { e += (x[i] - y[i]) ** 2; n++; } A.dispose(); B.dispose(); out[f] = Math.round(10 * Math.log10(65025 * n / Math.max(e, 1))); } return out; };` }, bundle: true, write: false, format: 'iife' });
+  const p = await b.newPage(); p.on('pageerror', e => check('no error', false, e.message)); await p.goto(home + '/assets/textures/eye.webp'); await p.evaluate(js.outputFiles[0].text);
+  const r = await p.evaluate(f => (window as any).packed(f), ['worn_asphalt_diff.webp', 'worn_asphalt_nor.webp', 'plastered_wall_diff.webp', 'painted_metal_shutter_nor.webp', 'roof_07_arm.webp', 'body_m_light.webp', 'cloth_tee_nor.webp', 'leaves_diff.webp']) as Record<string, number> | null; await p.close();
+  check('the card packs pictures', !!r); for (const [f, db] of Object.entries(r ?? {})) check('  ' + f, db >= (/_nor\b|_arm\b/.test(f) ? 30 : 35) /* relief and roughness only steer the light, so nobody sees them directly */, db + ' dB');
+}
+/** The same street twice. */
+async function street(press: boolean) {
+  const c = await b.newContext({ viewport: { width: 640, height: 360 } }), p = await c.newPage(), said: string[] = []; p.setDefaultTimeout(90000); p.on('pageerror', e => said.push(e.message)); p.on('console', m => { if (/\[press\]|\[assets\]/.test(m.text()) || m.type() === 'error') said.push(m.text().slice(0, 200)); });
+  await p.addInitScript(() => localStorage.setItem('elrich.prefs.v1', JSON.stringify({ name: 'Asha', quality: 'medium', autoQuality: false, fpp: true, gpuTold: true }))); await p.goto(`${home}/play?debug${press ? '&press' : ''}`); await p.waitForFunction('window.__app?.menu && document.querySelector(".menu")');
+  await p.evaluate('window.requestAnimationFrame = () => 0, __app.menu.e.root.visible = false'); await p.evaluate(async () => { const s = (window as any).__app.stage; await s.settle(300, -6); await s.assets.idle(60000); });
+  const r = await p.evaluate(() => { const s = (window as any).__app.stage, e = s.engine, cam = e.camera, a = s.assets; for (let i = 0; i < 4; i++) { s.update(100 + i * 0.05, 0.05, 300, -6, 3); cam.up.set(0, 1, 0); cam.position.set(300, 1.64, -6); cam.fov = 62; cam.updateProjectionMatrix(); cam.lookAt(304, 2.2, -11); cam.updateMatrixWorld(); e.renderer.toneMappingExposure = 1.6; s.render(0.05); }
+    const sign = [...a.sheets], all = [...a.tex.entries()] as [string, { isCompressedTexture?: boolean; image: unknown }][]; return { failed: a.failed as string[], empty: all.filter(([, t]) => !t.image).map(([n]) => n), packed: all.filter(([, t]) => t.isCompressedTexture).length, all: all.length, sheets: sign.filter((t: { isCompressedTexture?: boolean }) => t.isCompressedTexture).length + '/' + sign.length, url: e.renderer.domElement.toDataURL('image/png') as string }; });
+  await c.close(); const png = Buffer.from(r.url.split(',')[1], 'base64'); writeFileSync(`${dir}/${press ? 'packed' : 'plain'}.png`, png); return { ...r, said, px: await sharp(png).removeAlpha().raw().toBuffer() };
+}
+const [, one, two] = await Promise.all([files(), street(false), street(true)]);
+for (const [n, r] of [['plain', one], ['packed', two]] as const) { check(`${n}: nothing to complain about`, !r.said.length, r.said.join(' | ')); check(`${n}: every picture arrived`, !r.failed.length && !r.empty.length, [...r.failed, ...r.empty].join(' ') || r.all); }
+check('plain: nothing is packed', one.packed === 0, one.packed); check('packed: most pictures are packed', two.packed > two.all * 0.6, `${two.packed} of ${two.all}`); check('packed: signs and goods, too', /^(\d+)\/\1$/.test(two.sheets) && two.sheets !== '0/0', two.sheets);
+let e = 0; for (let i = 0; i < one.px.length; i++) e += (one.px[i] - two.px[i]) ** 2; const db = 10 * Math.log10(65025 * one.px.length / Math.max(e, 1)); check('the street looks the same', db > 30, db.toFixed(1) + ' dB');
+await b.close(); web.close(); console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);

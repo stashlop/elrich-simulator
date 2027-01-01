@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { waresUV } from './wares';
 import { PLATFORM_Y as P, type World } from '../../../shared/world';
 import { Side } from './buildings';
 import { col, GeoBuilder, Kit, type Part } from './GeoBuilder';
@@ -32,7 +33,7 @@ export function buildStation(w: World, mats: Record<Mat, THREE.MeshStandardMater
   const step = 0.36, n = 13, run = 0.62, T = P + n * step, dz = 60 + n * run; for (const x0 of [-16.5, -41]) { for (let i = 0; i < n; i++) g.box('concrete', x0, P + i * step, 60 + i * run, x0 + 4, P + (i + 1) * step, 60 + (i + 1) * run + 0.02, grey, 0.4, ''); for (const x of [x0 - 0.08, x0 + 4.02]) { g.quad('grille', [x, P + 0.3, 60], [x, T + 0.1, dz], [x, T + 1.2, dz], [x, P + 1.3, 60], steel, bars(1, 7)); } }
   g.box('concrete', -42, T - 0.35, dz, -11.5, T, dz + 3.4, grey, 0.3, ''); for (const [a, b, z] of [[-42, -11.5, dz + 3.45], [-36.8, -16.7, dz - 0.05]]) g.quad('grille', [a, T, z], [b, T, z], [b, T + 1.15, z], [a, T + 1.15, z], steel, bars(1, (b - a) / 1.1)); for (const x of [-41.8, -34.4, -19.6, -11.7]) for (const z of [dz + 0.1, dz + 3.3]) g.box('metal', x - 0.12, z < dz + 1 && x > -36 && x < -17 ? 0 : 0, z - 0.12, x + 0.12, T + 3, z + 0.12, maroon); g.box('tin', -42.4, T + 3, dz - 0.4, -11.1, T + 3.12, dz + 3.8, col('#a9b7b9'), 0.35, '');
   // platform canteen
-  g.box('plasterB', -11.5, P, -17.5, -9, P + 2.5, -14.5, col('#2f6a86'), 0.4, 'b'); g.quad('goods', [-11.53, P + 0.95, -17.2], [-11.53, P + 0.95, -14.8], [-11.53, P + 2.1, -14.8], [-11.53, P + 2.1, -17.2], col('#fff'), { u0: 0, v0: 0.5, u1: 0.5, v1: 1 }); g.box('wood', -11.9, P + 0.85, -17.4, -11.5, P + 0.95, -14.6, col('#a07a52'));
+  g.box('plasterB', -11.5, P, -17.5, -9, P + 2.5, -14.5, col('#2f6a86'), 0.4, 'b'); g.quad('goods', [-11.53, P + 0.95, -17.2], [-11.53, P + 0.95, -14.8], [-11.53, P + 2.1, -14.8], [-11.53, P + 2.1, -17.2], col('#fff'), waresUV('books', 0, 0.68, 0.48, 1)); g.box('wood', -11.9, P + 0.85, -17.4, -11.5, P + 0.95, -14.6, col('#a07a52'));
   // overhead electric gantries
   for (let z = -160; z < 170; z += 48) { for (const x of [-31.6, -46.6, -68]) g.box('metal', x - 0.15, -0.5, z - 0.15, x + 0.15, 7.6, z + 0.15, steel); g.box('metal', -68, 7.2, z - 0.1, -31.6, 7.45, z + 0.1, steel); g.box('metal', -31.6, 7.0, z - 0.06, -25.5, 7.15, z + 0.06, steel); }
   for (const { mat, geo } of g.build()) { const m = new THREE.Mesh(geo, mats[mat]); m.castShadow = !['glass', 'pane', 'lit', 'goods', 'decal', 'glow'].includes(mat); m.renderOrder = mat === 'decal' ? 1 : mat === 'glow' ? 3 : 0; m.receiveShadow = true; out.add(m); }
