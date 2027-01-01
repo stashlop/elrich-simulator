@@ -53,8 +53,8 @@ export class Assets {
     for (const k of ts) k.needsUpdate = true;
   }
   private packed(url: string, relief: boolean) {
-    const t = new THREE.Texture(); t.format = this.press!.format(relief); this.manager.itemStart(url); void this.turn(async () => {
-      try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); await this.pack([t], await createImageBitmap(await r.blob(), PLAIN), relief, t.flipY); } catch { this.manager.itemError(url); } finally { this.manager.itemEnd(url); }
+    const t = new THREE.Texture(); t.format = this.press!.format(relief); this.manager.itemStart(url); const file = this.file(url); void this.turn(async () => {
+      try { await this.pack([t], await createImageBitmap(await file(), PLAIN), relief, t.flipY); } catch { this.manager.itemError(url); } finally { this.manager.itemEnd(url); }
     }); return t;
   }
   /** A sheet of colours painted by the game itself, such as shop signs. */
@@ -69,11 +69,13 @@ export class Assets {
   }
   private busy = 0; private queue: (() => Promise<void>)[] = [];
   /** A few at a time: all of them unpacked at once would need more memory than some phones have. */
+  /** Starts a download at once. Only unpacking waits for its turn, because that takes memory: far from the server, four downloads at a time would take many times as long. */
+  private file(url: string) { const b = fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }); b.catch(() => {}); /* whoever asks for it hears of the failure */ return () => b; }
   private turn(job: () => Promise<void>) { return new Promise<void>((done, fail) => { this.queue.push(() => job().then(done, fail)); this.next(); }); }
   private next() { if (this.busy > 3) return; const job = this.queue.shift(); if (!job) return; this.busy++; void job().finally(() => { this.busy--; this.next(); }); }
   private shrunk(url: string) {
-    const t = new THREE.Texture(); this.manager.itemStart(url); void this.turn(async () => {
-      try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); const full = await createImageBitmap(await r.blob(), PLAIN), flip = t.flipY; t.image = await createImageBitmap(full, { ...PLAIN, ...halfOf(full), ...(flip ? { imageOrientation: 'flipY' as const } : {}) }); full.close(); /* the graphics chip cannot turn these over by itself */ t.flipY = false; t.needsUpdate = true; } catch { this.manager.itemError(url); } finally { this.manager.itemEnd(url); }
+    const t = new THREE.Texture(); this.manager.itemStart(url); const file = this.file(url); void this.turn(async () => {
+      try { const full = await createImageBitmap(await file(), PLAIN), flip = t.flipY; t.image = await createImageBitmap(full, { ...PLAIN, ...halfOf(full), ...(flip ? { imageOrientation: 'flipY' as const } : {}) }); full.close(); /* the graphics chip cannot turn these over by itself */ t.flipY = false; t.needsUpdate = true; } catch { this.manager.itemError(url); } finally { this.manager.itemEnd(url); }
     }); return t;
   }
   /** The same for pictures that come inside a model. */
