@@ -95,7 +95,16 @@ A picture at 60 frames per second leaves 16.7 ms. The numbers are the middle val
 - Voice chat goes through the game server when a network allows no direct line. That works, but adds delay. [Voice chat behind strict networks](../README.md#voice-chat-behind-strict-networks) says how to avoid it.
 - The free server sleeps at night (India time) and needs about a minute to wake up.
 - The installer is not signed, so Windows warns about it, and Smart App Control refuses it. A certificate costs money every year. Steam does not need one.
-- Version 2.4 and older versions cannot play together. The game says so and asks to update.
+- Version 2.5 cannot play together with older versions. The game says so and asks to update.
 - With fewer than four pictures per second a player walks more slowly than the others. Four copies of the game on one PC without a graphics card can get there; one copy at the lowest quality drew about 30 on the Linux computer.
 - Photos stay on the PC they were taken on.
 - One of the tools that build the installer has a known hole of medium severity (`minimatch`, only a slow-down). It is not part of the game that players get.
+
+## Added in version 2.5
+
+Chaos mode, and Easy, Normal and Hard a little harder in every mode. Tested on 1 January 2027 on the same Linux computer.
+
+- **Unit tests:** 258 of 258 pass, among them a whole Chaos match with five real connections.
+- **Browser tests:** all sixteen pass. Chaos, Survive till dawn, a whole match in four browsers and the voice chat with five were run again after the levels were changed; the others were run just before that. The voice chat test failed once (push to talk was not silent) while other tests were running, and passed when it ran alone.
+- **Balance, played by bots:** in Find Elrich the team brings him home in 85 % of the matches on Easy, 65 % on Normal and 42 % on Hard (40 matches each). In Chaos against a scripted shapeshifter the friends win 65 % on Easy, 42 % on Normal and 20 % on Hard (20, 48 and 20 matches).
+- **Not tested:** Chaos with real people. Bots do not bluff, and do not fall for a bluff the way people do.
