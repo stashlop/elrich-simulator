@@ -351,7 +351,7 @@ Beyond the town there are eroded hills in the east and the Arabian Sea in the we
 | Graphics card | Intel UHD 620 or AMD Vega 8, built in | NVIDIA GTX 1650 or AMD RX 6400, 4 GB | NVIDIA RTX 3060 or AMD RX 6600, 8 GB |
 
 - **Browser:** An up-to-date Chrome or Edge works best, Firefox works too. WebGL 2 and graphics acceleration must be on. Mac and Linux play in the browser.
-- **Windows app:** The installer is a 137 MB download. It needs 1 GB of free disk space while installing, and the game takes about 360 MB afterwards.
+- **Windows app:** The installer is a 135 MB download. It needs 1 GB of free disk space while installing, and the game takes about 360 MB afterwards.
 - **Internet:** The browser version always needs it, solo too, and downloads about 27 MB on the first visit. The Windows app plays without it when Game server is set to This PC.
 - **Phone or tablet:** Android with Chrome, or an iPhone or iPad with Safari, held sideways. At least 4 GB of memory and a model from about the last five years. The picture is made lighter for it by itself. On an iPhone, Share and then Add to Home Screen gives the game the whole screen.
 - **Controls:** A keyboard and a mouse, or a touchscreen.
