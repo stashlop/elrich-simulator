@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 /** How many play in one room, how many more can watch them, and up to how many bots fill a team: the fifth seat is for a person. */
 export const SEATS = 5, SPECTATORS = 4, CREW = 4;
 export const TICK_RATE = 30;
@@ -16,7 +16,7 @@ export const STEP_HEIGHT = 0.42;
 export const GRAVITY = 20;
 export const JUMP_SPEED = 7.0; // clears low walls, bonnets and dividers
 
-export const SPEED = { stroll: 1.7, jog: 3.6, sprint: 7, friendJog: 4.75, friendSprint: 7.3, crouch: 2.2, tired: 2.8, ride: 12, crawl: 0.85 };
+export const SPEED = { stroll: 1.7, jog: 4.4, sprint: 7, friendJog: 4.75, friendSprint: 7.3, crouch: 2.2, tired: 2.8, ride: 12, crawl: 0.85 };
 /** How a body gets moving: the most speed gained, lost and changed in the air, in metres per second each second, and how much slower people walk backwards. Nobody sprints backwards. */
 export const MOVE = { gain: 27, stop: 34, air: 14, back: 0.8 };
 /** Motorbikes: top speed, top speed with Shift, metres per second gained each second, how fast they turn, and seconds of throttle in a full tank. */
@@ -71,10 +71,11 @@ export const LOCATION_INTERVAL = 28;
 export const FRIEND_RIDE = { secs: 6, pause: 100 };
 export const CCTV = { range: 45, pause: 40 };
 
-/** Elrich is played by nobody: the server moves him. He has a role so that he has a name and clothes. */
-export type RoleId = 'elrich' | 'runner' | 'tracker' | 'expert' | 'medic' | 'keeper';
+/** Elrich and the shapeshifter are only played in Chaos. In the other modes the server moves both, and Elrich has a role so that he has a name and clothes. */
+export type RoleId = 'elrich' | 'shifter' | 'runner' | 'tracker' | 'expert' | 'medic' | 'keeper';
 export const ROLES: Record<RoleId, { name: string; tag: string; ability: string }> = {
   elrich: { name: 'Elrich', tag: 'THE ONE WHO IS LOST', ability: 'Somewhere out there in the dark.' },
+  shifter: { name: 'The shapeshifter', tag: 'SHAPESHIFTER', ability: 'Can look like any of them.' },
   runner: { name: 'Friend 1', tag: 'RUNNER', ability: 'Sprints 14% faster than anyone else.' },
   tracker: { name: 'Friend 2', tag: 'TRACKER', ability: 'Sees an older trail and the direction Elrich was heading.' },
   expert: { name: 'Friend 3', tag: 'SEARCHER', ability: 'Searches hiding places in 1.2s instead of 3s.' },

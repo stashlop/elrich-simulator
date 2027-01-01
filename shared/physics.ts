@@ -3,7 +3,7 @@ import { BIKE, BTN, CROUCH_HEIGHT, GRAVITY, JUMP_SPEED, MOVE, PLAYER_HEIGHT, PLA
 import type { SelfState } from './types';
 import { BOUNDS, type Box, type World } from './world';
 
-export type MoveState = Pick<SelfState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'yaw' | 'ground' | 'stamina' | 'tired' | 'speedMul' | 'frozen' | 'hidden' | 'ride'> & { down?: number; bike?: number; back?: boolean; fuel?: number };
+export type MoveState = Pick<SelfState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'yaw' | 'ground' | 'stamina' | 'tired' | 'speedMul' | 'frozen' | 'hidden' | 'ride'> & { wild?: boolean; down?: number; bike?: number; back?: boolean; fuel?: number };
 
 /** `wade` is how deep the water is here, 0 to 1. `wet` tar is slippery under a motorbike. */
 export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, world: World, role: RoleId, wade = 0, wet = false): void {
@@ -13,7 +13,7 @@ export function stepPlayer(s: MoveState, b: number, yaw: number, dt: number, wor
   if ((s.bike ?? -1) >= 0) return drive(s, b, yaw, dt, world, wade, wet);
   const fx = (b & BTN.right ? 1 : 0) - (b & BTN.left ? 1 : 0), fz = (b & BTN.fwd ? 1 : 0) - (b & BTN.back ? 1 : 0);
   const moving = fx !== 0 || fz !== 0, crouch = (b & BTN.crouch) !== 0 && s.ground;
-  const sprint = fz > 0 && !crouch && (b & BTN.sprint) !== 0 && !s.tired && s.stamina > 0 && s.ride <= 0;
+  const sprint = fz > 0 && !crouch && (b & BTN.sprint) !== 0 && !s.tired && s.stamina > 0 && s.ride <= 0 && !s.wild;
   let sp = s.ride > 0 ? SPEED.ride : crouch ? SPEED.crouch : s.tired ? SPEED.tired : sprint ? (role === 'elrich' ? SPEED.sprint : SPEED.friendSprint * (role === 'runner' ? 1.14 : 1)) : b & BTN.stroll ? SPEED.stroll : role === 'elrich' ? SPEED.jog : SPEED.friendJog; // Elrich already had a long day
   sp *= s.speedMul * (1 - RAIN.wade * wade) * (fz < 0 && s.ride <= 0 ? MOVE.back : 1); if (s.down) sp = SPEED.crawl;
   let tx = 0, tz = 0;

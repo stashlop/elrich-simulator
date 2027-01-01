@@ -3,7 +3,7 @@ import type { LocationSnapshot } from '../../../shared/types';
 interface Fix { at: number; x: number; z: number; yaw: number }
 
 /**
- * Server-only history of Elrich's position. `share()` is the single exit point for his whereabouts and it can
+ * Server-only history of Elrich's position. Apart from what whoever plays him sends on purpose, `share()` is the single exit point for his whereabouts and it can
  * only return a fix that is at least `delay` seconds old (or the very first fix while the match is younger than that).
  */
 export class LocationTracker {
@@ -25,6 +25,8 @@ export class LocationTracker {
     const safe = now - f.at >= this.delay ? f : this.queue[0];
     return { n: ++this.count, x: Math.round(safe.x), z: Math.round(safe.z), at: safe.at, area: this.areaOf(safe.x, safe.z) };
   }
+  /** Chaos: Elrich's own player sends where he is. */
+  now(at: number, x: number, z: number): LocationSnapshot { return { n: ++this.count, x: Math.round(x), z: Math.round(z), at, area: this.areaOf(x, z) }; }
   /** Extra clues for the Tracker: still strictly older than the shared fix. */
   clues(s: LocationSnapshot): Pick<LocationSnapshot, 'heading' | 'trail'> {
     const a = this.fixAt(s.at - 6), b = this.fixAt(s.at); const trail = [20, 40].map(d => this.fixAt(s.at - d)).filter(f => f.at < s.at).map(f => ({ x: Math.round(f.x), z: Math.round(f.z), at: f.at }));

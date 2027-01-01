@@ -1,4 +1,5 @@
 import { CREW, FRIEND_ROLES, LEVELS, SEATS, SPECTATORS, type RoleId } from '../../../shared/constants';
+import { CHAOS, deal, isPart, rolesIn, unfit } from '../../../shared/chaos';
 import type { Ack, LobbyPlayer, LobbyState, Look, RoomSettings } from '../../../shared/types';
 import { MODES } from '../../../shared/dawn';
 import { older, REACH_DEFAULT, REACH_RAIN, REACHES, SPEECH } from '../../../shared/speech';
@@ -6,7 +7,7 @@ import { Match } from '../gameplay/Match';
 
 export interface Member extends LobbyPlayer { token: string; leftAt: number; /** People who hear this one on a line of their own. */ lines: Set<string>; /** What this person's game was last told about who may hear them. */ ears: string | null }
 export type Emit = (playerId: string, ev: string, data: unknown) => void;
-const ALL: RoleId[] = FRIEND_ROLES; // nobody plays Elrich
+const BOTS = ['Bunty', 'Pappu', 'Chintu', 'Golu', 'Monty'];
 const BOT_LOOK: Look = { skin: 1, hair: 0, hairColor: '#14100d', top: 0, topColor: '#5b6b7a', topAccent: '#e8e2d5', pattern: 1, bottom: 0, bottomColor: '#30343c', shoeColor: '#d9d4c8', beard: 0, glasses: 0, bag: false, build: 0, who: 0 };
 
 /** Allowlist of what other players may learn about a member. Session tokens never leave the server. */
@@ -58,21 +59,22 @@ export class Room {
   /** Puts somebody who comes in, or comes back, where the others are. */
   private catchUp(m: Member) { const g = this.match; if (!g) return; if (this.phase === 'results') { if (g.result) this.emit(m.id, 'result', g.result); return; } if (this.watchers.includes(m)) return g.admit(m.id); g.setConnected(m.id, true); g.sendStart(m.id); }
 
-  pickRole(id: string, role: RoleId | null) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby' || (role && !ALL.includes(role))) return; if (role && this.members.some(p => p !== m && !p.bot && p.role === role)) return; m.role = role; this.sync(); }
+  pickRole(id: string, role: RoleId | null) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby' || (role && !rolesIn(this.settings.mode).includes(role))) return; if (role && this.members.some(p => p !== m && !p.bot && p.role === role)) return; m.role = role; this.sync(); }
   setReady(id: string, v: boolean) { const m = this.members.find(p => p.id === id); if (!m || this.phase !== 'lobby') return; m.ready = !!v; this.sync(); }
   apply(id: string, s: Partial<RoomSettings>) {
     const m = this.members.find(p => p.id === id); if (!m?.host || this.phase !== 'lobby' || !s) return; const o = this.settings;
     if (s.difficulty && ['easy', 'normal', 'hard'].includes(s.difficulty)) o.difficulty = s.difficulty;
-    if (MODES.includes(s.mode!)) o.mode = s.mode; if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean') o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; if (s.time === 'night' || s.time === 'monsoon') o.time = s.time; if (REACHES.includes(s.reach as 0)) o.reach = s.reach; this.sync();
+    if (MODES.includes(s.mode!)) { o.mode = s.mode; if (o.mode !== 'chaos') for (const p of this.members) if (isPart(p.role)) p.role = null; } if ([10, 15, 20].includes(s.minutes!)) o.minutes = s.minutes!; if ([0, 1, 2].includes(s.destination!)) o.destination = s.destination!; if (typeof s.bots === 'boolean') o.bots = s.bots; if (LEVELS.includes(s.level!)) o.level = s.level; if (s.time === 'night' || s.time === 'monsoon') o.time = s.time; if (REACHES.includes(s.reach as 0)) o.reach = s.reach; this.sync();
   }
   start(id: string): Ack {
     const m = this.members.find(p => p.id === id); if (!m?.host) return { ok: false, error: 'Only the host can start the game.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'Already playing.' };
     const all = this.members.length; this.members = this.members.filter(p => p.bot || p.connected); if (this.members.length < all) this.sync(); const h = this.humans;
-    if (h.length < 2 && !this.settings.bots) return { ok: false, error: 'Nobody could help you up if you fall. Invite a friend, or let bots fill the empty seats.' };
+    const chaos = this.settings.mode === 'chaos', bots = this.settings.bots; if (h.length < 2 && !bots) return { ok: false, error: chaos ? 'Chaos needs somebody to play against. Invite a friend, or let bots fill the team.' : 'Nobody could help you up if you fall. Invite a friend, or let bots fill the empty seats.' };
     const waiting = h.filter(p => !p.ready && !p.host); if (waiting.length) return { ok: false, error: 'Waiting for ' + waiting.map(p => p.name).join(', ') + ' to get ready.' };
-    this.members = [...h]; while (this.settings.bots && this.members.length < CREW) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${['Bunty', 'Pappu', 'Chintu', 'Golu'][n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK }, lines: new Set(), ears: null }); }
-    const free = ALL.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
+    /* who did not choose is dealt a part; the others keep theirs */ const parts = chaos ? deal(h.map(p => p.role), bots) : null, no = parts && unfit(parts, bots); if (no) return { ok: false, error: no }; parts?.forEach((r, i) => { h[i].role = r; });
+    this.members = [...h]; const team = () => (chaos ? this.members.filter(p => !isPart(p.role)).length : this.members.length); while (bots && team() < (chaos ? CHAOS.crew : CREW)) { const n = this.members.length; this.members.push({ id: 'bot-' + this.code + n, token: '', name: `[BOT] ${BOTS[n]}`, role: null, ready: true, host: false, connected: true, bot: true, leftAt: 0, look: { ...BOT_LOOK }, lines: new Set(), ears: null }); }
+    const free = FRIEND_ROLES.filter(r => !this.members.some(p => p.role === r)); // unpicked roles are dealt at random
     for (const p of this.members) if (!p.role) p.role = free.splice(Math.floor(Math.random() * free.length), 1)[0];
     this.rounds++; this.phase = 'playing'; this.sync();
     this.match = new Match(this.members.map(publicPlayer), { ...this.settings }, (pid, ev, d) => this.emit(pid, ev, d), () => { this.phase = 'results'; this.endedAt = Date.now(); this.sync(); });
@@ -86,8 +88,9 @@ export class Room {
   private toLobby() { this.phase = 'lobby'; this.match = null; this.members = this.members.filter(p => !p.bot && p.connected); for (const p of this.members) { p.role = null; p.ready = false; } this.seatHost(); this.sync(); }
   /** Who may hear this person? In the lobby and after a match everybody. In the middle of one, those who were taken are only heard by each other and by the spectators; a voice in the street carries as far as the host has chosen, and a little further here, because it fades away in the listener's game; everybody hears the spectators. */
   private heardBy(m: Member, q: Member) {
-    if (q === m || !q.connected) return false; const g = this.phase === 'playing' ? this.match : null, p = g?.get(m.id); if (!g || !p) return true; const e = g.standsBy(q.id); if (p.st.down === 2) return !g.get(q.id) || e.gone; if (g.opening) return true;
-    const reach = (this.settings.reach ?? 0) * (g.rain ? REACH_RAIN : 1); return !reach || Math.hypot(e.x - p.st.x, e.z - p.st.z) < reach + 10;
+    if (q === m || !q.connected) return false; const g = this.phase === 'playing' ? this.match : null, p = g?.get(m.id); if (!g || !p) return true; const e = g.standsBy(q.id); if (p.st.down === 2) return !g.get(q.id) || e.gone; if (g.opening) return true; const far = Math.hypot(e.x - p.st.x, e.z - p.st.z);
+    /* Chaos: the friends have each other on the phone, but Elrich and the shapeshifter are only heard by who is near them, and only hear who is near. Mist has no voice */ if (g.chaos) { const B = g.beast?.id, E = g.boy?.id, out = (id: string) => id === B || (id === E && !g.lost.found); if (m.id === B && !g.haunt.here) return false; if (out(m.id) || out(q.id)) return far < CHAOS.voice; }
+    const reach = (this.settings.reach ?? 0) * (g.rain ? REACH_RAIN : 1); return !reach || far < reach + 10;
   }
   /** Somebody talks. Whoever has a line of their own to them does not need the server for it. The anomaly hears those who are still out there. */
   voice(id: string, d: Uint8Array, now = true) {

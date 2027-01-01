@@ -21,19 +21,20 @@ abstract class Prowler {
   protected facing(f: MPlayer, angle: number) { return Math.abs(angDiff(Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z), f.camYaw)) < angle; }
   protected closest() { return this.m.up.filter(f => this.m.haunt.free(f)).sort((a, b) => this.gap(a) - this.gap(b))[0] as MPlayer | undefined; }
   leave(pause = 1) {
-    if (!this.here) return; const { m, st: s } = this; for (const f of m.friends) if (this.shows(f) || this.gap(f) < 20) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned: false });
+    if (!this.here) return; const { m, st: s } = this; for (const f of m.players) if (this.shows(f) || this.gap(f) < 20) m.ev(f, { k: 'poof', x: s.x, y: s.y, z: s.z, burned: false });
     this.here = false; this.target = null; this.stunned = 0; this.seen.clear(); this.next = m.t + mix(66, 36, m.haunt.anger) * pause * (0.8 + Math.random() * 0.4) * (m.wanted(this.id as 'lady' | 'still') ? 0.75 : 1);
   }
   /** One at a time, and not while the anomaly is already after somebody. On a bad night they no longer wait for each other. */
   private busy() { const m = this.m; return m.haunt.anger < 0.7 && (m.haunt.mode === 'hunt' || m.others.some(o => o.id !== this.id && o.here)); }
-  appear(f = this.m.haunt.choose()) { const m = this.m; if (!f || !m.haunt.arrive(f, this.open, this.body)) { this.next = m.t + 4; return false; } this.here = true; this.target = f; this.born = m.t; this.stunned = 0; this.begin(f); return true; }
+  /** In Chaos they only want those who look for Elrich: he and the shapeshifter walk past them. */
+  appear(f = this.m.haunt.choose(this.m.up)) { const m = this.m; if (!f || !m.haunt.arrive(f, this.open, this.body)) { this.next = m.t + 4; return false; } this.here = true; this.target = f; this.born = m.t; this.stunned = 0; this.begin(f); return true; }
   protected abstract begin(f: MPlayer): void; protected abstract act(): void;
   /** What a photo taken right now shows. */
   shot(f: MPlayer): Shot | null { const d = this.gap(f), off = Math.abs(angDiff(Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z), f.camYaw)); return !this.here || d > PHOTO.range || off > PHOTO.view || !(this.sight(f) || this.sight(f, 0.7)) ? null : { of: this.id as 'lady' | 'still', d, off, hunt: this.angry }; }
   flash(f: MPlayer): boolean { if (!this.here || this.gap(f) > FLASH.range || !this.facing(f, 0.75) || !this.sight(f)) return false; this.leave(); return true; }
   tick() {
     const m = this.m; if (m.t < HEAD_START) return; if (!this.here) { if (m.t >= this.next) { if (this.busy()) this.next = m.t + 5; else this.appear(); } return; }
-    for (const f of m.friends) if (f.connected && f.st.down < 2 && this.gap(f) < 60 && (this.sight(f) || this.sight(f, 0.7))) { this.seen.set(f.id, m.t + 0.35); if (!this.told.has(f.id) && this.gap(f) < 28 && this.facing(f, 0.6)) { this.told.add(f.id); m.ev(f, { k: 'toast', title: this.hint[0], text: this.hint[1], tone: 'bad' }); } }
+    for (const f of m.players) if (f.connected && f.st.down < 2 && this.gap(f) < 60 && (this.sight(f) || this.sight(f, 0.7))) { this.seen.set(f.id, m.t + 0.35); if (f !== m.beast && f !== m.boy && !this.told.has(f.id) && this.gap(f) < 28 && this.facing(f, 0.6)) { this.told.add(f.id); m.ev(f, { k: 'toast', title: this.hint[0], text: this.hint[1], tone: 'bad' }); } }
     this.act();
   }
 }
@@ -46,11 +47,11 @@ export class Lady extends Prowler {
   get anim() { return this.rage && this.m.t > this.rage + LADY_RULE.turn ? ANIM.sprint : ANIM.idle; }
   protected begin(f: MPlayer) { this.bother = 0; this.rage = 0; this.sob = 0; this.st.yaw = Math.atan2(this.st.x - f.st.x, this.st.z - f.st.z); }
   /** She has noticed. */
-  provoke(f: MPlayer) { if (this.rage) return; const m = this.m, s = this.st; this.rage = m.t; this.target = f; m.stats.hunts++; for (const q of m.friends) if (this.gap(q) < 70) m.ev(q, { k: 'sfx', s: 'scream', x: s.x, z: s.z }); }
+  provoke(f: MPlayer) { if (this.rage) return; const m = this.m, s = this.st; this.rage = m.t; this.target = f; m.stats.hunts++; for (const q of m.players) if (this.gap(q) < 70) m.ev(q, { k: 'sfx', s: 'scream', x: s.x, z: s.z }); }
   protected act() {
     const { m, body, st: s } = this;
     if (!this.rage) {
-      body.still(s.yaw); if (m.t > this.sob) { this.sob = m.t + 4.6; for (const q of m.friends) if (this.gap(q) < 60) m.ev(q, { k: 'sfx', s: 'crying', x: s.x, z: s.z }); }
+      body.still(s.yaw); if (m.t > this.sob) { this.sob = m.t + 4.6; for (const q of m.players) if (this.gap(q) < 60) m.ev(q, { k: 'sfx', s: 'crying', x: s.x, z: s.z }); }
       let by: MPlayer | null = null; for (const f of m.up) { if (!m.haunt.free(f)) continue; const d = this.gap(f), lit = d < LADY_RULE.range && m.shining(f) && this.facing(f, LIGHT.angle) && this.sight(f), near = d < (f.st.bike >= 0 && Math.hypot(f.st.vx, f.st.vz) > 2 ? LADY_RULE.engine : LADY_RULE.near), loud = d < LADY_RULE.voice && m.ears.of(f) > 0.25; if (lit || near || loud) { by = f; this.bother += DT * (near ? 2 : 1); } }
       if (!by) this.bother = Math.max(0, this.bother - DT * 0.5); else if (this.bother > mix(2.2, 1.2, m.haunt.anger)) this.provoke(by); if (m.t - this.born > 40 || !m.up.some(f => this.gap(f) < 65)) this.leave(0.6); return;
     }
