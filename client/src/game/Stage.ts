@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Ambient, mainGreen, type Vehicle } from '../../../shared/ambient';
+import { Ambient, blink, mainGreen, type Vehicle } from '../../../shared/ambient';
 import { ANIM, SEATS, type RoleId } from '../../../shared/constants';
 import type { Look, TimeOfDay } from '../../../shared/types';
 import { RURAL_X, World } from '../../../shared/world';
@@ -37,7 +37,7 @@ export class Stage {
   setTime(t: TimeOfDay) { this.crowd.night = this.traffic.night = true; this.city.sight.keep = 0; this.flood.mesh.visible = t === 'monsoon'; this.quality(); return this.engine.setTime(t, this.mats); }
   /** Moves the ambient world to time t and keeps detail centred on (x, z). */
   update(t: number, dt: number, x: number, z: number, budget = 1) {
-    this.now = t; this.flood.update(t); const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'lowest' ? 85 : this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps, this.city.fronts); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);
+    this.now = t; this.flood.update(t); const S = this.city.sight; S.set(this.engine.camera); this.left = this.city.update(x, z, budget); this.city.setSignal(this.traffic.night ? blink(t) : mainGreen(t)); this.traffic.update(t, x, z, this.engine.quality === 'lowest' ? 85 : this.engine.quality === 'low' ? 110 : 170, S); this.crowd.update(t, dt, x, z, S); this.dogs.update(t, dt, x, z, S); this.engine.focus(this.engine.camera.position, this.lamps, this.city.fronts); const c = this.engine.camera.position; this.engine.mirrorOut = this.engine.time === 'monsoon' || this.city.water.near(c.x, c.z, (a, b, d, e) => S.sees(a, b, d, e, 0, 0.2), 85) ? this.city.flat : null; this.audio.listen(this.engine.camera); this.amps.update(t, dt);
   }
   /** Lightning, and the thunder as long after it as it is far away. */
   bolt(near: number) { this.engine.bolt(near); const wait = (1 - near) * 3.4; if (near > 0.6) this.audio.play('crack', { gain: 0.25 + 0.5 * near, rate: 0.9 + Math.random() * 0.2, wait }); this.audio.play('thunder', { gain: 0.3 + 0.6 * near, rate: 0.75 + Math.random() * 0.4, wait: wait + 0.08 }); }
@@ -65,6 +65,8 @@ class Ambience {
     const a = this.s.audio, rain = this.s.engine.time === 'monsoon', cover = this.inside || roofed(x, z), out = Math.max(0, Math.min(1, (x - 420) / 260)), up = Math.max(0, Math.min(1, (y - 6) / 20)); this.l.rain.set(0, 0, 0, rain ? cover ? 0.24 : 0.42 : 0); this.l.rain.tone(cover ? 1100 : 18000); this.l.patter.set(0, 0, 0, rain && cover ? this.inside ? 0.3 : 0.22 : 0, this.inside ? 1.25 : 1); this.l.wind.set(0, 0, 0, 0.1 + 0.3 * Math.max(out, up) + (rain ? 0.1 : 0) + 0.12 * this.hush); a.space(prefs.quality === 'lowest' || this.inside ? 0 : cover ? x > -8 && x < 6 && Math.abs(z) < 8 ? 0.55 : 0.3 : up ? 0.05 : 0.2 - 0.16 * out);
     if (rain && this.T > this.nextFrog && this.hush < 0.2) { this.nextFrog = this.T + 0.5 + Math.random() * (out > 0.5 ? 2.5 : 9); const q = Math.random() * 7, d = 9 + Math.random() * 20; a.play('frog' + (Math.random() * 2 | 0), { at: { x: x + Math.cos(q) * d, y: 0.1, z: z + Math.sin(q) * d }, ref: 5, gain: 0.16 + 0.14 * out, rate: 0.85 + Math.random() * 0.35 }); }
   }
+  /** Until when each car has honked enough at whoever is in its way. */ private angry = new Map<number, number>();
+  honk(v: Vehicle, loud = 1) { const big = /bus|truck/.test(v.kind), small = /auto|scooter|motor/.test(v.kind), o = { at: { x: v.x, z: v.z }, ref: big ? 12 : 9, gain: (small ? 0.3 : 0.42) * loud, rate: (big ? 0.68 : small ? 1.5 : 1) * (0.94 + (v.id * 37 % 12) / 100) }; this.s.audio.play('horn', o); if (loud > 1 || Math.random() < 0.45) setTimeout(() => this.s.audio.play('horn', o), small ? 300 : 480); }
   private D(v: Vehicle, c: THREE.Vector3) { return Math.sqrt((v.x - c.x) ** 2 + (v.z - c.z) ** 2); }
   update(t: number, dt: number) {
     this.T += dt; const c = this.s.engine.camera.position, tr = this.s.traffic, late = tr.night;
@@ -75,7 +77,8 @@ class Ambience {
       const near = m.near; near.length = 0; for (const v of tr.list) { let is = m.kinds.get(v.kind); if (is === undefined) m.kinds.set(v.kind, is = m.of.test(v.kind)); if (!is) continue; const d = Math.sqrt((v.x - c.x) ** 2 + (v.z - c.z) ** 2); if (d > 55) continue; let i = near.length < m.loops.length ? near.length : m.loops.length; if (i === m.loops.length && d >= this.D(near[i - 1], c)) continue; if (i === m.loops.length) i--; while (i > 0 && this.D(near[i - 1], c) > d) { near[i] = near[i - 1]; i--; } near[i] = v; }
       for (let i = 0; i < m.loops.length; i++) { let v = near.find(q => q.id === m.whose[i]); if (!v) { v = near.find(q => !m.whose.includes(q.id)); m.whose[i] = v ? v.id : -1; } const l = m.loops[i]; if (!v) { l.set(0, 0, 0, 0); continue; } const d = this.D(v, c), away = v.v * (Math.sin(v.yaw) * (v.x - c.x) + Math.cos(v.yaw) * (v.z - c.z)) / Math.max(d, 1); /* the note drops as it drives past */ l.set(v.x, 0.6, v.z, m.gain, (m.rate + v.v * m.per) * (1 - Math.max(-0.12, Math.min(0.12, away * 0.006)))); }
     }
-    if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) { const big = /bus|truck/.test(v.kind), small = /auto|scooter|motor/.test(v.kind), o = { at: { x: v.x, z: v.z }, ref: big ? 12 : 9, gain: small ? 0.3 : 0.42, rate: (big ? 0.68 : small ? 1.5 : 1) * (0.94 + (v.id * 37 % 12) / 100) }; this.s.audio.play('horn', o); if (Math.random() < 0.45) setTimeout(() => this.s.audio.play('horn', o), small ? 300 : 480); } }
+    /* somebody is in their way */ for (const id of tr.cross.splice(0)) { const v = tr.list.find(q => q.id === id); if (v && this.D(v, c) < 45 && !(this.angry.get(id)! > this.T)) { this.angry.set(id, this.T + 9); this.honk(v, 1.25); } }
+    if (this.T > this.nextHorn) { this.nextHorn = this.T + (late ? 14 : 3) + Math.random() * (late ? 26 : 8); const v = tr.list[Math.floor(Math.random() * tr.list.length)]; if (v && Math.hypot(v.x - c.x, v.z - c.z) < 90) this.honk(v); }
     if (this.T > this.nextBark && this.hush < 0.2) { this.nextBark = this.T + 14 + Math.random() * 22; const a = Math.random() * 7; this.s.audio.play('dog', { at: { x: c.x + Math.cos(a) * 32, z: c.z + Math.sin(a) * 32 }, ref: 6, gain: 0.6 }); } void t;
   }
 }

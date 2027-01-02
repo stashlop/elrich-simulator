@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { type Ambient, type Vehicle } from '../../../shared/ambient';
+import { type Ambient, planOf, type Vehicle } from '../../../shared/ambient';
+import type { Detour, Detours } from '../../../shared/road';
+import type { Snapshot } from '../../../shared/types';
 import { CAR_COL } from './City';
 import type { Part } from './GeoBuilder';
 import { sunk } from './holes';
@@ -35,8 +37,16 @@ export class Traffic {
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private R = new THREE.Quaternion(); private Z = new THREE.Vector3(0, 0, 1); private U = new THREE.Vector3(0, 1, 0); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1);
   /** Parts of a vehicle including its driver, for the ride Elrich may take. */
   partsOf(k: string): Part[] { return (this.pools.get(k) ?? []).filter(p => !this.shine.has(p.im)).map(p => p.part); }
+  /** Who brakes or steers around somebody: as it is drawn, and as the server says. */ private off: Detours = new Map(); private told = new Map<number, Detour & { done: boolean }>(); private last = 0; /** Cars that have a reason to honk. */ readonly cross: number[] = [];
+  /** The news about cars that do not keep to their plan, `age` seconds old. */
+  heed(cars: Snapshot['cars'], age = 0) {
+    for (const g of this.told.values()) g.done = true; for (const [id, lag, side, v, w] of cars ?? []) { const a = Math.max(0, Math.min(0.3, age)), g = { lag: Math.max(0, lag + (planOf(id) - v) * a), side: side + w * a, v, w, done: false }; if (!this.told.has(id)) { this.off.set(id, { ...g }); this.cross.push(id); } this.told.set(id, g); }
+  }
+  forget() { this.off.clear(); this.told.clear(); this.cross.length = 0; }
+  /** Between two messages everything drives on. Whoever is not mentioned any more goes back to their plan. */
+  private glide(dt: number) { for (const [id, g] of this.told) { const d = this.off.get(id)!, k = Math.min(1, dt * 10), plan = planOf(id); if (g.done) { g.lag = Math.max(0, g.lag - dt * 4); g.side -= Math.sign(g.side) * Math.min(Math.abs(g.side), dt * 1.5); g.v = plan; g.w = 0; } else { g.lag = Math.max(0, g.lag + (plan - g.v) * dt); g.side += g.w * dt; } d.lag += (plan - g.v) * dt; d.lag = Math.max(0, d.lag + (g.lag - d.lag) * k); d.side += (g.side - d.side) * k; d.v += (g.v - d.v) * k; d.w += (g.w - d.w) * k; if (g.done && d.lag < 0.02 && Math.abs(d.side) < 0.02) { this.told.delete(id); this.off.delete(id); } } }
   update(t: number, x: number, z: number, radius: number, sight: Sight) {
-    this.amb.vehiclesNear(t, x, z, radius, this.night, this.list); this.n.clear(); glow.value = this.night ? 1 : 0.12;
+    this.glide(Math.max(0, Math.min(0.1, t - this.last))); this.last = t; this.amb.vehiclesNear(t, x, z, radius, this.night, this.list, this.off); this.n.clear(); glow.value = this.night ? 1 : 0.12;
     for (const v of this.list) { const key = Math.hypot(v.x - x, v.z - z) > FAR ? v.kind + '~' : v.kind, pool = this.pools.get(key); if (!pool || !sight.spot(v.x, v.z, v.kind === 'bus' ? 5 : 3.3, 0, 3.6)) continue; const i = this.n.get(key) || 0; if (i >= CAP) continue; this.n.set(key, i + 1); const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), slim = /scooter|motor/.test(v.kind), axle = (o: number) => slim ? sunk(v.x + fx * o, v.z + fz * o) : Math.max(sunk(v.x + fx * o + fz * 0.68, v.z + fz * o - fx * 0.68), sunk(v.x + fx * o - fz * 0.68, v.z + fz * o + fx * 0.68)), A = axle(1.15) * 0.06, B = axle(-1.15) * 0.06; this.M.compose(this.P.set(v.x, (v.v > 1 ? Math.sin(t * 17 + v.id) * 0.012 : 0) - (A + B) / 2, v.z), this.Q.setFromAxisAngle(this.U, v.yaw - Math.PI / 2).multiply(this.R.setFromAxisAngle(this.Z, (B - A) / 2.3)), this.S); for (const { im, part } of pool) { im.setMatrixAt(i, this.M); if (part.tint) im.setColorAt(i, colourOf(v.kind, v.color, CAR_COL)); } }
     for (const [k, pool] of this.pools) for (const { im } of pool) { im.count = this.n.get(k) || 0; im.visible = im.count > 0 && (this.night || !this.shine.has(im)); if (!im.visible) continue; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     const vis = x < 160 && sight.sees(-54, -92, -22, 92, 0, 5); const tr = this.trainState = this.night ? null : this.amb.train(t); for (const im of this.parked) im.visible = vis; for (const im of this.train) { im.visible = vis && !!tr; if (tr && vis) { for (let i = 0; i < 9; i++) im.setMatrixAt(i, this.M.makeTranslation(-26.7, -0.2, tr.z + (i - 4) * 20)); im.instanceMatrix.needsUpdate = true; } }
