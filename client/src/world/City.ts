@@ -7,7 +7,7 @@ import { addBuilding, Side, type Extras } from './buildings';
 import { col, GeoBuilder } from './GeoBuilder';
 import { coarse, averageColor, type Mat } from './materials';
 import type { PropLibrary } from './props';
-import { buildStation } from './station';
+import { buildStation, STATION } from './station';
 import { board } from './signs';
 import { many, settled, shade } from './draw';
 import { Sight } from './Sight';
@@ -17,6 +17,7 @@ import { addDivider, addStreet, addWall, cut } from './street';
 import { pieceFar } from './pieces';
 import { isStall, STALL_FAR, STALL_TINY } from './stalls';
 import { isTree, TREE_FAR } from './trees';
+import type { Front } from '../game/lights';
 
 const CW = 62, X0 = -70, ZC = [-190, -113, -37, 37, 113, 190]; // sector columns (m) and rows
 interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; walls: [Wall, Wall][]; near: THREE.Group | null; far: THREE.Group | null; box: [number, number, number, number, number] }
@@ -58,8 +59,12 @@ export class City {
         let r = k.g.next(); while (!r.done && performance.now() < end) r = k.g.next(); if (!r.done) break; this.place(k.s, k.far, r.value); this.task = null; built++;
       }
     }
+    this.fronts.length = 0; if (this.station.visible) this.fronts.push(...STATION); for (const s of this.sectors) if (s.near?.visible) this.fronts.push(...s.near.userData.shine as Front[]);
     this.fillPools(); this.grass.update(x, z); return left;
   }
+  /** Everything nearby that shines out onto the street, apart from the street lamps. */ readonly fronts: Front[] = [];
+  /** The houses and walls within `r` metres of a point, as far as they are built in full. */
+  solid(x: number, z: number, r: number) { const out: THREE.Object3D[] = []; for (const s of this.sectors) if (s.near && x > s.box[0] - r && x < s.box[2] + r && z > s.box[1] - r && z < s.box[3] + r) out.push(s.near); if (x < 12 + r) out.push(this.station); return out; }
   private place(s: Sector, far: boolean, g: THREE.Group) { if (far) { s.far = g; g.visible = !s.near; } else { if (s.far) s.far.visible = false; s.near = g; } this.root.add(settled(g)); }
   private size(k: string): Size { let q = this.sizes.get(k); if (!q) { const b = new THREE.Box3(); for (const p of this.lib.get(k)) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!); } q = { r: Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)), y0: b.min.y, y1: b.max.y }; if (b.isEmpty()) q = { r: 0.1, y0: 0, y1: 0.1 }; this.sizes.set(k, q); } return q; }
   private use: (Pool | undefined)[] = [];
@@ -88,7 +93,7 @@ export class City {
   private *assemble(s: Sector, far: boolean): Generator<void, THREE.Group> {
     const g = new GeoBuilder(s.cx, s.cz), group = new THREE.Group(), inst = new Map<string, Place[]>(); group.position.set(s.cx, 0, s.cz);
     const put = (k: string, x: number, y: number, z: number, r: number, sc = 1, tint?: THREE.Color) => { /* no two doorsteps have the same plants */ if (k === 'pot') k += ['', '2', '3', '2', ''][Math.abs(Math.round(x * 13 + z * 7 + y * 5)) % 5]; const l = inst.get(k), p = { x, y, z, r, s: sc, tint }; if (l) l.push(p); else inst.set(k, [p]); };
-    const ex: Extras = { prop: (k, x, y, z, r, sc) => { if (!far || k === 'tank') put(k, x, y, z, r, sc); }, openShop: (b, i) => this.hideShops.has(b.id + '_' + i), covered: (b, f) => this.cover[b.id * 4 + f] };
+    const ex: Extras = { prop: (k, x, y, z, r, sc) => { if (!far || k === 'tank') put(k, x, y, z, r, sc); }, openShop: (b, i) => this.hideShops.has(b.id + '_' + i), covered: (b, f) => this.cover[b.id * 4 + f], shines: (at, r, c) => { const t = c.clone(), m = Math.max(t.r, t.g, t.b); shine.push({ x: at[0], y: at[1], z: at[2], r, c: t.multiplyScalar(1 / m).lerp(TUBE, 0.35), k: 15 }); } }, shine: Front[] = [];
     for (const b of s.buildings) { addBuilding(g, b, ex, far); if (!far) yield; } for (const [w, whole] of s.walls) addWall(g, w, whole, far); if (!far) yield; addStreet(g, this.world, { x0: s.cx - CW / 2, z0: ZC[s.iz], x1: s.cx + CW / 2, z1: ZC[s.iz + 1] }, s.props, far);
     const SMALL = new Set(['pot', 'gas', 'trash', 'boxes', 'chairs', 'planter', 'bricks', 'drum', 'bin', 'bench', 'crates', 'stumps', 'pipe', 'reeds', 'swings', 'slide']);
     for (const p of s.props) {
@@ -99,7 +104,7 @@ export class City {
     if (far) g.flatten(m => averageColor(this.mats[m])); else yield;
     for (const { mat, geo } of g.pieces()) { if (!far) yield; const m = new THREE.Mesh(geo, this.mats[mat]); m.castShadow = !far && !SHEER.has(mat); m.renderOrder = mat === 'decal' ? 1 : mat === 'glow' ? 3 : 0; m.receiveShadow = true; group.add(m); }
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    const batches: Batch[] = []; for (const [k, l] of inst) { const size = this.size(k), b: Batch = { k, m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length, size, edge: isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : isStall(k) ? STALL_FAR : pieceFar(k), last: isStall(k) ? STALL_TINY : 0, fine: isStall(k) || pieceFar(k) > 0, small: size.y1 < 1.3 && size.r < 1.3, into: ['s|', 'f|'].flatMap(q => ['', '~', '~~'].map(v => q + k + v)) }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.push(b); } group.userData.inst = batches;
+    const batches: Batch[] = []; for (const [k, l] of inst) { const size = this.size(k), b: Batch = { k, m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length, size, edge: isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : isStall(k) ? STALL_FAR : pieceFar(k), last: isStall(k) ? STALL_TINY : 0, fine: isStall(k) || pieceFar(k) > 0, small: size.y1 < 1.3 && size.r < 1.3, into: ['s|', 'f|'].flatMap(q => ['', '~', '~~'].map(v => q + k + v)) }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.push(b); } group.userData.inst = batches; if (!far) for (const p of s.props) { const t = p.k === 'shrine' ? SHRINE : p.k.startsWith('stall_') ? STALL : null; if (t) shine.push({ x: p.x + Math.sin(p.r + t.turn) * t.out, y: t.y, z: p.z + Math.cos(p.r + t.turn) * t.out, r: p.r + t.turn, c: t.c, k: t.k }); } group.userData.shine = shine;
     group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); return group;
   }
 
@@ -164,6 +169,8 @@ class Chunks { private m = new Map<number, GeoBuilder>(); at(x: number) { const 
 const MARSH = new THREE.Color(0.62, 0.95, 0.3), LAWN = new THREE.Color(0.6, 1.0, 0.36);
 const CAR_COL = ['#e6e3dc', '#9aa0a5', '#7d1f1c', '#24466e', '#303236', '#c3c5c6', '#55683a', '#cdb892'].map(c => new THREE.Color(c));
 /** Surfaces too thin, too flat or too bright to throw a shadow. */
+/** Light of a shop's tube, a stall's bulb and the lamps of a little temple. */
+const TUBE = new THREE.Color('#fff0d8'), STALL = { y: 2.25, out: 0.3, turn: 0, k: 11, c: new THREE.Color('#ffdba6') }, SHRINE = { y: 1.5, out: 0.75, turn: Math.PI / 2, k: 6, c: new THREE.Color('#ffa45c') };
 const SHEER = new Set<Mat>(['glass', 'pane', 'lit', 'sign', 'goods', 'decal', 'mark', 'glow']);
 const NO_SHADOW = /pot|gas|trash|ac$|dish|carton|pcrate/;
 export { CAR_COL };

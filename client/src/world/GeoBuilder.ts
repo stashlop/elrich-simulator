@@ -14,6 +14,7 @@ const seen = new Map<string | number, THREE.Color>();
 export const col = (h: string | number, k = 1) => { let c = seen.get(h); if (!c) seen.set(h, c = new THREE.Color(h)); return c.clone().multiplyScalar(k); };
 const WHITE = col('#ffffff');
 /** Surfaces that keep their own material far away: boards and whatever shines at night. */
+const WHOLE = { u0: -1, v0: -1, u1: 1, v1: 1 };
 const KEEP = new Set<Mat>(['flat', 'sign', 'lit', 'pane', 'glow']);
 
 /** Lists that have done their work and wait for the next part of town. Growing new ones is the slowest part of building. */
@@ -26,7 +27,7 @@ export class GeoBuilder {
   private buf(m: Mat) { let b = this.b.get(m); if (!b) { b = SPARE.pop() ?? new Buf(); b.v = b.t = 0; this.b.set(m, b); } return b; }
   /** Quad from 4 corners (counter-clockwise from outside: bl, br, tr, tl). */
   quad(m: Mat, a: number[], b: number[], c: number[], d: number[], color: Col = WHITE, uv: UV | number = 0.35, bottom: Col = color) {
-    const q = this.buf(m); q.room(4, 6); const { p, n, u, c: C, i } = q, k = q.v, x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = d[0] - a[0], Y = d[1] - a[1], Z = d[2] - a[2]; let nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    /* paint knows where its own edges are */ if (m === 'mark') uv = WHOLE; const q = this.buf(m); q.room(4, 6); const { p, n, u, c: C, i } = q, k = q.v, x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = d[0] - a[0], Y = d[1] - a[1], Z = d[2] - a[2]; let nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
     for (let j = 0, o = k * 3; j < 4; j++, o += 3) { const v = j === 0 ? a : j === 1 ? b : j === 2 ? c : d, t = j < 2 ? bottom : color; p[o] = v[0] - this.ox; p[o + 1] = v[1]; p[o + 2] = v[2] - this.oz; n[o] = nx; n[o + 1] = ny; n[o + 2] = nz; C[o] = t.r; C[o + 1] = t.g; C[o + 2] = t.b; }
     let o = k * 2; if (typeof uv !== 'number') { u[o] = uv.u0; u[o + 1] = uv.v0; u[o + 2] = uv.u1; u[o + 3] = uv.v0; u[o + 4] = uv.u1; u[o + 5] = uv.v1; u[o + 6] = uv.u0; u[o + 7] = uv.v1; }
     else if (Math.abs(ny) > 0.7) for (let j = 0; j < 4; j++) { const v = j === 0 ? a : j === 1 ? b : j === 2 ? c : d; u[o++] = v[0] * uv; u[o++] = v[2] * uv; }

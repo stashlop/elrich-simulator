@@ -4,9 +4,9 @@ import { AIR, air } from './air';
 
 /** Bottom and top of the cloud layer. Everything solid stays below it. */
 export const CLOUD0 = 340, CLOUD1 = 640;
-const COVER: Record<TimeOfDay, number> = { night: 0.38, monsoon: 0.8 };
-/** The lamps of a whole suburb, thrown back by the underside of the clouds. */
-const TOWN: Record<TimeOfDay, string> = { night: '#1c150c', monsoon: '#7a6242' };
+const COVER: Record<TimeOfDay, number> = { night: 0.38, monsoon: 0.74 };
+/** The lamps of a whole suburb, thrown back by the underside of the clouds. It hangs lower in some places than in others, so the glow is uneven. */
+const TOWN: Record<TimeOfDay, string> = { night: '#1c150c', monsoon: '#d0a878' };
 
 /** A small block of repeating noise: billows in red, wisps in green. */
 function volume() {
@@ -24,7 +24,7 @@ void main(){vec4 q=uInv*vec4(vUv*2.-1.,1.,1.);vec3 o=cameraPosition,rd=normalize
   if(abs(rd.y)<1e-4){t0=0.;t1=o.y>${CLOUD0}.&&o.y<${CLOUD1}.?6000.:-1.;}if(t1<=t0||t0>9000.){gl_FragColor=vec4(0.);return;}t1=min(t1,t0+2400.);
   float dt=(t1-t0)/uSteps,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uFrame*.61803),t=t0+dt*j,T=1.,mu=dot(rd,uSun),ph=mix(hg(mu,.72),hg(mu,-.18),.45)*3.4+.32,at=0.,aw=0.;vec3 L=vec3(0.),up=mix(skyAt(vec3(0.,1.,0.)),uAmb,.6);
   for(float i=0.;i<uSteps;i++){vec3 p=o+rd*t;float d=dens(p,true);if(d>.004){float s=0.,l=26.;for(int k=0;k<4;k++){s+=dens(p+uSun*l+vec3(0.,l*.12,0.),false)*l;l*=1.9;}
-      float h=(p.y-${CLOUD0}.)/${CLOUD1 - CLOUD0}.,ex=d*.026,lit=max(exp(-s*.02),.42*exp(-s*.005))*(1.-.55*exp(-d*7.)),k=exp(-ex*dt);vec3 c=uSunCol*lit*ph*.62+up*(.45+.75*h)+uTown*(1.-h)*(1.-h)*(.35+.65*lit);L+=T*(1.-k)*c;at+=t*T*(1.-k);aw+=T*(1.-k);T*=k;if(T<.015)break;}t+=dt;}
+      float h=(p.y-${CLOUD0}.)/${CLOUD1 - CLOUD0}.,ex=d*.026,lit=max(exp(-s*.02),.42*exp(-s*.005))*(1.-.55*exp(-d*7.)),k=exp(-ex*dt);vec3 c=uSunCol*lit*ph*.62+up*(.45+.75*h)+uTown*(1.-h)*(1.-h)*(.35+.65*lit)*(.12+2.3*pow(textureLod(uVol,vec3(p.x-uTime*5.,p.y*1.6,p.z)*.00115+.37,0.).r,2.6));L+=T*(1.-k)*c;at+=t*T*(1.-k);aw+=T*(1.-k);T*=k;if(T<.015)break;}t+=dt;}
   float al=1.-T;at=aw>0.?at/aw:t0+300.;vec3 w=o+rd*at;if(al>0.){L=haze(L/al,w)*al;float gone=smoothstep(9000.,4200.,t0);L*=gone;al*=gone;}
   vec4 c=vec4(L,al),e=uPrev*vec4(w,1.);vec2 uv=e.xy/e.w*.5+.5;if(e.w>0.&&uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)c=mix(c,textureLod(uOld,uv,0.),uKeep);gl_FragColor=c;}`;
 

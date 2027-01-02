@@ -7,7 +7,11 @@ import type { Mat } from './materials';
 import type { PropLibrary } from './props';
 import { DECAL, decalUV } from './decals';
 import { bars, board, stationBoard } from './signs';
+import type { Front } from '../game/lights';
 
+/** Tubes under the forecourt canopy and in the ticket hall. Everybody's night begins here. */
+const TUBES: [number, number, number][] = [[8.9, 4.5, -6.4], [8.9, 4.5, 6.4], [-1.9, 4.4, 0]], COLD = new THREE.Color('#e9f2ea');
+export const STATION: Front[] = TUBES.map(([x, y, z]) => ({ x, y: y - 0.16, z, r: 0, c: COLD, k: 32, down: true }));
 /** Original Virar-inspired terminus: two platforms, footbridge, entrance hall, ticket windows and forecourt. */
 export function buildStation(w: World, mats: Record<Mat, THREE.MeshStandardMaterial>, lib: PropLibrary): THREE.Group {
   const out = new THREE.Group(), g = new GeoBuilder(), grey = col('#b9b4aa'), cream = col('#e6d3a3'), maroon = col('#8a3a2b'), pale0 = col('#d9c9a4'), steel = col('#8b989c');
@@ -27,8 +31,9 @@ export function buildStation(w: World, mats: Record<Mat, THREE.MeshStandardMater
     for (const i of [1, 4, 6]) { const u = edge(i) + 0.42; F.tube('metal', [[u, top, 0.1], [u, 0.3, 0.1], [u, 0.1, 0.24]], 0.055, col('#6b6f70'), 8); for (let y = 1.4; y < top; y += 1.8) F.box('metal', u - 0.09, y, 0, u + 0.09, y + 0.05, 0.165, col('#55595a')); F.decal('damp', 0, u, 0.05, 1.6, 1.5, col('#fff'), 0.08); } }
   // forecourt canopy
   g.box('metal', 6, 4.5, -11, 11.5, 4.72, 11, maroon, 0.3, ''); for (const z of [-10, -5, 5, 10]) g.box('metal', 10.9, 0, z - 0.12, 11.14, 4.5, z + 0.12, steel);
+  for (const [x, y, z] of TUBES) { g.box('metal', x - 0.06, y - 0.07, z - 0.66, x + 0.06, y, z + 0.66, col('#cfcfc8'), 0.35, ''); g.box('lit', x - 0.03, y - 0.11, z - 0.6, x + 0.03, y - 0.07, z + 0.6, col('#eef4ea'), 0.35, ''); g.quad('glow', [x - 5, 0.05, z + 5], [x + 5, 0.05, z + 5], [x + 5, 0.05, z - 5], [x - 5, 0.05, z - 5], col('#3c4038', 0.55), { u0: 1.0001, v0: 0, u1: 2, v1: 1 }); }
   // ticket counters inside the hall
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -5.4 + i * 3.2, z = s * 7.98; const f = (a: number, y0: number, b: number, y1: number, n: number, m: Mat, c: THREE.Color, uv: Parameters<GeoBuilder['quad']>[6] = 0.35) => { const zz = z - s * n; if (s < 0) g.quad(m, [x + a, y0, zz], [x + b, y0, zz], [x + b, y1, zz], [x + a, y1, zz], c, uv); else g.quad(m, [x + b, y0, zz], [x + a, y0, zz], [x + a, y1, zz], [x + b, y1, zz], c, uv); }; f(-1.1, 1.05, 1.1, 2.5, 0.02, 'lit', col('#8f9c8c')); f(-1.1, 1.05, 1.1, 2.5, 0.06, 'grille', col('#d9d4c6'), bars(1, 2)); g.box('concrete', x - 1.25, 0.9, Math.min(z, z - s * 0.4), x + 1.25, 1.02, Math.max(z, z - s * 0.4), maroon); }
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -5.4 + i * 3.2, z = s * 7.98; const f = (a: number, y0: number, b: number, y1: number, n: number, m: Mat, c: THREE.Color, uv: Parameters<GeoBuilder['quad']>[6] = 0.35) => { const zz = z - s * n; if (s < 0) g.quad(m, [x + a, y0, zz], [x + b, y0, zz], [x + b, y1, zz], [x + a, y1, zz], c, uv); else g.quad(m, [x + b, y0, zz], [x + a, y0, zz], [x + a, y1, zz], [x + b, y1, zz], c, uv); }; /* somebody's desk behind every window */ f(-1.1, 1.05, 1.1, 2.5, 0.02, 'pane', new THREE.Color(2.2 / 4, 1.45 / 4, i === 1 ? 0.35 : 0.95), { u0: 300 + i * 2 + s + 0.002, v0: 0, u1: 300 + i * 2 + s + 0.998, v1: 1 }); f(-1.1, 1.05, 1.1, 2.5, 0.06, 'grille', col('#d9d4c6'), bars(1, 2)); g.box('concrete', x - 1.25, 0.9, Math.min(z, z - s * 0.4), x + 1.25, 1.02, Math.max(z, z - s * 0.4), maroon); }
   // footbridge
   const step = 0.36, n = 13, run = 0.62, T = P + n * step, dz = 60 + n * run; for (const x0 of [-16.5, -41]) { for (let i = 0; i < n; i++) g.box('concrete', x0, P + i * step, 60 + i * run, x0 + 4, P + (i + 1) * step, 60 + (i + 1) * run + 0.02, grey, 0.4, ''); for (const x of [x0 - 0.08, x0 + 4.02]) { g.quad('grille', [x, P + 0.3, 60], [x, T + 0.1, dz], [x, T + 1.2, dz], [x, P + 1.3, 60], steel, bars(1, 7)); } }
   g.box('concrete', -42, T - 0.35, dz, -11.5, T, dz + 3.4, grey, 0.3, ''); for (const [a, b, z] of [[-42, -11.5, dz + 3.45], [-36.8, -16.7, dz - 0.05]]) g.quad('grille', [a, T, z], [b, T, z], [b, T + 1.15, z], [a, T + 1.15, z], steel, bars(1, (b - a) / 1.1)); for (const x of [-41.8, -34.4, -19.6, -11.7]) for (const z of [dz + 0.1, dz + 3.3]) g.box('metal', x - 0.12, z < dz + 1 && x > -36 && x < -17 ? 0 : 0, z - 0.12, x + 0.12, T + 3, z + 0.12, maroon); g.box('tin', -42.4, T + 3, dz - 0.4, -11.1, T + 3.12, dz + 3.8, col('#a9b7b9'), 0.35, '');

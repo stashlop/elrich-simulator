@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Assets } from '../assets/Assets';
 import { Rng } from '../../../shared/rng';
 import { grain, GRAIN } from './grain';
+import { wetness } from './materials';
 
 /** Wear, stains, litter and posters: one sheet of 8 by 8 pictures laid over streets and walls. The upper half is painted by scripts/make-textures.py, the posters are drawn here. */
 export const DECAL = { manhole: [0, 1], cover: [2], grate: [3], crack: [4, 5, 6, 7], oil: [8, 9], ring: [10], paan: [11], run: [12, 13], rust: [14], damp: [15], brick: [16, 17, 18, 19], leaves: [20, 21], litter: [22, 23], shade: [24], blob: [25], grit: [26], tyres: [27], patch: [28, 29, 30, 31], poster: [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43], stencil: [48, 49, 50, 51], bay: [52, 53, 54, 55] } as const;
@@ -24,5 +25,5 @@ export function decalSheet(a: Assets): THREE.MeshStandardMaterial {
   const map = a.sheet(new Promise(done => { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0); done(c); }; im.onerror = () => { console.error('[assets] failed', im.src); done(c); }; im.src = '/assets/textures/decals_diff.webp'; }));
   const nor = a.texture('decals_nor.webp'), m = new THREE.MeshStandardMaterial({ map, normalMap: nor, normalScale: new THREE.Vector2(1.2, 1.2), vertexColors: true, roughness: 0.88, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // the relief only covers the upper half of the sheet; iron catches the light more than dirt does
-  m.onBeforeCompile = s => { s.uniforms.uNz = grain; s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvNormalMapUv=vec2(uv.x,max(uv.y*2.-1.,.002));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GRAIN}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vMapUv.y>.875&&vMapUv.x<.5)roughnessFactor=.55;'); }; m.customProgramCacheKey = () => 'decal'; return m;
+  m.onBeforeCompile = s => { s.uniforms.uNz = grain; s.uniforms.uWet = wetness; s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvNormalMapUv=vec2(uv.x,max(uv.y*2.-1.,.002));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet;${GRAIN}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.-.36*uWet;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vMapUv.y>.875&&vMapUv.x<.5)roughnessFactor=.55;roughnessFactor*=1.-.4*uWet;'); }; m.customProgramCacheKey = () => 'decal'; return m;
 }
