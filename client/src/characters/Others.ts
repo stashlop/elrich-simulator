@@ -3,13 +3,15 @@ import { ANIM } from '../../../shared/constants';
 import type { Look } from '../../../shared/types';
 import type { Assets } from '../assets/Assets';
 import { Kit } from '../world/GeoBuilder';
+import { GRAIN, grain } from '../world/grain';
+import { coarse } from '../world/materials';
 import { Avatar } from './Avatar';
 
 const LOOK: Look = { who: 0, skin: 0, hair: 0, hairColor: '#060505', top: 0, topColor: '#cfccc2', topAccent: '#b9b5a8', pattern: 9, bottom: 2, bottomColor: '#cfccc2', shoeColor: '#3b2a1e', beard: 0, glasses: 0, bag: false, build: 0 };
 const kept = new WeakMap<THREE.Material, THREE.Material>();
-/** The same material with a few more lines of colour, worked out from the place on the resting body. */
-function touched(m: THREE.Material, key: string, glsl: string) {
-  let q = kept.get(m); if (!q) { const src = m as THREE.MeshStandardMaterial, c = src.clone(); c.onBeforeCompile = (s, r) => { src.onBeforeCompile(s, r); const had = s.vertexShader.includes('attribute vec3 rest'); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${had ? '' : 'attribute vec3 rest;'}varying vec3 vRest;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <color_fragment>', '#include <color_fragment>\n' + glsl); }; const k = key + src.customProgramCacheKey(); c.customProgramCacheKey = () => k; kept.set(m, q = c); } return q;
+/** The same material with a few more lines of colour, worked out from the place on the resting body. With `relief` they read the noise sheet too, and the height they leave in `tall` (metres) shapes the surface. */
+function touched(m: THREE.Material, key: string, glsl: string, relief = false) {
+  let q = kept.get(m); if (!q) { const src = m as THREE.MeshStandardMaterial, c = src.clone(); c.onBeforeCompile = (s, r) => { src.onBeforeCompile(s, r); const had = s.vertexShader.includes('attribute vec3 rest'); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${had ? '' : 'attribute vec3 rest;'}varying vec3 vRest;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + (relief ? GRAIN : '')).replace('#include <color_fragment>', '#include <color_fragment>\n' + glsl); if (relief) { s.uniforms.uNz = grain; if (!coarse.bare) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumped(normal,-vViewPosition,tall);'); } }; const k = key + src.customProgramCacheKey(); c.customProgramCacheKey = () => relief ? k + coarse.bare : k; kept.set(m, q = c); } return q;
 }
 
 /** A wet lock of hair: flat, and drawn out to a point. */
@@ -37,7 +39,16 @@ export class Lady extends Avatar {
   }
 }
 
-const PLASTER = 'float n=sin(vRest.x*61.+sin(vRest.y*37.)*2.6)*sin(vRest.y*53.+sin(vRest.z*41.)*2.),crack=smoothstep(.965,1.,1.-abs(sin(vRest.x*23.+sin(vRest.y*17.)*2.4+sin(vRest.y*61.)*.5+vRest.z*19.))); diffuseColor.rgb*=(.84+.16*n)*(1.-.88*crack); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.075,.06),smoothstep(.5,0.,vRest.y)*.6);';
+/** Old plaster over a clay core: folds where a wet sheet was laid on, a net of cracks, pieces that fell off, damp from below. `brow` is the height of its eyebrows. */
+const PLASTER = (brow: number) => { const f = (v: number) => v.toFixed(3); return `vec3 fn=abs(cross(dFdx(vRest),dFdy(vRest)));vec2 rp=fn.y>fn.x+fn.z?vRest.xz:fn.x>fn.z?vRest.zy:vRest.xy;vec4 s1=nz(rp*1.55),s2=nz(rp*4.3+s1.rb*.12),s3=nz(rp*.62+.31);float mm=.5*length(vec2(length(dFdx(vRest)),length(dFdy(vRest)))),cloth=1.-smoothstep(${f(brow - 0.2)},${f(brow - 0.15)},vRest.y);
+  // around the left eye a whole piece of the face is missing
+  float gone=1.-length((vRest.xy-vec2(.036,${f(brow - 0.012)}))/vec2(.034,.046))+(s2.r-.5)*.7;gone=vRest.z>.02?gone*.16:-1.;
+  float fall=max(s3.b*.72+s1.r*.28-.79,gone),lost=smoothstep(0.,.012+mm*1.6,fall),rim=smoothstep(-.03,-.004,fall)*(1.-lost);
+  float w=.0032*smoothstep(.22,.85,s3.r+rim*.5),line=(1.-smoothstep(w*.35,w+max(mm*1.5,.0009),s1.a*.045))*smoothstep(.0002,.0012,w),thin=(1.-smoothstep(.0004,.0012+mm,s2.a*.016))*smoothstep(.55,.8,s3.g+s3.b*.4-.2)*.6,crack=max(line,thin)*(1.-lost);
+  float damp=smoothstep(.62,.0,vRest.y+(s3.r-.5)*.5),run=smoothstep(.6,.95,nz(vec2(rp.x*5.,rp.y*.22)).r)*.3;
+  diffuseColor.rgb*=(.78+.3*s1.b+.05*s2.g)*(1.-run*cloth);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.93,.74),smoothstep(.45,.9,s3.g));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.062,.045)*(.6+.8*s2.g),damp*.8);
+  diffuseColor.rgb*=1.+rim*.35;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.046,.036)*(.5+.9*s2.b),lost);diffuseColor.rgb*=1.-.9*crack;
+  float sag=rp.x*34.+sin(rp.y*9.+rp.x*7.)*1.7+(s3.r-.5)*5.,tall=-.0032*crack-.0042*lost+.0022*s1.b+.0009*s2.b*(1.+lost)+.0005*s2.g+cloth*(1.-lost)*(.0045*sin(sag)+.0022*sin(sag*1.9+rp.y*16.+1.3));`; };
 const POSES: [number, number][] = [[ANIM.idle, 0.4], [ANIM.creep, 0.5], [ANIM.interact, 0.55], [ANIM.creep, 1.3], [ANIM.grab, 0.42], [ANIM.talk, 1.1]];
 let plaster: THREE.Material | null = null, hollow: THREE.Material | null = null;
 
@@ -45,7 +56,7 @@ let plaster: THREE.Material | null = null, hollow: THREE.Material | null = null;
 export class Still extends Avatar {
   rage = 0; private at = new THREE.Vector3(1e9, 0, 0); private pose = 0;
   constructor(a: Assets) {
-    super(a, { ...LOOK, hair: 1, top: 1, topColor: '#a8a296' }, { face: 41 }); plaster ??= touched(new THREE.MeshStandardMaterial({ color: '#9d978a', roughness: 0.94 }), 'plaster', PLASTER); hollow ??= new THREE.MeshBasicMaterial({ color: '#000000' });
+    super(a, { ...LOOK, hair: 1, top: 1, topColor: '#a8a296' }, { face: 41 }); plaster ??= touched(new THREE.MeshStandardMaterial({ color: '#9d978a', roughness: 0.94 }), 'plaster', PLASTER(this.brow.y), true); hollow ??= new THREE.MeshBasicMaterial({ color: '#000000' });
     for (const m of this.meshes) { m.material = m.name === 'Eyes' ? hollow : plaster; if (/^Brow/.test(m.name)) m.visible = false; } this.root.scale.set(1.05, 1.08, 1.05); this.strike();
   }
   override detail(_on: boolean) { for (const m of this.meshes) if (/^Brow/.test(m.name)) m.visible = false; }

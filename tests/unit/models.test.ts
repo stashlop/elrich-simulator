@@ -18,6 +18,13 @@ test('every food stall has its own board, stays on its plot and is light enough'
   }
   assert.equal(boards.size, KINDS.length);
 });
+test('stalls get simpler in two steps, and only show fronts that face outwards', () => {
+  for (const k of KINDS) for (const twin of ['', '2']) {
+    const [near, far, last] = ['', '~', '~~'].map(v => shape(stall(`stall_${k}${twin}${v}`, M)[0].geometry)); assert.ok(last.n < 2100 && last.n < far.n * 0.5, `${k} at the end of the street still has ${last.n} triangles`); for (const a of ['x', 'y', 'z'] as const) assert.ok(Math.abs(near.b.max[a] - last.b.max[a]) < 0.25 && Math.abs(near.b.min[a] - last.b.min[a]) < 0.25, `${k} changes its size with the distance`);
+    for (const v of ['', '~', '~~']) { const g = stall(`stall_${k}${twin}${v}`, M)[0].geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index!, p = [0, 1, 2].map(() => new THREE.Vector3()), q = new THREE.Vector3(), e = new THREE.Vector3(); let wrong = 0, n = 0; for (let i = 0; i < N.count; i++) assert.ok(q.fromBufferAttribute(N, i).length() > 0.5, `${k}${v}: a corner that faces nowhere`);
+      for (let i = 0; i < I.count; i += 3) { p.forEach((c, j) => c.fromBufferAttribute(P, I.getX(i + j))); q.subVectors(p[1], p[0]).cross(e.subVectors(p[2], p[0])); if (q.length() < 1e-9) continue; n++; let d = 0; for (let j = 0; j < 3; j++) d += e.fromBufferAttribute(N, I.getX(i + j)).dot(q); if (d < 0) wrong++; } assert.ok(wrong < n * [0.015, 0.025, 0.04][v.length], `${k}${v}: ${wrong} of ${n} triangles face the wrong way`); }
+  }
+});
 test('nothing on the painted sheet covers anything else', () => {
   const all: [string, { u0: number; v0: number; u1: number; v1: number }][] = []; for (const [k, v] of Object.entries(PAINTED)) if ('u0' in v) all.push([k, v as never]); else for (const [q, c] of Object.entries(v)) all.push([k + ' ' + q, c as never]);
   for (const [n, a] of all) { assert.ok(a.u0 >= 0 && a.v0 >= 0 && a.u1 <= 1 && a.v1 <= 1, n); assert.ok(!(WHITE[0] > a.u0 && WHITE[0] < a.u1 && WHITE[1] > a.v0 && WHITE[1] < a.v1), n + ' covers the white spot'); for (const [m, b] of all) if (m !== n) assert.ok(a.u1 <= b.u0 || b.u1 <= a.u0 || a.v1 <= b.v0 || b.v1 <= a.v0, `${n} and ${m} overlap`); }

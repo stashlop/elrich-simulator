@@ -44,7 +44,7 @@ export class PropLibrary {
   /** The dark that gathers under a vehicle. */
   private shade(k: string): Part { const [l, w] = FOOT[k], u = decalUV(DECAL.blob[0]), g = new THREE.PlaneGeometry(l, w).rotateX(-HP).translate(0, 0.036, 0), n = g.attributes.uv, c = new Float32Array(n.count * 3).fill(1); for (let i = 0; i < n.count; i++) n.setXY(i, n.getX(i) ? u.u1 : u.u0, n.getY(i) ? u.v1 : u.v0); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return { geometry: g, material: this.mats.decal }; }
   private make(k: string): Part[] {
-    if (isStall(k)) return stall(k, this.mats.craft); if (isPiece(k)) return piece(k, this.mats.craft); if (isVehicle(k)) return [...vehicle(k), this.shade(k.replace('~', ''))]; const light = k.endsWith('~'); if (light) k = k.slice(0, -1);
+    if (isStall(k)) return stall(k, this.mats.stall); if (isPiece(k)) return piece(k, this.mats.craft); if (isVehicle(k)) return [...vehicle(k), this.shade(k.replace('~', ''))]; const light = k.endsWith('~'); if (light) k = k.slice(0, -1);
     switch (k) {
       case 'covered_car': return this.glb(k, 4.4);
       case 'tree0': case 'tree1': case 'tree2': case 'tree3': return tree(this.a, +k[4], light); case 'palm': return palm(this.a, light);

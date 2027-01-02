@@ -9,7 +9,7 @@ import { craftMaterial } from './craft';
 import { paintStreet } from './paintings';
 import { paintWares } from './wares';
 
-export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'roof' | 'tile' | 'wood' | 'flat' | 'gloss' | 'metal' | 'cloth' | 'glass' | 'pane' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint' | 'decal' | 'mark' | 'glow' | 'craft';
+export type Mat = 'asphalt' | 'lane' | 'paver' | 'dirt' | 'grass' | 'concrete' | 'plasterA' | 'plasterB' | 'plasterC' | 'moss' | 'brick' | 'shutter' | 'tin' | 'roof' | 'tile' | 'wood' | 'flat' | 'gloss' | 'metal' | 'cloth' | 'glass' | 'pane' | 'sign' | 'goods' | 'grille' | 'lit' | 'paint' | 'decal' | 'mark' | 'glow' | 'craft' | 'stall';
 
 const NOISE = /* glsl */`
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -123,7 +123,7 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
   /** Scanned surface with colour, relief, roughness and shade in its joints. */
   const pbr = (n: string, o: THREE.MeshStandardMaterialParameters = {}, skin: Skin = {}, ns = 1) => weather(new THREE.MeshStandardMaterial({ map: a.texture(n + '_diff.webp', { srgb: true }), normalMap: a.texture(n + '_nor.webp'), roughnessMap: a.texture(n + '_arm.webp'), roughness: 1, metalness: 0, vertexColors: true, normalScale: new THREE.Vector2(ns, ns), ...o }), { arm: true, ...skin });
   const acg = (n: string, skin: Skin, ns = 1) => weather(new THREE.MeshStandardMaterial({ map: a.texture(n + '_diff.webp', { srgb: true }), normalMap: a.texture(n + '_nor.webp'), roughnessMap: a.texture(n + '_rough.webp'), roughness: 1, metalness: 0, vertexColors: true, normalScale: new THREE.Vector2(ns, ns) }), skin);
-  const sign = a.sheet(makeSignAtlas(a.fine ? 4096 : 2048)), goods = a.sheet(paintWares(a.fine ? 4096 : 2048)), grille = makeGrille(), stuff = decalSheet(a);
+  const sign = a.sheet(makeSignAtlas(a.fine ? 4096 : 2048)), goods = a.sheet(paintWares(a.fine ? 4096 : 2048)), grille = makeGrille(), stuff = decalSheet(a), street = a.sheet(paintStreet(a.fine ? 2048 : 1024));
   return {
     asphalt: acg('Asphalt026C', { dirt: 0.34, ground: true, road: true }), lane: pbr('worn_asphalt', {}, { dirt: 0.35, ground: true, road: true }), paver: pbr('brick_pavement_02', {}, { dirt: 0.4, ground: true }), dirt: pbr('dirt', {}, { ground: true }), grass: pbr('sparse_grass', {}, { ground: true }), tile: pbr('concrete_pavement', {}, { dirt: 0.35, ground: true }),
     concrete: acg('Concrete034', { dirt: 0.42, bump: 0.0011 }, 1.2), plasterA: pbr('plastered_wall', {}, { dirt: 0.2, wall: true }, 0.8), plasterB: pbr('painted_plaster_wall', {}, { dirt: 0.2, wall: true }, 0.8), plasterC: pbr('blue_plaster_weathered', {}, { dirt: 0.2, wall: true }, 0.9), moss: pbr('worn_mossy_plasterwall', {}, { dirt: 0.2, wall: true }), brick: pbr('red_brick_03', {}, { dirt: 0.35 }, 1.2), roof: pbr('roof_07', {}, { dirt: 0.3 }, 1.2),
@@ -133,7 +133,7 @@ export function makeMaterials(a: Assets): Record<Mat, THREE.MeshStandardMaterial
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMapIntensity: 2 }), pane: paneMaterial(),
     sign: weather(new THREE.MeshStandardMaterial({ map: sign, color: '#c9c2b4', emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.6, vertexColors: true }), 0.4), goods: new THREE.MeshStandardMaterial({ map: goods, color: '#a9a398', emissiveMap: goods, emissive: 0xffddaa, emissiveIntensity: 0.22, roughness: 0.8, vertexColors: true }),
     grille: weather(new THREE.MeshStandardMaterial({ map: grille, alphaTest: 0.45, roughness: 0.55, metalness: 0.4, vertexColors: true, side: THREE.DoubleSide }), { dirt: 0.3, metal: true }), lit: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.5 }),
-    decal: stuff, mark: markMaterial(), glow: glowMaterial() as unknown as THREE.MeshStandardMaterial, craft: craftMaterial(a.sheet(paintStreet(a.fine ? 2048 : 1024))),
+    decal: stuff, mark: markMaterial(), glow: glowMaterial() as unknown as THREE.MeshStandardMaterial, craft: craftMaterial(street), stall: craftMaterial(street, true),
   };
 }
 /** Road paint, rubbed away by traffic until the tar shows through. */
