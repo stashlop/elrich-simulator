@@ -78,6 +78,8 @@ export const PROP_BOX: Record<string, [number, number, number]> = { // length(x 
   bench: [1.3, 0.55, 0.48], utility: [0.9, 0.55, 1.4], bricks: [1.8, 1.0, 0.95], pipe: [2.6, 1.3, 1.25], handcart: [2.2, 1.2, 0.95], signal: [0.26, 0.26, 4.5], bushes: [2.4, 1.3, 1.1], chairs: [0.6, 0.6, 0.8], signboard: [2.4, 0.2, 3], shrine: [1.8, 1.8, 2.6], swings: [3.4, 1.6, 2.3], slide: [3.6, 0.9, 1.9], pot: [0.4, 0.4, 0.5],
 };
 const SEE_THROUGH = new Set(['lamp', 'pole', 'tree', 'palm', 'bench', 'scooter', 'scooter_b', 'motorcycle', 'signal', 'chairs', 'signboard', 'pot', 'handcart', 'swings', 'slide']);
+/** What the small things without a collider cover on the ground: x0, z0, x1, z1 from their middle. */
+const LOOSE: Record<string, [number, number, number, number]> = { chairs: [-0.3, -0.31, 1.14, 0.68], pot: [-0.4, -0.35, 0.41, 0.39], trash: [-0.32, -0.28, 0.32, 0.28], boxes: [-0.28, -0.21, 0.8, 0.4], gas: [-0.21, -0.2, 0.21, 0.2], planter: [-0.94, -0.36, 0.8, 0.42] };
 const NO_COLLIDE = new Set(['chairs', 'pot', 'trash', 'boxes', 'bushes_deco', 'gas', 'planter']);
 
 export class World {
@@ -95,7 +97,7 @@ export class World {
 
   constructor(seed = WORLD_SEED) {
     this.rng = new Rng(seed);
-    this.makeRoads(); this.makeStation(); this.makeBlocks(); this.makeStreetFurniture(); this.makeShrines();
+    this.makeRoads(); this.makeStation(); this.makeBlocks(); this.makeStreetFurniture(); this.makeShrines(); this.tidy();
     this.boxes.forEach((b, i) => this.index(b, i)); this.seen = new Uint32Array(this.boxes.length); this.shot = new Uint32Array(this.boxes.length);
   }
 
@@ -338,6 +340,13 @@ export class World {
     for (let k = 0, t = 0; k < n && t < 60; t++) { const kind = r.pick(kinds), x = r.range(x0 + 2, x1 - 2), z = r.range(z0 + 1.5, z1 - 1.5), d = PROP_BOX[kind]; const ox = x, oz = z + d[1] / 2 + 0.75; if (!this.free(ox, oz, 0.45, 0.4)) continue; if (this.prop(kind, x, z, 0)) { this.hide(kind, L[kind], x, z, ox, oz); k++; } }
   }
 
+  /** Small things without a collider were put down without looking: what stands in a wall is moved out of it, and what stands in something else goes. The dice are thrown by now, so the rest of the town stays as it is. */
+  private tidy() {
+    const gone = new Set<Prop>(), R = [1, 0, -1, 0]; const foot = (k: string, r: number, x: number, z: number) => { const [a, b, c, d] = LOOSE[k], cs = R[((Math.round(r / (Math.PI / 2)) % 4) + 4) % 4], sn = R[((Math.round(r / (Math.PI / 2)) + 3) % 4 + 4) % 4], X = [a * cs + b * sn, c * cs + d * sn], Z = [b * cs - a * sn, d * cs - c * sn]; return { x0: x + Math.min(...X), x1: x + Math.max(...X), z0: z + Math.min(...Z), z1: z + Math.max(...Z) }; };
+    const open = (p: Prop, x: number, z: number) => { const f = foot(p.k, p.r, x, z), m = 0.04; if (this.boxes.some(b => b.y0 < 0.9 && b.y1 > 0.06 && b.x1 > f.x0 - m && b.x0 < f.x1 + m && b.z1 > f.z0 - m && b.z0 < f.z1 + m)) return false; return !this.props.some(o => { if (o === p || gone.has(o) || !LOOSE[o.k] || Math.abs(o.x - x) > 3 || Math.abs(o.z - z) > 3) return false; const g = foot(o.k, o.r, o.x, o.z); return g.x1 > f.x0 && g.x0 < f.x1 && g.z1 > f.z0 && g.z0 < f.z1; }); };
+    for (const p of this.props) { if (!LOOSE[p.k] || open(p, p.x, p.z)) continue; let ok = false; for (let d = 0.1; d < 2.2 && !ok; d += 0.1) for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) if (open(p, p.x + a * d, p.z + b * d)) { p.x += a * d; p.z += b * d; ok = true; break; } if (!ok) gone.add(p); }
+    if (gone.size) this.props = this.props.filter(p => !gone.has(p));
+  }
   /** Placed last, wherever there is room next to a road, so that nothing else in the town moves. They face the road, or away from it where a wall stands in between. */
   private makeShrines() {
     for (const [x, z] of [[134, 143], [300, -85], [400, -14], [470, 85], [612, 13], [700, -84], [812, 12], [908, -12], [1012, -82], [1096, 12], [1168, -84], [1196, 66]]) {
