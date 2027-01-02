@@ -21,6 +21,16 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.8
+
+- **People move like people.** Walking, running, sneaking, strafing and turning on the spot are new. Feet stay where they are put down instead of sliding, and runners no longer bounce.
+- **The town lights itself.** Street lamps, shop windows, food stalls and the station halls really light the street and throw shadows. Your torch brightens the walls around what it shines on.
+- **Honest surfaces.** Dry roads and concrete look dry, painted walls crumble, and windows no longer blind you.
+- **Cars see you.** At night they brake, steer around you and honk instead of driving through you. They are solid, so look before you cross. The signals blink amber after midnight, and nobody waits at an empty crossing any more.
+- **People on the pavement watch their step.** They walk around stalls, scooters, posts and each other, and no longer jump sideways at corners.
+- **A tidy town.** Boxes, bins, chairs and plant pots do not stand in walls any more, and stall owners stand behind their counter.
+- **Play with the same version.** Because cars behave differently, 2.8 cannot join older versions. The game says so and asks to update.
+
 ## What's new in 2.7
 
 - **Six new food stalls.** Sugarcane juice with its iron press, chai, vada pav, paan, fruit and vegetables. Each has its own painted boards, goods and light.
@@ -503,7 +513,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.7.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.8.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 

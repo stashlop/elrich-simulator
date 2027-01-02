@@ -1,5 +1,5 @@
 /** Raised whenever the town or the messages change, so an old download is told to update instead of misbehaving. */
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 /** How many play in one room, how many more can watch them, and up to how many bots fill a team: the fifth seat is for a person. */
 export const SEATS = 5, SPECTATORS = 4, CREW = 4;
 export const TICK_RATE = 30;
