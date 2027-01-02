@@ -128,3 +128,23 @@ Pictures packed on the graphics card, shops with their own goods, new rust, poth
 - **Speed without a graphics card:** on Very low a picture takes as long as before, give or take the 5 % this measurement is unsure of. On High it takes about 10 % longer, for the sharper picture and the finer cloth and rust. Such computers start on Very low by themselves.
 - **Windows:** the finished program passed from the Steam folder and after installing it, in [this run](https://github.com/stashlop/elrich-simulator/actions/runs/53197656373). That machine has no graphics card, so its pictures stayed unpacked.
 - **Not tested:** the speed on a real graphics card. Packed pictures are made to be read faster there, and sharpening costs a little. Nobody has measured either in this game.
+
+## Added in version 2.7
+
+New food stalls, animals, street objects and lost things, a cracked plaster man, and litter that looks like litter. Tested on 2 January 2027 on the same Linux computer. The rules of the game did not change, so 2.5, 2.6 and 2.7 can play together.
+
+- **Unit tests:** 267 of 267 pass, five of them new. They check that every new object stays on its plot and light enough, that it becomes simpler with the distance without changing its outline, and that every side that can be seen faces outwards.
+- **Browser tests:** all seventeen pass. Two needed a second try. In the spectator test a tap on an imitated phone was not seen in time while several other browsers were running; on its own the test passed three times out of three. The solo test plays a whole match with bots, and this one took longer than the 400 seconds it had been given; with more time it passed.
+- **Speed without a graphics card,** time for one picture, both versions drawn in turns in the same places. This measurement is unsure by about 1 %, and another program on the computer can add a little more:
+
+  | Place | Very low, 2.6 | Very low, 2.7 | High, 2.6 | High, 2.7 |
+  |---|---|---|---|---|
+  | In front of a juice stall | 50 ms | 49 ms | 466 ms | 504 ms |
+  | Market | 79 ms | 69 ms | 496 ms | 493 ms |
+  | Street with many stalls | 82 ms | 77 ms | 513 ms | 500 ms |
+  | Bus stop | 53 ms | 52 ms | | |
+  | Courtyard with plants | 45 ms | 43 ms | | |
+
+  The first build of 2.7 was up to 15 % slower than 2.6. The stalls now draw only the outside of things, are drawn before what stands behind them, and have a third, much simpler version for the end of the street.
+- **An old fault repaired.** On High and Ultra, wet roads were missing from what water and puddles mirror, and the browser reported an error for it. That was already so in 2.6.
+- **Not tested:** the speed on a real graphics card, and a real phone. The new models were looked at on Very low, Low, Medium and High, in the night and in the monsoon.
