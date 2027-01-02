@@ -24,7 +24,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 ## What's new in 2.8
 
 - **People move like people.** Walking, running, sneaking, strafing and turning on the spot are new. Feet stay where they are put down instead of sliding, and runners no longer bounce.
-- **The town lights itself.** Street lamps, shop windows, food stalls and the station halls really light the street and throw shadows. Your torch brightens the walls around what it shines on.
+- **The town lights itself.** From Medium upwards, shops, food stalls and the station halls really light the street, and street lamps throw shadows. Your torch brightens the walls around what it shines on. On phones and at the two lowest settings, people and animals get a soft shadow under their feet instead.
 - **Honest surfaces.** Dry roads and concrete look dry, painted walls crumble, and windows no longer blind you.
 - **Cars see you.** At night they brake, steer around you and honk instead of driving through you. They are solid, so look before you cross. The signals blink amber after midnight, and nobody waits at an empty crossing any more.
 - **People on the pavement watch their step.** They walk around stalls, scooters, posts and each other, and no longer jump sideways at corners.

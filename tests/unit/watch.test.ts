@@ -26,6 +26,11 @@ test('a spectator can come in while a match runs, drop out, and come back to the
   r.tick(); r.tick(); assert.ok(last('w', 'snap').eye); r.disconnect('w'); assert.equal(r.match!.watchers.length, 0); assert.equal(rooms.findByToken('token-w')?.member.id, 'w'); sent.length = 0; r.reconnect(r.watchers[0]); assert.equal(last('w', 'start').watch, true);
   r.disconnect('w'); r.watchers[0].leftAt -= 61_000; rooms.cleanup(); assert.equal(r.watchers.length, 0, 'after a minute the place is free again');
 });
+test('a spectator whose connection breaks goes on watching the same player, and can still go to the next one', () => {
+  const { r, last } = setup(['a', 'b', 'c']); r.bench(who('w')); play(r); r.tick(); r.tick(); const next = () => { r.match!.action('w', { a: 'next', x: 1 }); r.tick(); r.tick(); return last('w', 'snap').eye; }, first = last('w', 'snap').eye, second = next(); assert.notEqual(second, first);
+  r.disconnect('w'); r.reconnect(r.watchers[0]); r.tick(); r.tick(); assert.equal(last('w', 'snap').eye, second, 'not back to the first player'); const third = next(); assert.ok(third !== first && third !== second);
+  r.disconnect('w'); r.disconnect(third); r.reconnect(r.watchers[0]); r.tick(); r.tick(); assert.notEqual(last('w', 'snap').eye, third, 'unless that player is gone, too');
+});
 test('spectators are not left behind when all the players leave after a match', () => {
   const { r, names } = setup(['a', 'b']); r.bench(who('w')); play(r); r.match!.over = true; r.phase = 'results'; r.remove('a'); assert.equal(r.phase, 'results'); r.remove('b'); assert.equal(r.phase, 'lobby'); assert.ok(!r.dead); r.seat('w', true); assert.equal(names(r.humans), 'w'); assert.ok(r.humans[0].host);
 });

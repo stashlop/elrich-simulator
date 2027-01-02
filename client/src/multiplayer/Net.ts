@@ -47,7 +47,8 @@ export class Net {
   host(id: string) { this.s.emit('host', id); }
   lobbyAgain() { this.s.emit('backToLobby'); }
   input(c: { seq: number; b: number; yaw: number }[]) { if (this.status === 'online') this.s.emit('input', c); }
-  action(a: Parameters<ClientToServer['action']>[0]) { if (this.status === 'online') this.s.emit('action', a); }
+  /** What somebody does in a match is over when the connection is back. Only whom they want to watch still counts then. */
+  action(a: Parameters<ClientToServer['action']>[0]) { const go = () => void this.s.emit('action', a); if (this.status === 'online') go(); else if (a.a === 'next') this.said.set('next', { at: performance.now(), send: go }); }
   chat(i: number) { if (this.status === 'online') this.s.emit('chat', i); }
   talk(d: Uint8Array) { if (this.status === 'online') this.s.emit('talk', d); }
   lines(ids: string[]) { if (this.status === 'online') this.s.emit('lines', ids); }

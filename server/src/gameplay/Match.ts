@@ -73,8 +73,9 @@ export class Match {
     if (role !== 'elrich') for (const l of this.locations) say({ k: 'location', loc: role === 'tracker' && !watch ? { ...l, ...this.tracker.clues(l) } : l }); if (this.lost.found) say({ k: 'found', by: this.lost.leader?.name ?? '' }); this.bikes.forEach((_, i) => say(this.bikeAt(i, id)));
   }
   /** Somebody comes to watch, or comes back to it. */
-  admit(id: string) { let w = this.watchers.find(q => q.id === id); if (!w) this.watchers.push(w = { id, of: '' }); this.follow(w); this.brief(id, this.friends[0].role, false, true); this.clues.show(w); }
-  dismiss(id: string) { const i = this.watchers.findIndex(q => q.id === id); if (i >= 0) this.watchers.splice(i, 1); }
+  /** Whom somebody watched when their connection broke: they go on there when they are back. */ private before = new Map<string, string>();
+  admit(id: string) { let w = this.watchers.find(q => q.id === id); if (!w) this.watchers.push(w = { id, of: this.before.get(id) ?? '' }); this.follow(w); this.brief(id, this.friends[0].role, false, true); this.clues.show(w); }
+  dismiss(id: string) { const i = this.watchers.findIndex(q => q.id === id); if (i >= 0) this.before.set(id, this.watchers.splice(i, 1)[0].of); }
   /** Whom somebody without a body looks at. Once that player has been taken or is gone, it is somebody else, people before bots. */
   private follow(w: { of: string }): MPlayer { const f = this.get(w.of), ok = (q: MPlayer) => q.connected && q.st.down < 2; if (f && ok(f)) return f; const n = this.friends.find(q => ok(q) && !q.bot) ?? this.friends.find(ok) ?? f ?? this.friends[0]; w.of = n.id; return n; }
   private turn(w: { of: string }, step: number) { const L = this.friends.filter(q => q.connected && q.st.down < 2); if (!L.length) return; const i = L.findIndex(q => q.id === w.of); w.of = L[i < 0 ? 0 : (i + step + L.length) % L.length].id; }
