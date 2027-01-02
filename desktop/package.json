@@ -28,6 +28,7 @@
       "preload.cjs",
       "args.cjs",
       "log.cjs",
+      "keep.cjs",
       "steam.cjs",
       "steam.json",
       "app/**/*"

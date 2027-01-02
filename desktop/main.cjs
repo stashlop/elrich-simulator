@@ -1,7 +1,7 @@
 // The Windows app: the game's files and a game server on this PC, shown in a window of their own.
 const { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, utilityProcess } = require('electron');
 const fs = require('node:fs'), net = require('node:net'), os = require('node:os'), path = require('node:path');
-const steamworks = require('./steam.cjs'), { read } = require('./args.cjs');
+const steamworks = require('./steam.cjs'), { read } = require('./args.cjs'), keep = require('./keep.cjs');
 
 const ONLINE = process.env.ELRICH_SERVER || 'https://elrich-simulator.onrender.com', PORT = 8787, DOWNLOAD = 'https://github.com/stashlop/elrich-simulator/releases/latest/download/Elrich-Simulator-Setup.exe', TITLE = 'Elrich Simulator', MIN = { width: 900, height: 600 };
 if (process.env.ELRICH_DATA) app.setPath('userData', path.resolve(process.env.ELRICH_DATA)); // tests keep out of the player's own files
@@ -11,8 +11,7 @@ let win = null, server = null, lan = null, port = 0, closing = false, invited = 
 app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (process.env.ELRICH_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.ELRICH_DEBUG_PORT);
 
-/** Written beside the old one and then renamed: a power cut leaves the old file, never half a new one. */
-const write = (f, t) => { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.new', t); fs.renameSync(f + '.new', f); } catch (e) { log('could not save', path.basename(f), e); } }, load = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+const write = (f, t) => keep.write(f, t, log), load = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 /** This PC's address on the home network, preferring real adapters over virtual ones. */
 function address() { const l = Object.entries(os.networkInterfaces()).flatMap(([n, a]) => (a || []).filter(i => i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map(i => ({ n, ip: i.address }))); const real = l.filter(i => !/vethernet|virtual|vmware|wsl|docker|hyper-v/i.test(i.n)), home = real.find(i => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(i.ip)); return (home || real[0] || l[0])?.ip || null; }
 const free = (p, host) => new Promise(r => { const s = net.createServer().once('error', () => r(0)).once('listening', () => { const n = s.address().port; s.close(() => r(n)); }).listen(p, host); });
@@ -59,6 +58,6 @@ else {
     on('host', v => { if (busy) return; busy = true; open(!!v).catch(fail).finally(() => { busy = false; }); }); on('quit', () => app.quit()); on('full', v => win.setFullScreen(!!v)); on('is-full', (_v, e) => { e.returnValue = win.isFullScreen(); }); on('logs', () => void shell.openPath(LOGS));
     on('info', (_v, e) => { e.returnValue = { lan, online: ONLINE, save: load(SAVE), steam: steam.on, version: app.getVersion() }; }); on('keep', t => { if (t.length < 200_000) write(SAVE, t); }); on('ready', () => { if (invited) win.webContents.send('join', invited); invited = null; }); on('now', s => steam.now(s)); on('won', l => steam.won(l));
     app.whenReady().then(() => { Menu.setApplicationMenu(null); const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write']); /* the microphone for voice chat, never the camera */ session.defaultSession.setPermissionRequestHandler((_w, p, cb, d) => cb(ok.has(p) || (p === 'media' && !!d.mediaTypes?.length && d.mediaTypes.every(t => t === 'audio')))); return open(false); }).then(() => log('window open, server on port', String(port), JSON.stringify(app.getGPUFeatureStatus().webgl2 ?? app.getGPUFeatureStatus().webgl))).catch(fail);
-    app.on('before-quit', () => { closing = true; server?.kill(); }); app.on('will-quit', () => log('closed')); app.on('window-all-closed', () => app.quit());
+    app.on('before-quit', () => { closing = true; server?.kill(); }); app.on('will-quit', () => { keep.flush(); log('closed'); }); app.on('window-all-closed', () => app.quit());
   }
 }
