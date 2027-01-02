@@ -8,6 +8,7 @@ import type { AudioEngine, Loop } from '../audio/AudioEngine';
 import { Avatar } from '../characters/Avatar';
 import { Ghost } from '../characters/Ghost';
 import { Crowd } from '../characters/Crowd';
+import { Soles } from '../characters/Soles';
 import { FACES, resolveLook, ROLE_LOOK } from '../characters/looks';
 import { City } from '../world/City';
 import { Dust } from '../world/dust';
@@ -26,11 +27,11 @@ import { prefs, savePrefs } from './prefs';
 
 /** The one persistent 3D world. Menu, lobby and match are just different cameras and actors on it. */
 export class Stage {
-  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly flood = new Flood(); readonly amps: Ambience; private lamps; left = 1;
+  readonly engine: Engine; readonly world = new World(); readonly amb = new Ambient(this.world); readonly mats; readonly lib: PropLibrary; readonly city: City; readonly traffic: Traffic; readonly crowd: Crowd; readonly dogs: StandDogs; readonly dust = new Dust(); readonly flood = new Flood(); private soles = new Soles(this.world); readonly amps: Ambience; private lamps; left = 1;
   readonly gpu: Gpu; /** A weak card the game has not met on this computer before. */ readonly newGpu: boolean;
   constructor(canvas: HTMLCanvasElement, readonly assets: Assets, readonly audio: AudioEngine) {
     this.engine = new Engine(canvas, assets); this.gpu = gpuOf(this.engine.renderer.getContext()); const first = firstQuality(this.gpu, prefs, handheld); if (first) savePrefs(first); this.newGpu = !!first?.gpuTold; assets.meet(this.engine.renderer, this.gpu.power !== 'none' || new URLSearchParams(location.search).has('press') /* tests only */, prefs.quality !== 'lowest' && prefs.quality !== 'low'); this.engine.setQuality(prefs.quality); this.engine.autoScale = prefs.autoQuality; this.mats = makeMaterials(assets); this.lib = new PropLibrary(assets, this.mats); this.city = new City(this.world, this.mats, this.lib);
-    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.flood.mesh, this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.engine.street.solid = (x, z, r) => this.city.solid(x, z, r); this.engine.reach = (p, d) => Math.min(d.y < -0.01 ? p.y / -d.y : 40, 40 * this.world.raycast(p.x, p.y, p.z, p.x + d.x * 40, p.y + d.y * 40, p.z + d.z * 40, false)); this.amps = new Ambience(this); this.quality();
+    this.traffic = new Traffic(this.amb, this.lib, this.mats as unknown as Record<string, THREE.Material>, assets); this.crowd = new Crowd(assets, this.amb); this.dogs = new StandDogs(assets, audio); this.engine.scene.add(this.soles.mesh, this.flood.mesh, this.dust.root, this.dogs.root, this.city.root, this.traffic.root, this.crowd.root); this.lamps = this.world.props.filter(p => p.k === 'lamp'); this.engine.street.solid = (x, z, r) => this.city.solid(x, z, r); this.engine.reach = (p, d) => Math.min(d.y < -0.01 ? p.y / -d.y : 40, 40 * this.world.raycast(p.x, p.y, p.z, p.x + d.x * 40, p.y + d.y * 40, p.z + d.z * 40, false)); this.amps = new Ambience(this); this.quality();
   }
   /** Looking down from the air, the whole town has to be there. */ high = false;
   quality() { const q = this.engine.quality; this.dust.detail({ lowest: 180, low: 500, medium: 1500, high: 1500, ultra: 1500 }[q]); this.city.nearR = { ultra: 120, high: 92, medium: 74, low: 52, lowest: 38 }[q]; this.city.farR = { ultra: 360, high: 270, medium: 220, low: 160, lowest: 130 }[q]; this.city.grass.radius = { ultra: 30, high: 21, medium: 13, low: 0, lowest: 0 }[q]; if (this.traffic.night) this.city.farR = Math.min(this.city.farR, 190); if (this.high) this.city.farR = { ultra: 1500, high: 1300, medium: 800, low: 450, lowest: 320 }[q]; this.crowd.max = { ultra: 30, high: 22, medium: 16, low: 10, lowest: 5 }[q]; }
@@ -48,7 +49,7 @@ export class Stage {
   tread(x: number, z: number): [name: string, rate: number, gain: number] { const k = groundAt(this.world, x, z, RURAL_X), wet = this.engine.time === 'monsoon' && !roofed(x, z); return wet ? ['wet', k === 'earth' ? 0.8 : 1, 1] : k === 'earth' ? ['grit', 0.9, 1] : k === 'tile' ? ['step', 1.14, 1.15] : ['step', 1, 1]; }
   /** Streams everything around a point before revealing it. */
   async settle(x: number, z: number, onP: (p: number) => void = () => {}) { let first = 0; for (let i = 0; i < 400; i++) { this.city.sight.around(x, 1.65, z); const l = this.city.update(x, z, 3); first ||= Math.max(1, l); onP(1 - l / first); if (!l) return; if (i % 2) await new Promise(r => setTimeout(r)); } }
-  render(dt: number) { const e = this.engine; this.dust.update(dt, e.camera, this.traffic.list, e.time, e.hand, e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360))); e.render(dt); }
+  render(dt: number) { const e = this.engine; this.soles.update(!e.street.shaded, e.camera.position, [e.scene, this.crowd.root, this.dogs.root]); this.dust.update(dt, e.camera, this.traffic.list, e.time, e.hand, e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360))); e.render(dt); }
   avatar(role: RoleId | null, look: Look, slot = 0) { const l = resolveLook(role, look, slot); return new Avatar(this.assets, l, { face: FACES[l.who] }); }
 }
 

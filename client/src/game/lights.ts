@@ -21,7 +21,7 @@ const HIGH = 7.2, landing = (reach: number, hit: number) => reach + Math.min(0.4
  * of the work: their part of a shadow is drawn once for every lamp and kept, and only what moves is drawn over a copy of it from then on.
  */
 export class Lights {
-  readonly lamps: THREE.SpotLight[] = []; readonly fronts: THREE.SpotLight[] = []; private at: Slot<Post>[] = []; private by: Slot<Front>[] = []; private last = 0; private turn = 0; private other = 0; private shaded = false; private walls: { l: THREE.SpotLight; key: number; stale: boolean }[] = [];
+  readonly lamps: THREE.SpotLight[] = []; readonly fronts: THREE.SpotLight[] = []; private at: Slot<Post>[] = []; private by: Slot<Front>[] = []; private last = 0; private turn = 0; private other = 0; /** Whether street lamps throw shadows at this setting. */ shaded = false; private walls: { l: THREE.SpotLight; key: number; stale: boolean }[] = [];
   /** The stage says which houses stand near a lamp. */ solid: (x: number, z: number, r: number) => THREE.Object3D[] = () => [];
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, /** How many lamps may throw shadows at most: every one of them needs room in the shaders. */ private most: number) {
     for (let i = 0; i < 5; i++) { const l = new THREE.SpotLight('#ffd49a', 0, landing(22, HIGH), 1.05, 0.7, 1.4), s = l.shadow; s.bias = -0.0012; s.normalBias = 0.035; s.radius = 2.2; s.camera.near = 0.55; /* below its own head */ s.autoUpdate = false; l.visible = false; scene.add(l, l.target); this.lamps.push(l); this.at.push({ l: null, k: 0 });

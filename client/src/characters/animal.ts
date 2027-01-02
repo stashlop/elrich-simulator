@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Assets } from '../assets/Assets';
 import { furMaterial, nightEye } from './fur';
+import { sole } from './Soles';
 
 /** Skips the skeleton maths of anyone who is not being drawn. Their pose catches up as soon as they are visible again. */
 export function restful<T extends THREE.Object3D>(o: T): T { const go = o.updateMatrixWorld; o.updateMatrixWorld = function (force?: boolean) { if (this.visible) go.call(this, force); }; return o; }
@@ -22,5 +23,5 @@ export function makeAnimal(a: Assets, k: string, len: number, clip: RegExp, coat
   }
   const f = len / s.len; o.scale.multiplyScalar(f); o.position.multiplyScalar(f); o.position.y -= s.floor * f;
   o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; const eyes = (m.material as THREE.Material).name === 'eyes'; m.material = eyes ? nightEye(k === 'cat') : furMaterial(k, coat, len / 2); m.castShadow = !eyes; m.receiveShadow = true; m.frustumCulled = false; });
-  return { obj, mix, idle, find };
+  sole(obj, len * 1.3, len * 0.66); return { obj, mix, idle, find };
 }
