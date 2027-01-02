@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { relaxStance } from '../animations/clips';
+import { gaits } from '../animations/gait';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -29,7 +30,7 @@ export class Assets {
     const model = async (n: string) => { try { this.models.set(n, await this.gl.loadAsync(BASE + 'models/' + n + '.glb')); await this.small(this.models.get(n)!); } catch (e) { console.error('[assets] model', n, e); } };
     await Promise.all([...PROPS, 'people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].map(model).concat([this.gl.loadAsync(BASE + 'animations/humanoid.glb').then(g => { this.clips = g.animations; }), this.hdri(sky).then(() => {})]));
     if (!['people_m', 'people_f', 'people_m_lod', 'people_f_lod', 'heads'].every(n => this.models.has(n)) || !this.clips.length) throw new Error('Character files did not load. Check your connection and reload.');
-    relaxStance(this.clips, this.models.get('people_m')!.scene);
+    const rest = this.models.get('people_m')!.scene; relaxStance(this.clips, rest); this.clips.push(...gaits(rest, this.clips));
   }
   texture(file: string, opts: { srgb?: boolean; repeat?: boolean } = {}): THREE.Texture {
     const k = file + (opts.srgb ? 's' : ''); let t = this.tex.get(k);
