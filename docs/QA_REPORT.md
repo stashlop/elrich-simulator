@@ -165,7 +165,7 @@ New movement for everybody in the town, real lamp light, drier surfaces, cars an
 | 13 boxes, bins and plant pots stood in walls or in each other | The same | They are moved to free ground, or left out where there is none |
 | A spectator whose connection broke was sent back to the first player, and a tap on “Next player” in those seconds was lost | The server forgot whom they watched, and the game threw the tap away | The server remembers it, and the tap is sent once the connection is back |
 | On phones and at the two lowest settings people and animals seemed to float | Only objects had a soft shadow under them there | People and animals have one, too |
-| Dark squares on the paving in front of the station | Tar patches for roads were also put on stone | Only on tar |
+| Dark squares on the paving in front of the station | Tar patches for roads were also put on stone, and damp stains made for walls, which end in a hard edge, were laid flat | Tar lies only on tar. What lies on the ground has soft edges, and the program refuses wall stains there |
 | The victory sound played after leaving a match | It was started late and not called off | Called off |
 | After an error in a match, bots and roles stayed in the lobby | The room was not cleaned up | It goes back to a clean lobby |
 
