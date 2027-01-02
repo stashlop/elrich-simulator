@@ -95,7 +95,7 @@ A picture at 60 frames per second leaves 16.7 ms. The numbers are the middle val
 - Voice chat goes through the game server when a network allows no direct line. That works, but adds delay. [Voice chat behind strict networks](../README.md#voice-chat-behind-strict-networks) says how to avoid it.
 - The free server sleeps at night (India time) and needs about a minute to wake up.
 - The installer is not signed, so Windows warns about it, and Smart App Control refuses it. A certificate costs money every year. Steam does not need one.
-- Version 2.5 cannot play together with older versions. The game says so and asks to update.
+- Version 2.8 cannot play together with older versions. The game says so and asks to update.
 - With fewer than four pictures per second a player walks more slowly than the others. Four copies of the game on one PC without a graphics card can get there; one copy at the lowest quality drew about 30 on the Linux computer.
 - Photos stay on the PC they were taken on.
 - One of the tools that build the installer has a known hole of medium severity (`minimatch`, only a slow-down). It is not part of the game that players get.
@@ -149,3 +149,69 @@ New food stalls, animals, street objects and lost things, a cracked plaster man,
 - **An old fault repaired.** On High and Ultra, wet roads were missing from what water and puddles mirror, and the browser reported an error for it. That was already so in 2.6.
 - **Windows:** the finished program passed from the Steam folder and after installing it, in [this run](https://github.com/stashlop/elrich-simulator/actions/runs/53250698076). In [the run before](https://github.com/stashlop/elrich-simulator/actions/runs/53249650575) the changed settings had not reached the save file after 30 seconds. The log of that run does not say why. The likely reason is that another program had the file open at that moment, and the game tried only once. It now tries for five seconds and once more when it ends, and the test says what it found in the file.
 - **Not tested:** the speed on a real graphics card, and a real phone. The new models were looked at on Very low, Low, Medium and High, in the night and in the monsoon.
+
+## Added in version 2.8
+
+New movement for everybody in the town, real lamp light, drier surfaces, cars and passers-by that watch where they go, and a list of repaired faults. The models of the people are the same as in 2.7. Tested on 2 January 2027 on the same Linux computer. Cars behave differently now, so 2.8 does not play together with older versions.
+
+### Faults that were found and repaired
+
+| What was wrong | Why | Now |
+|---|---|---|
+| Cars drove through players, and all traffic stood still for ten seconds of every 26 | Traffic only followed the clock and never looked at people, and it obeyed red lights that nobody else did at midnight | The server lets cars brake, steer around people and honk. Cars are solid. Signals blink amber |
+| Passers-by walked through scooters, stalls and posts, and jumped 45 cm sideways at corners | Their path was a straight line along the pavement | Their way around everything is worked out once, in steps of half a metre |
+| Feet slid over the ground | Animations ran at a fixed speed, whatever the speed of the body | Steps follow the ground, and a foot that stands stays where it is |
+| Stall owners, a waiting person and some animals stood inside walls, pillars, stalls or parked cars | They were placed without looking at what stood there | They stand beside it |
+| 13 boxes, bins and plant pots stood in walls or in each other | The same | They are moved to free ground, or left out where there is none |
+| A spectator whose connection broke was sent back to the first player, and a tap on “Next player” in those seconds was lost | The server forgot whom they watched, and the game threw the tap away | The server remembers it, and the tap is sent once the connection is back |
+| On phones and at the two lowest settings people and animals seemed to float | Only objects had a soft shadow under them there | People and animals have one, too |
+| Dark squares on the paving in front of the station | Tar patches for roads were also put on stone | Only on tar |
+| The victory sound played after leaving a match | It was started late and not called off | Called off |
+| After an error in a match, bots and roles stayed in the lobby | The room was not cleaned up | It goes back to a clean lobby |
+
+### How far feet slide
+
+In centimetres per second while the foot is on the ground:
+
+| | 2.7 | 2.8 |
+|---|---|---|
+| Walking | 37 | 1 |
+| Jogging | 71 | 11 |
+| Sprinting | 203 | 13 |
+| Walking sideways | 95 | 1 |
+| Walking backwards | 84 | 2 |
+| Crouching | 106 | 1 |
+| The anomaly, creeping | 251 | 10 |
+| Turning on the spot | 21 | 1 |
+
+### Tests
+
+- **Unit tests:** 281 of 281 pass, twelve of them new. They check that cars drive around people and wait at a closed road, that nobody can stand inside a car, that two players see the same car swerve at the same place, that passers-by walk around what stands in their way and turn corners without a jump, that a standing foot stays where it is, that ground shadows lie on the ground, and that a spectator finds their way back after a lost connection.
+- **Looked for by program, once:** every place in the town where an object, an animal or a stall owner stood in something else, and 54 million steps on foot next to moving cars, without anybody getting stuck.
+- **Browser tests:** all nineteen pass on the finished build, among them matches in all three modes, a whole match alone with bots, five people talking to each other, a spectator on a phone, lost connections, every menu at twelve window sizes, and a walk through the town. Three needed another go, and none of them because of the game. The screens test met a phone call that rang behind the open settings of a small window, which it now allows for. The voice test ran out of time next to another test and passed alone. And one had been started without the address of the server.
+- **The spectator test that needed a second try in 2.7** failed here again, this time on its own. The busy computer was only half the reason: the connection of the imitated phone broke for a moment, and then the two faults from the table above were in the way. Now the test cuts the connection on purpose.
+- **Windows:** the finished program passed from the Steam folder and after installing it, in [this run](https://github.com/stashlop/elrich-simulator/actions/runs/53288065164). One run before it stopped at a unit test for the new movement that failed once in 28 tries: it looked at a single moment, and people who stand shift a foot now and then. It watches one and a half seconds now, and passed with 282 different people in a row.
+- **Memory:** six matches one after the other in the same browser window, in all three modes, on Very low and again on High. On Very low the memory in use went from 38.0 MB after the first to 39.6 MB after the sixth, on High from 41.2 to 42.6 MB. Pictures, drawing programs and event listeners stayed the same, and so did the shapes from the second match on. No sign of a leak.
+- **Server:** one step of a match takes 0.30 ms, of which the new traffic is 0.10 ms. The server has 33 ms for it.
+
+### Speed without a graphics card
+
+Time for one picture at 640 by 360, both versions drawn in turns in the same places:
+
+| Place | Very low, 2.7 | 2.8 | Low, 2.7 | 2.8 | Medium, 2.7 | 2.8 | High, 2.7 | 2.8 |
+|---|---|---|---|---|---|---|---|---|
+| Station | 55 ms | 54 ms | 128 ms | 137 ms | 317 ms | 355 ms | 353 ms | 442 ms |
+| Station Road | 60 ms | 63 ms | | | 442 ms | 496 ms | 516 ms | 627 ms |
+| Market | 63 ms | 62 ms | 189 ms | 198 ms | 424 ms | 532 ms | 530 ms | 642 ms |
+| Lane | 58 ms | 57 ms | | | | | | |
+| Level crossing | 63 ms | 61 ms | | | | | | |
+
+**The lamp light has its price.** From Medium upwards a picture takes 12 to 25 % longer on such a computer, because the lamps really light the street and throw shadows. Bounced light, lamp shadows and shop light cost about the same each. Low takes 5 to 7 % longer. Very low, which computers without a good graphics card get by themselves, is as fast as before. “Lower quality automatically” still steps in when the picture gets slow.
+
+The numbers for Station Road on High are the middle of two runs, 20 and 23 % longer. A run before them had shown 46 %, which did not happen again.
+
+### Not tested
+
+- The speed on a real graphics card, and a real phone. Phones were imitated in the browser.
+- Voice chat with real people and microphones in different homes. The tests use an artificial microphone.
+- Windows does not know who made the installer, because it is not signed. It shows a warning the first time.
