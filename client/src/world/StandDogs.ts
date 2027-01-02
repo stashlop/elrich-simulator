@@ -11,9 +11,9 @@ interface Dog { obj: THREE.Group; mix: THREE.AnimationMixer; idle: THREE.Animati
 export class StandDogs {
   readonly root = new THREE.Group(); private dogs: Dog[] = [];
   constructor(a: Assets, private audio: AudioEngine) {
-    const at: [string, number, number, number, number, number][] = [['dog_a', -3.9, 3.3, 7.3, 0, 0.92], ['dog_b', 5.4, 3.1, 8.9, 3.1, 1.12], ['dog_a', 1.7, 5.6, 11.3, 5.6, 0.8]];
-    for (const [k, x, z, every, shift, rate] of at) {
-      const m = makeAnimal(a, k, 0.98, /(^|\|)Idle$/); if (!m) continue; const { obj: w, mix, idle } = m, bark = m.find(/(^|\|)Attack$/); w.position.set(BUS_STAND.x + x, 0, BUS_STAND.z + z); bark.play().setEffectiveWeight(0); bark.timeScale = 1.5; mix.update(shift); this.root.add(w); this.dogs.push({ obj: w, mix, idle, bark, every, shift, on: false, rate });
+    const at: [string, number, number, number, number, number, number][] = [['dog_a', -3.9, 3.3, 7.3, 0, 0.92, 0], ['dog_b', 5.4, 3.1, 8.9, 3.1, 1.12, 2], ['dog_a', 1.7, 5.6, 11.3, 5.6, 0.8, 1]];
+    for (const [k, x, z, every, shift, rate, coat] of at) {
+      const m = makeAnimal(a, k, 0.98, /(^|\|)Idle$/, coat); if (!m) continue; const { obj: w, mix, idle } = m, bark = m.find(/(^|\|)Attack$/); w.position.set(BUS_STAND.x + x, 0, BUS_STAND.z + z); bark.play().setEffectiveWeight(0); bark.timeScale = 1.5; mix.update(shift); this.root.add(w); this.dogs.push({ obj: w, mix, idle, bark, every, shift, on: false, rate });
     }
   }
   update(t: number, dt: number, x: number, z: number, sight: Sight) {

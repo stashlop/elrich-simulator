@@ -44,7 +44,7 @@ async function optimise(src, dst, target, tex = 512, error = 0.03) {
   await doc.transform(prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [tex, tex], quality: 82 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   await io.write(dst, doc); const B = doc.getRoot().listScenes()[0]; console.log(path.basename(dst), size(dst), before + '->' + count(), doc.getRoot().listAnimations().map(a => a.getName()).join(','));
 }
-const budget = { street_lamp_01: 1500, covered_car: 4000, concrete_road_barrier: 700, exterior_aircon_unit: 180, potted_plant_04: 320, plastic_crate_01: 180, wooden_crate_02: 220, plastic_monobloc_chair_01: 900, shrub_02: 2600, metal_trash_can: 1200 };
+const budget = { street_lamp_01: 1500, covered_car: 4000, concrete_road_barrier: 700, exterior_aircon_unit: 180, potted_plant_04: 320, plastic_crate_01: 180, wooden_crate_02: 220, plastic_monobloc_chair_01: 900, metal_trash_can: 1200 };
 async function props() { for (const a of POLY_HAVEN_MODELS) await optimise(path.join(CACHE, `haven/${a}/${a}.gltf`), `${OUT}/models/${a}.glb`, budget[a] || 1000, a === 'covered_car' ? 1024 : 512, budget[a] < 400 ? 0.2 : 0.03).catch(e => console.log(a, e.message)); }
 async function pizza() { for (const n of Object.keys(POLY_PIZZA)) { const f = path.join(CACHE, `pizza/${n}.glb`); if (fs.existsSync(f)) await optimise(f, `${OUT}/models/${n}.glb`, /tree|bush/.test(n) ? 2200 : 4500).catch(e => console.log(n, e.message)); else console.log('missing', n); } }
 async function textures() {

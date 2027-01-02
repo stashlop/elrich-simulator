@@ -140,6 +140,43 @@ def frond():
     C, A = a[..., :3].copy(), a[..., 3]; idx = nd.distance_transform_edt(A <= 0.5, return_distances=False, return_indices=True); C = C[idx[0], idx[1]]; print('cover', round(float((A > 0.5).mean()), 2)); save('frond_diff.webp', np.dstack([C, A]), 88)
 
 
+def litter(seed, what):
+    """A stretch of street about 1.2 m wide with rubbish on it, `what` says how much of each. Drawn four times as large, in centimetres, and every piece is creased."""
+    S = CELL * 4; K = S / 120; C = np.zeros((S, S, 3)); A = np.zeros((S, S)); H = np.zeros((S, S)); r = np.random.default_rng(seed); ink = ['#a3271f', '#1f4f86', '#c98a1c', '#2f6f42', '#6c2f6b', '#b8501f']
+    edge = lambda d: smooth(0.12, -0.12, d)  # cm outside the outline
+    box = lambda x, y, w, h: np.maximum(np.abs(x) - w / 2, np.abs(y) - h / 2)
+    for kind, count in what.items():
+        for _ in range(count):
+            size = dict(leaf=6, bag=21, news=23, packet=13, cup=8, ball=5, sachet=5, cap=3, butt=4, straw=11)[kind]; n = int(size * K); m = (n + 8) / S; cx, cy = (np.clip(r.normal(0.5, 0.2, 2), m, 1 - m) * S).astype(int); t = r.uniform(0, 2 * np.pi); gy, gx = np.mgrid[-n:n, -n:n] / K; x = gx * np.cos(t) + gy * np.sin(t); y = gy * np.cos(t) - gx * np.sin(t)
+            q = int(r.integers(1, 1 << 20)); wob = lambda c, k=0: noise(2 * n, 2 * n, c, c, 4, 0.5, seed=q + k) - 0.5
+            def crease(k, deep):  # flat facets with a light and a dark side, and the folds between them
+                d1, d2, who = cells(2 * n, 2 * n, k, k, q); f = smooth(0.0, 0.16, d2 - d1); return (1 - deep) + deep * (0.45 + 1.1 * who) * (0.72 + 0.28 * f), who * 0.7 + 0.3 * f
+            pick = lambda: rgb(ink[r.integers(0, len(ink))]); h = 0.35
+            if kind == 'leaf':
+                L, w = r.uniform(2.2, 3.6), r.uniform(0.8, 1.3); px = x + y * y * r.uniform(-0.08, 0.08); d = np.abs(px) - w * np.cos(np.clip(y / L, -1, 1) * np.pi / 2) ** 0.8; d = np.where(np.abs(y) > L, 1, d); a = np.maximum(edge(d), edge(np.maximum(np.abs(px) - 0.1, np.maximum(-y, y - L * 1.4)))); c = mix(rgb(['#6b5227', '#8a6a2f', '#4f3d20', '#5d6a2c', '#77542a'][r.integers(0, 5)]) * r.uniform(0.6, 1), rgb('#2f2413'), (np.abs(px) < 0.1)[..., None] * 0.7)
+            elif kind == 'bag':  # a thin carrier bag, flat on the ground with its two handles
+                h = smooth(0.0, 0.16, np.abs(wob(3, 3))) * 0.6 + smooth(0.0, 0.2, np.abs(wob(6, 4))) * 0.4; f = 0.5 + 0.55 * h; px, py = x + wob(3) * 5, y + wob(3, 1) * 5; d = np.maximum(box(px, py, 22, 27), -box(px, py + 12, 8, 13)); a = edge(d) * (0.6 + 0.25 * f); c = mix(rgb(['#b9c3c4', '#3f6f8f', '#8f3b35'][r.integers(0, 3)]), rgb('#dfe3df'), 0.25) * f[..., None]
+            elif kind == 'news':  # half a page of a newspaper: headline, a grey photo and columns
+                f, h = crease(4, 0.3); W, L = 28, 20; d = box(x, y, W, L) + wob(5) * 3.4; a = edge(d); ry = y % 0.9; words = noise(2 * n, 2 * n, 60, 60, 2, 0.5, seed=q + 5) > 0.34; col = np.abs((x + 14) % 7 - 3.5) < 3; text = (ry < 0.46) & words & col & (y > -4); head = (np.abs(y + 7) < 1) & (np.abs(x) < 11.5) & (noise(2 * n, 2 * n, 34, 34, 1, 0.5, seed=q + 6) > 0.3); photo = (np.abs(x - 7) < 6) & (np.abs(y - 1) < 4.4)
+                c = rgb('#b3ab97') * np.ones(x.shape + (3,)); c = mix(c, rgb('#55514a'), text[..., None] * 0.55); c = mix(c, rgb('#25231f'), head[..., None] * 0.85); c = np.where(photo[..., None], mix(rgb('#3c3a36'), rgb('#99948a'), np.clip(wob(4, 7) * 2 + 0.5, 0, 1)[..., None]), c) * (f * (1 - 0.3 * smooth(0.35, 0, np.abs(x + wob(3, 2)))))[..., None]
+            elif kind == 'packet':  # a bag of crisps: pressed seams, a bright band, a badge, torn open so that the foil shows
+                f, h = crease(6, 0.6); W, L = r.uniform(10, 13), r.uniform(14, 18); px, py = x + wob(3) * 2.6, y + wob(3, 1) * 2.6; d = box(px, py, W, L) + 0.25 * np.abs((px * 1.6) % 2 - 1) * (np.abs(py) > L / 2 - 0.6); a = edge(d); base = pick(); band = np.abs(py + np.sin(px * 0.5) * 1.3 - 2.4) < 2; c = np.where(band[..., None], rgb('#d8cfae'), base); badge = np.hypot(px / 1.5, py + 2.6) < 2.1; c = np.where(badge[..., None], rgb('#e2d9bd'), c); c = np.where((np.hypot(px / 1.5, py + 2.6) < 1.5)[..., None], pick(), c)
+                seam = np.abs(py) > L / 2 - 1.1; c = np.where(seam[..., None], c * (0.75 + 0.35 * (np.sin(px * 9) > 0))[..., None], c); torn = py > L / 2 - 3.2 + wob(6, 3) * 5; c = np.where(torn[..., None], rgb('#a9aaa6'), c) * (f * 1.05)[..., None]
+            elif kind == 'cup':  # a paper cup that somebody stepped on
+                f, h = crease(4, 0.4); k = np.clip((y + 4.5) / 9, 0, 1); px = x + wob(3) * 1.3; d = np.maximum(np.abs(px) - mix(2.7, 3.9, k), np.abs(y) - 4.5); mouth = np.hypot(px / 3.9, (y - 4.3) / 1.1); a = np.maximum(edge(d), edge((mouth - 1) * 1.2)); c = rgb('#cfc8b6') * np.ones(x.shape + (3,)); c = np.where((np.abs(y + np.sin(px * 1.4) * 0.5 + 0.4) < 1.3)[..., None], pick(), c); c = np.where((mouth < 1)[..., None], rgb('#dcd5c4'), c); c = np.where((mouth < 0.78)[..., None], rgb('#3b2413'), c) * f[..., None]
+            elif kind == 'ball':  # a sheet of paper, crumpled up
+                f, h = crease(5, 0.75); rr = np.hypot(x, y) / r.uniform(2.6, 3.8) + wob(4) * 0.55; a = edge((rr - 1) * 3); h = h * 0.7 + np.clip(1 - rr, 0, 1); c = rgb(['#c9c2b0', '#b5a98d', '#c4c6c0'][r.integers(0, 3)]) * (f * smooth(1.25, 0.2, rr) * 1.1)[..., None]
+            elif kind == 'sachet':  # a strip of small foil sachets, as every kiosk sells them
+                f, h = crease(4, 0.45); d = box(x + wob(3) * 0.8, y, 3.2, 5.6); a = edge(d); c = np.where((np.abs(y) > 2.2)[..., None], rgb('#b4b2aa') * (0.7 + 0.4 * (np.sin(x * 11) > 0))[..., None], pick()); c = np.where((np.hypot(x, y) < 1)[..., None], rgb('#d9c27a'), c) * f[..., None]
+            elif kind == 'cap': rr = np.hypot(x, y) + 0.08 * np.cos(np.arctan2(y, x) * 21); a = edge(rr - 1.45); c = mix(pick(), rgb('#8d8a84'), smooth(1.0, 1.3, rr)[..., None]); h = 0.5 + 0.5 * smooth(1.45, 1.0, rr)
+            elif kind == 'butt': a = edge(box(x, y, 0.8, 4.2)); c = np.where((y > 0.6)[..., None], rgb('#a8723a'), rgb('#cdc8bb')); c = np.where((y < -1.7)[..., None], rgb('#2a2724'), c)
+            else: a = edge(box(x + 0.02 * y * y, y, 0.6, 19)); c = np.where((np.sin(y * 2.4 + x) > 0)[..., None], rgb('#b33a30'), rgb('#d5d0c4'))
+            dirt = np.clip(0.55 + wob(3, 9) * 1.5, 0, 1) * 0.5; c = np.clip(mix(c * r.uniform(0.66, 0.9), rgb('#4b3f2e') * np.ones(x.shape + (3,)), dirt[..., None]), 0, 1); s = (slice(cy - n, cy + n), slice(cx - n, cx + n)); sh = np.roll(nd.gaussian_filter(a, 4), (3, 4), (0, 1)) * 0.6 * (1 - a)
+            for al, co in ((sh, rgb('#050403')), (a, c)): o = al + A[s] * (1 - al); C[s] = np.where(o[..., None] > 1e-4, (co * al[..., None] + C[s] * (A[s] * (1 - al))[..., None]) / np.maximum(o, 1e-4)[..., None], 0); A[s] = o
+            H[s] = mix(H[s], (0.3 + np.asarray(h) * 0.7) * (0.35 if kind in ('leaf', 'butt', 'straw') else 0.9), a)
+    down = lambda q: q.reshape(CELL, 4, CELL, 4, -1).mean((1, 3)); a = down(A)[..., 0]; return down(C * A[..., None]) / np.maximum(a, 1e-4)[..., None], a, down(H)[..., 0]
+
+
 CELL = 256
 def decals():
     """8 by 8 cells of things that lie on streets and walls. The cell numbers are used by client/src/world/decals.ts."""
@@ -177,18 +214,15 @@ def decals():
     for i in range(4):
         g = ns(230 + i, 3, 6, 0.6); s = rad * (1.0 if i % 2 else 1.15) + (g - 0.5) * 1.35; hole = smooth(0.72, 0.68, s); lip = smooth(0.8, 0.72, s); by, bx = yy // 21, 0; off = (by % 2) * 25; fx = ((xx + off) % 50) / 50.0; fy = (yy % 21) / 21.0; m = np.maximum(smooth(0.06, 0.02, np.minimum(fx, 1 - fx)), smooth(0.12, 0.05, np.minimum(fy, 1 - fy))); idn = np.random.default_rng(240 + i).random((20, 12))[by, ((xx + off) // 50)]
         br = mix(rgb('#7d3a26'), rgb('#a55b3e'), idn[..., None]) * (0.72 + 0.5 * ns(250 + i, 12))[..., None]; br = mix(br, rgb('#8f887c'), np.clip(m + smooth(0.62, 0.8, ns(260 + i, 6)) * 0.8, 0, 1)[..., None]); edge = np.clip(lip - hole, 0, 1); c = mix(br * (0.55 + 0.45 * smooth(0.7, 0.5, s))[..., None], rgb('#a8a296'), edge[..., None]); put(16 + i, c, lip * fade, lip * 0.0 - hole * (1.1 + 0.35 * m) + ns(270 + i, 10) * 0.2 * hole)
-    # 20 to 23: fallen leaves and litter
-    pal = ['#6b5227', '#8a6a2f', '#4f3d20', '#5d6a2c', '#77542a']; lit = ['#c9c2b2', '#a8322a', '#27598c', '#d8a72b', '#dcd8cd', '#3f7a4a']
-    for i in range(4):
-        im = Image.new('RGBA', (CELL * 2, CELL * 2)); r = np.random.default_rng(280 + i); hh = Image.new('L', im.size)
-        for q in range([85, 46, 34, 26][i]):
-            t = Image.new('RGBA', (96, 96)); d = ImageDraw.Draw(t); x, y = np.clip(r.normal(0.5, 0.17, 2), 0.1, 0.9) * CELL * 2; paper = i > 1 and q % 3 == 0
-            if paper:
-                w, h = r.uniform(12, 38), r.uniform(8, 26); base = lit[r.integers(0, 6)]; d.polygon([(48 - w + r.uniform(-6, 6), 48 - h), (48 + w, 48 - h + r.uniform(-6, 6)), (48 + w + r.uniform(-6, 6), 48 + h), (48 - w, 48 + h + r.uniform(-7, 7))], fill=base); d.line([(48 - w * 0.6, 48 - h * 0.5), (48 + w * 0.7, 48 + h * 0.4)], fill='#77706288', width=2)
-                if r.random() < 0.6: d.rectangle([48 - w * 0.6, 48 - h * 0.45, 48 + w * 0.5, 48 + h * 0.1], fill=lit[r.integers(0, 6)] + 'bb')
-            else: c = pal[r.integers(0, 5)]; w = r.uniform(5, 9); L = r.uniform(12, 22); d.polygon([(48, 48 - L), (48 + w, 48 - L * 0.2), (48 + w * 0.6, 48 + L * 0.5), (48, 48 + L), (48 - w * 0.6, 48 + L * 0.5), (48 - w, 48 - L * 0.2)], fill=c); d.line([(48, 48 - L), (48, 48 + L * 1.4)], fill='#2f2413', width=1)
+    # 20, 21: fallen leaves; 22, 23: what people drop
+    pal = ['#6b5227', '#8a6a2f', '#4f3d20', '#5d6a2c', '#77542a']
+    for i in range(2):
+        im = Image.new('RGBA', (CELL * 2, CELL * 2)); r = np.random.default_rng(280 + i)
+        for q in range([85, 46][i]):
+            t = Image.new('RGBA', (96, 96)); d = ImageDraw.Draw(t); x, y = np.clip(r.normal(0.5, 0.17, 2), 0.1, 0.9) * CELL * 2; c = pal[r.integers(0, 5)]; w = r.uniform(5, 9); L = r.uniform(12, 22); d.polygon([(48, 48 - L), (48 + w, 48 - L * 0.2), (48 + w * 0.6, 48 + L * 0.5), (48, 48 + L), (48 - w * 0.6, 48 + L * 0.5), (48 - w, 48 - L * 0.2)], fill=c); d.line([(48, 48 - L), (48, 48 + L * 1.4)], fill='#2f2413', width=1)
             t = t.rotate(r.uniform(0, 360), Image.BICUBIC); a = np.asarray(t).astype(float); a[..., :3] *= r.uniform(0.55, 1.0); t = Image.fromarray(a.astype(np.uint8), 'RGBA'); sh = Image.new('RGBA', (96, 96), (5, 4, 3, 0)); sh.putalpha(t.split()[3].filter(ImageFilter.GaussianBlur(3)).point(lambda p: int(p * 0.55))); im.alpha_composite(sh, (int(x) - 45, int(y) - 44)) if 45 < x < CELL * 2 - 52 and 45 < y < CELL * 2 - 52 else None; im.alpha_composite(t, (int(x) - 48, int(y) - 48)) if 48 < x < CELL * 2 - 49 and 48 < y < CELL * 2 - 49 else None
         a = np.asarray(im.resize((CELL, CELL), Image.LANCZOS)) / 255.0; put(20 + i, a[..., :3], a[..., 3], a[..., 3] * 0.35)
+    put(22, *litter(282, dict(leaf=15, bag=1, news=1, packet=3, cup=2, ball=2, sachet=6, cap=3, butt=8))); put(23, *litter(287, dict(leaf=11, packet=2, news=1, cup=1, ball=2, sachet=4, straw=1, cap=2, butt=6)))
     # 24: soft edge for contact shadows, dark at the top; 25: soft round shadow; 26: gravel and dust along kerbs; 27: tyre marks
     run = (v + 1) / 2; put(24, rgb('#050403'), np.clip(1 - run * 1.04, 0, 1) ** 2.1 * 0.8); put(25, rgb('#050403'), smooth(1, 0.05, rad) ** 1.4 * 0.85)
     d1, _, who = cells(CELL, CELL, 34, 34, 300); peb = smooth(0.42, 0.3, d1) * (who > 0.72); g = ns(301, 4); a = smooth(0.35, 0.75, g + (1 - np.abs(v)) * 0.35 - 0.1); c = mix(rgb('#6d5f4a'), rgb('#9c9079'), who[..., None]); put(26, np.where(peb[..., None] > 0.4, c, rgb('#6b5a43')), (a * 0.42 + peb * smooth(0.3, 0.6, a)) * smooth(1, 0.55, np.abs(v)) * smooth(1, 0.9, np.abs(u)), peb * 0.8)

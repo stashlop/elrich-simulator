@@ -266,13 +266,6 @@
   "url": "https://polyhaven.com/a/wood_planks_dirt"
  },
  {
-  "file": "models/shrub_02.glb",
-  "title": "shrub_02",
-  "by": "Poly Haven",
-  "licence": "CC0 1.0",
-  "url": "https://polyhaven.com/a/shrub_02"
- },
- {
   "file": "models/utility_box_01.glb",
   "title": "utility_box_01",
   "by": "Poly Haven",
@@ -458,7 +451,7 @@
  {
   "file": "models/cat.glb",
   "licence": "CC0 1.0",
-  "url": "https://poly.pizza/m/qKICY6xla2"
+  "url": "https://poly.pizza/m/wcWiuEqwzq"
  },
  {
   "file": "models/tree_a.glb",
@@ -494,11 +487,6 @@
   "file": "models/palm.glb",
   "licence": "CC0 1.0",
   "url": "https://poly.pizza/m/DsrrAYmucG"
- },
- {
-  "file": "models/vending.glb",
-  "licence": "CC-BY 3.0",
-  "url": "https://poly.pizza/m/0CX6wj64Swu"
  },
  {
   "file": "models/heads.glb",

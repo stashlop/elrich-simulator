@@ -29,16 +29,14 @@ Models marked CC BY require attribution. It is given here and on the Credits scr
 | `models/exterior_aircon_unit.glb` | [exterior aircon unit](https://polyhaven.com/a/exterior_aircon_unit) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/concrete_road_barrier.glb` | [concrete road barrier](https://polyhaven.com/a/concrete_road_barrier) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/plastic_crate_01.glb` | [plastic crate 01](https://polyhaven.com/a/plastic_crate_01) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/shrub_02.glb` | [shrub 02](https://polyhaven.com/a/shrub_02) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/utility_box_01.glb` | [utility box 01](https://polyhaven.com/a/utility_box_01) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/small_lpg_tank.glb` | [small lpg tank](https://polyhaven.com/a/small_lpg_tank) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `models/cardboard_box_01.glb` | [cardboard box 01](https://polyhaven.com/a/cardboard_box_01) | Poly Haven | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
 | `animations/humanoid.glb` | [Universal Animation Library 1 & 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html) | Quaternius | CC0 1.0 | Selected clips merged into one file, retargeted, standing poses relaxed in code |
-| `models/dog_a.glb` | [Husky](https://poly.pizza/m/wcWiuEqwzq) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/dog_b.glb` | [Shiba Inu](https://poly.pizza/m/y4wdQpg767) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/cow.glb` | [Cow](https://poly.pizza/m/26zM1outCr) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/cat.glb` | [Cat](https://poly.pizza/m/qKICY6xla2) | Quaternius | CC0 1.0 | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
-| `models/vending.glb` | [Vending Machine](https://poly.pizza/m/0CX6wj64Swu) | Don Carson | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Rescaled, re-centred, simplified, textures resized to WebP, meshopt compressed |
+| `models/dog_a.glb` | [Husky](https://poly.pizza/m/wcWiuEqwzq) | Quaternius | CC0 1.0 | Made leaner, smoothed, new eyes and coat, movements the game does not use left out, meshopt compressed |
+| `models/dog_b.glb` | [Shiba Inu](https://poly.pizza/m/y4wdQpg767) | Quaternius | CC0 1.0 | Made leaner, smoothed, new eyes and coat, movements the game does not use left out, meshopt compressed |
+| `models/cow.glb` | [Cow](https://poly.pizza/m/26zM1outCr) | Quaternius | CC0 1.0 | Reshaped into a zebu cow, smoothed, new eyes and coat, movements the game does not use left out, meshopt compressed |
+| `models/cat.glb` | [Husky](https://poly.pizza/m/wcWiuEqwzq) | Quaternius | CC0 1.0 | Reshaped into a cat, smoothed, new eyes and coat, movements the game does not use left out, meshopt compressed |
 | `models/heads.glb` | [Universal Base Characters [Standard]](https://quaternius.com/packs/universalbasecharacters.html) | Quaternius | CC0 1.0 | Heads only: skin and hair repainted, joined to the new bodies |
 
 ## Textures and skies (`public/assets/`)

@@ -10,11 +10,10 @@ export const CACHE = process.env.ASSET_CACHE || path.join(os.tmpdir(), 'elrich-a
 
 // ---- Poly Pizza (direct GLB CDN; page id -> creator/licence are read from the site's own metadata)
 export const POLY_PIZZA = {
-  dog_a: 'wcWiuEqwzq', dog_b: 'y4wdQpg767', cow: '26zM1outCr', cat: 'qKICY6xla2',
-  vending: '0CX6wj64Swu',
+  dog_a: 'wcWiuEqwzq', dog_b: 'y4wdQpg767', cow: '26zM1outCr',
 };
 export const POLY_HAVEN_MODELS = ['plastic_monobloc_chair_01','wooden_crate_02','street_lamp_01','covered_car','metal_trash_can','painted_wooden_bench',
-  'exterior_aircon_unit','trashbag','concrete_road_barrier','potted_plant_04','plastic_crate_01','small_lpg_tank','utility_box_01','cardboard_box_01','shrub_02'];
+  'exterior_aircon_unit','trashbag','concrete_road_barrier','potted_plant_04','plastic_crate_01','small_lpg_tank','utility_box_01','cardboard_box_01'];
 export const POLY_HAVEN_TEXTURES = ['worn_asphalt','concrete_pavement','plastered_wall','blue_plaster_weathered','painted_plaster_wall',
   'worn_mossy_plasterwall','red_brick_03','painted_metal_shutter','corrugated_iron','dirt','sparse_grass','roof_07','wood_planks_dirt','brick_pavement_02'];
 export const AMBIENTCG = ['Asphalt026C','Concrete034','Fabric048'];

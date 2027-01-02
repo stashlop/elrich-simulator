@@ -21,6 +21,15 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 **Players:** [How it plays](#how-it-plays) · [Start a match](#start-a-match) · [Roles](#roles) · [Controls](#controls) · [Voices](#voices) · [The town](#the-town) · [Install it on a PC](#install-it-on-a-pc)<br>
 **Developers:** [Run it from the source](#run-it-from-the-source) · [Tests](#tests) · [Put it online](#put-it-online) · [Release the Windows app](#release-the-windows-app) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
+## What's new in 2.7
+
+- **Six new food stalls.** Sugarcane juice with its iron press, chai, vada pav, paan, fruit and vegetables. Each has its own painted boards, goods and light.
+- **Real street animals.** Dogs, cats and zebu cows have fur, stripes and patches in thirteen different coats, eyes that shine in the torchlight, and they look around, sniff and eat.
+- **Everything around the houses.** Potted plants, water tanks, drums, satellite dishes, air conditioners, crates, swings, the slide, cricket stumps and the drinks machine at the station are new.
+- **What Elrich lost.** His notebook, bottle, cap, college card, tiffin, shoe and earphones can be recognised at a glance.
+- **Small things.** Posters and a timetable at the bus stops, jute sacks on handcarts, and litter that looks like litter.
+- **Better reflections.** Wet roads no longer vanish from what water and puddles mirror on High and Ultra.
+
 ## What's new in 2.6
 
 - **Every shop sells its own things.** Sweets behind glass, sarees in their folds, medicine, shoes, fish on ice, phones, books: sixteen kinds of shop instead of the same shelves everywhere.
@@ -492,7 +501,7 @@ npx tsx tests/e2e/four-browsers.ts lost test-results https://your-address
 1. Raise `version` in `desktop/package.json` (and in `desktop/package-lock.json`) and push it to `main`.
 2. On GitHub open **Actions > Windows app**, press **Run workflow** and leave the branch on `main`.
 
-GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.6.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
+GitHub runs the tests, builds the installer, makes the tag (such as `app-v2.7.0`) and publishes the release. The website's download button always points to the latest one. A version that is already released is refused. Pushing an `app-v*` tag yourself starts the same build.
 
 To build the .exe on your own PC:
 
@@ -543,6 +552,8 @@ This makes `Steam_Release/`: the program, everything it needs, `README.txt` and 
 - **Phones.** `client/src/game/touch.ts` knows whether somebody plays with their fingers and turns key names into button names, and `client/src/ui/Pad.ts` draws the stick and the buttons, which press the same keys as a keyboard. Phones get half-size textures (`Assets.ts`), a fixed number of dots per picture with smooth edges (`Engine.ts`) and keep the relief in the simpler light (`lite.ts`).
 - **Packed pictures.** `client/src/assets/press.ts` turns each picture into BC7 (colours) or BC5 (relief) in a shader while the game loads, on a small WebGL context of its own. It first packs a test picture and compares; where that fails, and on phones, pictures stay as they are. Without a graphics card it is off, unless the address contains `?press`.
 - **Shops.** `SHOPS` in `client/src/world/signs.ts` holds the names, `SELLS` below it what each one sells, and `client/src/world/wares.ts` paints the shelves.
+- **Stalls and street objects.** `client/src/world/stalls.ts` builds the food stalls, `pieces.ts` the plants, tanks, playgrounds and lost things. Both use the small toolkit in `craft.ts`, which puts a whole object into one mesh, and the painted sheet in `paintings.ts`. Every object has a plainer version for the distance. To add one, give it a name in `piece()` and put it into the list in `tests/unit/models.test.ts`.
+- **Animals.** `scripts/groom-animals.mjs` rounds off the downloaded dogs, cat and cow and gives them eyes; run it again after `scripts/process-assets.mjs`. Their coats are painted by `client/src/characters/fur.ts`.
 - **Very low graphics.** `client/src/world/lite.ts` holds the simpler light, and `firstQuality()` in `client/src/game/gpu.ts` picks the setting for a new PC.
 - **Voices.** The words are `QUICK_CHAT` and `MEDIC_SAYS` in `shared/constants.ts`, the recordings are `public/assets/audio/say_*.ogg`, and `VOICE` in `AudioEngine.ts` says which line uses which file. If you change the words of a line, record it again.
 - **Characters.** There are five (Fringe, Crop, Curls, Cap, Swept), modelled on the friends the game is about: `client/src/characters/looks.ts` holds their outfits. Bodies, faces, hair and clothes are baked from MakeHuman assets by `scripts/people.mjs` (each person is described in `scripts/people-recipe.mjs`), and `scripts/hide-skin.py` then works out in Blender which skin the clothes cover (run it once after each bake); `body.ts` fits them to the skeleton, `wear.ts` holds skin, hair and cloth materials, and `face.ts` does blinking, glances, speech and moods. Each role starts as one of them, Elrich is always Fringe, and any player can pick any of the five under "Outfit" in the lobby.

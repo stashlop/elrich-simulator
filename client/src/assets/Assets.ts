@@ -6,8 +6,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { meanOf, packable, Press, type Pic } from './press';
 
 const BASE = '/assets/', PLAIN: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, halfOf = (i: { width: number; height: number }) => ({ resizeWidth: Math.max(1, i.width >> 1), resizeHeight: Math.max(1, i.height >> 1), resizeQuality: 'high' as const });
-const NONE = new Uint8Array(0), PROPS = ['plastic_monobloc_chair_01', 'wooden_crate_02', 'covered_car', 'metal_trash_can', 'painted_wooden_bench', 'trashbag', 'concrete_road_barrier', 'small_lpg_tank', 'utility_box_01', 'cardboard_box_01', 'shrub_02',
-  'dog_a', 'dog_b', 'cow', 'cat', 'vending'];
+const NONE = new Uint8Array(0), PROPS = ['plastic_monobloc_chair_01', 'wooden_crate_02', 'covered_car', 'metal_trash_can', 'painted_wooden_bench', 'trashbag', 'concrete_road_barrier', 'small_lpg_tank', 'utility_box_01', 'cardboard_box_01',
+  'dog_a', 'dog_b', 'cow', 'cat'];
 /** Strands of hair and the three separate masks of some shoes lose too much when packed. Brows have a shape that cannot be packed. */
 const RAW = /^(hair_|shoe_sneaker|shoe_kicks|brows)/;
 
@@ -68,9 +68,9 @@ export class Assets {
     for (const t of [...this.tex.values(), ...this.sheets]) { t.anisotropy = this.anisotropy; const g = (r.properties.get(t) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!g) continue; r.state.bindTexture(gl.TEXTURE_2D, g); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, this.anisotropy); } r.state.unbindTexture();
   }
   private busy = 0; private queue: (() => Promise<void>)[] = [];
-  /** A few at a time: all of them unpacked at once would need more memory than some phones have. */
   /** Starts a download at once. Only unpacking waits for its turn, because that takes memory: far from the server, four downloads at a time would take many times as long. */
   private file(url: string) { const b = fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }); b.catch(() => {}); /* whoever asks for it hears of the failure */ return () => b; }
+  /** A few at a time: all of them unpacked at once would need more memory than some phones have. */
   private turn(job: () => Promise<void>) { return new Promise<void>((done, fail) => { this.queue.push(() => job().then(done, fail)); this.next(); }); }
   private next() { if (this.busy > 3) return; const job = this.queue.shift(); if (!job) return; this.busy++; void job().finally(() => { this.busy--; this.next(); }); }
   private shrunk(url: string) {

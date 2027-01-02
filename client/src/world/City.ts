@@ -5,7 +5,7 @@ import { Rng } from '../../../shared/rng';
 import { CROSS, CROSS_W, LONG, LONG_W, SIGNALS, FLOOR_H, RURAL_X, type Building, type Prop, type Wall, type World } from '../../../shared/world';
 import { addBuilding, Side, type Extras } from './buildings';
 import { col, GeoBuilder } from './GeoBuilder';
-import { averageColor, type Mat } from './materials';
+import { coarse, averageColor, type Mat } from './materials';
 import type { PropLibrary } from './props';
 import { buildStation } from './station';
 import { board } from './signs';
@@ -14,11 +14,13 @@ import { Sight } from './Sight';
 import { Water } from './water';
 import { Grass } from './Grass';
 import { addDivider, addStreet, addWall, cut } from './street';
+import { pieceFar } from './pieces';
+import { isStall, STALL_FAR } from './stalls';
 import { isTree, TREE_FAR } from './trees';
 
 const CW = 62, X0 = -70, ZC = [-190, -113, -37, 37, 113, 190]; // sector columns (m) and rows
 interface Sector { key: string; ix: number; iz: number; cx: number; cz: number; buildings: Building[]; props: Prop[]; walls: [Wall, Wall][]; near: THREE.Group | null; far: THREE.Group | null; box: [number, number, number, number, number] }
-interface Batch { k: string; m: Float32Array; tint: Float32Array; n: number; size: Size; /** From here on the plain version is enough; 0 for never. */ edge: number; small: boolean; /** The shared meshes it goes into: with shadows, without, and the plain ones. */ into: [string, string, string, string] }
+interface Batch { k: string; m: Float32Array; tint: Float32Array; n: number; size: Size; /** From here on the plain version is enough; 0 for never. */ edge: number; /** Made in great detail: weak computers and phones change to the plain version sooner. */ fine: boolean; small: boolean; /** The shared meshes it goes into: with shadows, without, and the plain ones. */ into: [string, string, string, string] }
 interface Size { r: number; y0: number; y1: number }
 interface Pool { meshes: THREE.InstancedMesh[]; cap: number; n: number; hash: number; last: number }
 type Place = { x: number; y: number; z: number; r: number; s: number; tint?: THREE.Color };
@@ -28,7 +30,7 @@ export class City {
   readonly root = new THREE.Group(); private sectors: Sector[] = []; private job: Sector[] = []; private hideShops = new Map<string, boolean>(); signals: { m: THREE.Mesh; x: number }[] = []; nearR = 92; farR = 270; loaded = 0; readonly sight: Sight; private station: THREE.Group; private sizes = new Map<string, Size>(); private pools = new Map<string, Pool>(); private poolRoot = new THREE.Group(); private cover: Float32Array; readonly water: Water; readonly grass: Grass; /** Flat ground: left out of the mirrored picture, which it is drawn with. */ readonly flat: THREE.Object3D[];
   constructor(readonly world: World, readonly mats: Record<Mat, THREE.MeshStandardMaterial>, readonly lib: PropLibrary) {
     const map = new Map<string, Sector>(); const at = (x: number, z: number) => { const ix = Math.floor((x - X0) / CW); let iz = 0; while (iz < ZC.length - 2 && z > ZC[iz + 1]) iz++; const k = ix + '_' + iz; let s = map.get(k); if (!s) map.set(k, s = { key: k, ix, iz, cx: X0 + (ix + 0.5) * CW, cz: (ZC[iz] + ZC[iz + 1]) / 2, buildings: [], props: [], walls: [], near: null, far: null, box: [0, 0, 0, 0, 0] }); return s; };
-    for (const b of world.buildings) at(b.x, b.z).buildings.push(b); for (const p of world.props) at(p.x, p.z).props.push(p); for (const s of world.stalls) at(s.x, s.z).props.push({ k: 'stall_' + s.kind, x: s.x, z: s.z, r: s.front * Math.PI / 2 });
+    for (const b of world.buildings) at(b.x, b.z).buildings.push(b); for (const p of world.props) at(p.x, p.z).props.push(p); for (const s of world.stalls) at(s.x, s.z).props.push({ k: 'stall_' + s.kind + (Math.round(s.x * 3 + s.z) % 2 ? '2' : ''), x: s.x, z: s.z, r: s.front * Math.PI / 2 });
     for (const w of world.walls) for (const q of cut(w, x => X0 + (Math.floor((x - X0) / CW) + 1) * CW, z => ZC.find((e, i) => i > 0 && i < ZC.length - 1 && e > z) ?? 1e9)) at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2).walls.push([q, w]);
     for (let x = 68; x < 1256; x += CW / 2) for (const z of LONG) at(x, z); // every stretch of road belongs to somebody
     this.sectors = [...map.values()]; this.sight = new Sight(world); this.cover = coverage(world.buildings);
@@ -66,7 +68,7 @@ export class City {
     for (const s of this.sectors) {
       const near = !!s.near?.visible, g = near ? s.near! : s.far?.visible ? s.far : null; if (!g) continue;
       for (const b of g.userData.inst as Batch[]) {
-        const M = b.m, z = b.size, edge = b.edge, at = near && !NO_SHADOW.test(b.k) ? 0 : 2; let p = this.pools.get(b.into[at]), far = edge ? this.pools.get(b.into[at + 1]) : undefined;
+        const M = b.m, z = b.size, edge = coarse.on && b.fine ? b.edge * 0.45 : b.edge, at = near && !NO_SHADOW.test(b.k) ? 0 : 2; let p = this.pools.get(b.into[at]), far = edge ? this.pools.get(b.into[at + 1]) : undefined;
         for (let i = 0; i < b.n; i++) {
           const o = i * 16, x = M[o + 12], y = M[o + 13], q = M[o + 14], sc = M[o + 5]; if (b.small && S.away(x, q) > 60) continue; if (!S.spot(x, q, z.r * sc, y + z.y0 * sc, y + z.y1 * sc)) continue;
           const off = edge > 0 && S.away(x, q) > edge; let into = off ? far : p; if (!into || into.n >= into.cap) { into = this.grow(b.into[at + +off], off ? b.k + '~' : b.k, into); if (off) far = into; else p = into; }
@@ -84,7 +86,7 @@ export class City {
 
   private *assemble(s: Sector, far: boolean): Generator<void, THREE.Group> {
     const g = new GeoBuilder(s.cx, s.cz), group = new THREE.Group(), inst = new Map<string, Place[]>(); group.position.set(s.cx, 0, s.cz);
-    const put = (k: string, x: number, y: number, z: number, r: number, sc = 1, tint?: THREE.Color) => { const l = inst.get(k), p = { x, y, z, r, s: sc, tint }; if (l) l.push(p); else inst.set(k, [p]); };
+    const put = (k: string, x: number, y: number, z: number, r: number, sc = 1, tint?: THREE.Color) => { /* no two doorsteps have the same plants */ if (k === 'pot') k += ['', '2', '3', '2', ''][Math.abs(Math.round(x * 13 + z * 7 + y * 5)) % 5]; const l = inst.get(k), p = { x, y, z, r, s: sc, tint }; if (l) l.push(p); else inst.set(k, [p]); };
     const ex: Extras = { prop: (k, x, y, z, r, sc) => { if (!far || k === 'tank') put(k, x, y, z, r, sc); }, openShop: (b, i) => this.hideShops.has(b.id + '_' + i), covered: (b, f) => this.cover[b.id * 4 + f] };
     for (const b of s.buildings) { addBuilding(g, b, ex, far); if (!far) yield; } for (const [w, whole] of s.walls) addWall(g, w, whole, far); if (!far) yield; addStreet(g, this.world, { x0: s.cx - CW / 2, z0: ZC[s.iz], x1: s.cx + CW / 2, z1: ZC[s.iz + 1] }, s.props, far);
     const SMALL = new Set(['pot', 'gas', 'trash', 'boxes', 'chairs', 'planter', 'bricks', 'drum', 'bin', 'bench', 'crates', 'stumps', 'pipe', 'reeds', 'swings', 'slide']);
@@ -96,7 +98,7 @@ export class City {
     if (far) g.flatten(m => averageColor(this.mats[m])); else yield;
     for (const { mat, geo } of g.pieces()) { if (!far) yield; const m = new THREE.Mesh(geo, this.mats[mat]); m.castShadow = !far && !SHEER.has(mat); m.renderOrder = mat === 'decal' ? 1 : mat === 'glow' ? 3 : 0; m.receiveShadow = true; group.add(m); }
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    const batches: Batch[] = []; for (const [k, l] of inst) { const size = this.size(k), b: Batch = { k, m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length, size, edge: isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : 0, small: size.y1 < 1.3 && size.r < 1.3, into: [`s|${k}`, `s|${k}~`, `f|${k}`, `f|${k}~`] }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.push(b); } group.userData.inst = batches;
+    const batches: Batch[] = []; for (const [k, l] of inst) { const size = this.size(k), b: Batch = { k, m: new Float32Array(l.length * 16), tint: new Float32Array(l.length * 3), n: l.length, size, edge: isVehicle(k) ? FAR : isTree(k) ? TREE_FAR : isStall(k) ? STALL_FAR : pieceFar(k), fine: isStall(k) || pieceFar(k) > 0, small: size.y1 < 1.3 && size.r < 1.3, into: [`s|${k}`, `s|${k}~`, `f|${k}`, `f|${k}~`] }; l.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(p.s, p.s, p.s)).toArray(b.m, i * 16); (p.tint ?? CAR_COL[0]).toArray(b.tint, i * 3); }); batches.push(b); } group.userData.inst = batches;
     group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); return group;
   }
 
