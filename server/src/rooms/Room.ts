@@ -85,7 +85,8 @@ export class Room {
     const m = this.members.find(p => p.id === id); if (this.phase !== 'results' || !m) return;
     if (Date.now() - this.endedAt >= 1500) this.toLobby();
   }
-  private toLobby() { this.phase = 'lobby'; this.match = null; this.members = this.members.filter(p => !p.bot && p.connected); for (const p of this.members) { p.role = null; p.ready = false; } this.seatHost(); this.sync(); }
+  /** The match is over, or something went wrong in it: bots go, and everybody chooses again. */
+  toLobby() { this.phase = 'lobby'; this.match = null; this.members = this.members.filter(p => !p.bot && p.connected); for (const p of this.members) { p.role = null; p.ready = false; } this.seatHost(); this.sync(); }
   /** Who may hear this person? In the lobby and after a match everybody. In the middle of one, those who were taken are only heard by each other and by the spectators; a voice in the street carries as far as the host has chosen, and a little further here, because it fades away in the listener's game; everybody hears the spectators. */
   private heardBy(m: Member, q: Member) {
     if (q === m || !q.connected) return false; const g = this.phase === 'playing' ? this.match : null, p = g?.get(m.id); if (!g || !p) return true; const e = g.standsBy(q.id); if (p.st.down === 2) return !g.get(q.id) || e.gone; if (g.opening) return true; const far = Math.hypot(e.x - p.st.x, e.z - p.st.z);
