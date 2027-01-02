@@ -30,6 +30,7 @@ Between 2 am and 10 am India time the free server may be asleep, and the first l
 - **What Elrich lost.** His notebook, bottle, cap, college card, tiffin, shoe and earphones can be recognised at a glance.
 - **Small things.** Posters and a timetable at the bus stops, jute sacks on handcarts, and litter that looks like litter.
 - **Better reflections.** Wet roads no longer vanish from what water and puddles mirror on High and Ultra.
+- **Safer saving on Windows.** When Windows refuses to write the save file for a moment, the app tries again.
 
 ## What's new in 2.6
 

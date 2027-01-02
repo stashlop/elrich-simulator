@@ -133,7 +133,7 @@ Pictures packed on the graphics card, shops with their own goods, new rust, poth
 
 New food stalls, animals, street objects and lost things, a cracked plaster man, and litter that looks like litter. Tested on 2 January 2027 on the same Linux computer. The rules of the game did not change, so 2.5, 2.6 and 2.7 can play together.
 
-- **Unit tests:** 267 of 267 pass, five of them new. They check that every new object stays on its plot and light enough, that it becomes simpler with the distance without changing its outline, and that every side that can be seen faces outwards.
+- **Unit tests:** 269 of 269 pass, seven of them new. They check that every new object stays on its plot and light enough, that it becomes simpler with the distance without changing its outline, that every side that can be seen faces outwards, and that a save which Windows refuses is tried again. One older test failed about once in sixty runs, because Elrich sat in the very bush it wanted to hide in. The game was right, the test is corrected.
 - **Browser tests:** all seventeen pass. Two needed a second try. In the spectator test a tap on an imitated phone was not seen in time while several other browsers were running; on its own the test passed three times out of three. The solo test plays a whole match with bots, and this one took longer than the 400 seconds it had been given; with more time it passed.
 - **Speed without a graphics card,** time for one picture, both versions drawn in turns in the same places. This measurement is unsure by about 1 %, and another program on the computer can add a little more:
 
@@ -147,4 +147,5 @@ New food stalls, animals, street objects and lost things, a cracked plaster man,
 
   The first build of 2.7 was up to 15 % slower than 2.6. The stalls now draw only the outside of things, are drawn before what stands behind them, and have a third, much simpler version for the end of the street.
 - **An old fault repaired.** On High and Ultra, wet roads were missing from what water and puddles mirror, and the browser reported an error for it. That was already so in 2.6.
+- **Windows:** the finished program passed from the Steam folder and after installing it, in [this run](https://github.com/stashlop/elrich-simulator/actions/runs/53250698076). In [the run before](https://github.com/stashlop/elrich-simulator/actions/runs/53249650575) the changed settings had not reached the save file after 30 seconds. The log of that run does not say why. The likely reason is that another program had the file open at that moment, and the game tried only once. It now tries for five seconds and once more when it ends, and the test says what it found in the file.
 - **Not tested:** the speed on a real graphics card, and a real phone. The new models were looked at on Very low, Low, Medium and High, in the night and in the monsoon.
